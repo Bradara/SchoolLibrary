@@ -110,9 +110,12 @@ Forms are bound to view models, not to entities, so a request cannot set fields 
 | Entity | Notes |
 |---|---|
 | `ApplicationUser` | Identity user with first and last name, `CreatedOn`, teacher request flag |
-| `Resource` | Title, description, URL (+ normalized URL, unique), kind (lesson, external or upload), author, source, owner (nullable), license |
-| `ResourceFile` | An uploaded file's metadata: storage key (unique), original name, content type, size, SHA-256; one per resource. The bytes live in the file storage, not in the database |
-| `Category` | A subject. Many-to-many with `Resource` |
+| `Resource` | Title, description, URL (+ normalized URL, unique), kind (lesson, external or upload), author, source, owner (nullable), license, audience (flags for guests, students, parents and teachers; check constraint 0–15) |
+| `ResourceFile` | An uploaded file's metadata: storage key (unique), original name, content type, size, SHA-256, cover key (unique) and cover type; one per resource. The bytes live in the file storage, not in the database |
+| `ReadingPosition` | Where a user stopped in a book or PDF (location, percent 0–100); unique per user and resource, the last five kept |
+| `Bookmark` | A place in an EPUB book with a label; unique per user, resource and location |
+| `Highlight` | A marked passage in an EPUB book: location, a copy of the text, color (four allowed, check constraint), optional note |
+| `Category` | A subject with an icon and a color from a closed list (check constraints). Many-to-many with `Resource` |
 | `GradeLevel` | A grade, 5 to 12. Many-to-many with `Resource` |
 | `License` | Name (unique), description, text URL. Restricted delete while resources use it |
 | `Favorite` | Composite key (user, resource) |
@@ -120,23 +123,29 @@ Forms are bound to view models, not to entities, so a request cannot set fields 
 | `Report` | Reported resource or comment, reason, description, status, a copy of the reported text |
 | `OnlineLibrary` | An external library card: name, description, URL, icon, sort order, and the key of its downloaded site icon |
 | `Section` | A topic in a teacher's question bank; sections form a tree (parent section, nullable) |
-| `Question` | Text, type (one of the seven), points, case sensitivity for short answers, display order; belongs to a bank section (or, for older quizzes, directly to a quiz) |
+| `Question` | Text, type (one of the eight), points, case sensitivity for short answers, display order; for code: language, task statement, starting code, all-or-nothing flag, penalty per failed check; belongs to a bank section (or, for older quizzes, directly to a quiz) |
 | `AnswerOption` | Option text, share of the points in percent (−100 to 100), tolerance (numerical), matching answer (matching), display order |
-| `Quiz` | Title, description, mode, shuffle settings, published flag, optional lesson, owner (nullable) |
+| `QuestionImage` | A picture in a question's text: number (1–10, unique in the question), storage key, type (PNG, JPEG, GIF, WebP) and size (≤ 2 MB) checked by constraints, description |
+| `CodeTestCase` | A test of a code question: input, expected output, example and hidden flags, weight, order |
+| `Quiz` | Title, description, mode, shuffle settings, one question per screen, published flag, optional lesson, owner (nullable) |
 | `QuizItem` | One line of a quiz: a pinned bank question, or "draw N random questions from a section" |
 | `SchoolClass` | A teacher's class (a name, unique per teacher) |
-| `ExamAssignment` | A quiz assigned to a class as an exam: code (unique), time limit, proctoring limit, open flag, results released flag |
-| `QuizAttempt` | One run of a quiz: unguessable token (unique), student name and class number (unique per class exam), start and submit times, score and maximum (decimal, for partial credit), leave count and flag |
+| `GradeScale` | A teacher's grade scale: name (unique per teacher), thresholds for 3, 4, 5 and 6 in percent (check constraints: 0–100 and rising) |
+| `ExamAssignment` | A quiz assigned to a class as an exam: code (unique), time limit, proctoring limit, one question per screen, code hints, grading method and scale (restricted delete while used), open flag, results released flag |
+| `QuizAttempt` | One run of a quiz: unguessable token (unique), student name and class number (unique per class exam), start and submit times, seconds late, score and maximum (decimal, for partial credit), leave count and flag |
 | `AttemptQuestion` | The questions served to an attempt, in their order (a snapshot taken at the start, so random draws stay fixed) |
-| `AttemptAnswer` | A student's answer to one question: the picked option or the typed text, the points awarded, whether it was correct |
+| `AttemptAnswer` | A student's answer to one question: the picked option, the typed text or the program, the automatic points, the teacher's points and comment, whether it was correct; for code, the results per test (JSON) and a "waiting for the check" flag |
 | `AttemptAnswerChoice` | The ticked options of a multiple-choice answer and the chosen pairs of a matching answer |
+| `CodeCheck` | One "Check" of a program during an exam, counted for the penalty and the limit of 30 checks per question |
 
 ## Services
 
 | Service | Responsibility |
 |---|---|
-| `IResourceService` | Search, filter, sort, paging; create, update, delete with ownership rules; duplicate check |
-| `IResourceUploadService` | Validate an uploaded file (type by content, size, hash duplicate), store it and create the resource and its `ResourceFile` in one transaction |
+| `IResourceService` | Search, filter, sort, paging, catalog counts per kind and subject; visibility; create, update, delete with ownership rules; duplicate check |
+| `IResourceUploadService` | Validate an uploaded file (type by content, size, hash duplicate), store it and create the resource and its `ResourceFile` in one transaction; replace the file of an uploaded resource |
+| `IResourceCoverService` | Covers of uploaded books: extract the missing EPUB covers, accept the first page of a PDF drawn in the browser |
+| `IReadingPositionService`, `IBookmarkService`, `IHighlightService` | The reader's saved page, bookmarks, highlights and notes; each user sees only their own |
 | `IResourceImportService` | Parse and validate the CSV (`;` separated, UTF-8), match subjects and grades by name, find duplicates, import |
 | `ICategoryService` | Subjects CRUD, unique names, no delete while in use |
 | `IGradeLevelService` | Grades list, resource counts |
@@ -147,18 +156,24 @@ Forms are bound to view models, not to entities, so a request cannot set fields 
 | `IOnlineLibraryService`, `ILibraryIconService` | Online library cards CRUD; download a library's site icon once and store it |
 | `IResourceDiscoveryService` | "Find resources": search the fixed list of sources (one `IResourceSourceProvider` per source) and save the ticked suggestions through `IResourceService` |
 | `ISectionService` | The question bank's section tree: create, rename, move (no cycles), delete when empty |
-| `IQuestionBankService` | Questions in a section: create, edit, delete, move to another section, import from Aiken or Moodle XML |
+| `IQuestionBankService` | Questions in a section: create, edit (an answered question is edited in place and its attempts are regraded), delete, move to another section, import from Aiken or Moodle XML |
+| `IQuestionImageService` | Pictures in a question's text: upload (type by content, size, at most 10), description, delete (the file goes when no question uses it) |
 | `IQuizService` | Create, edit, delete and publish quizzes (owner or administrator); validate questions of every type; grade practice; start, submit and grade exam attempts; record proctoring leaves; paged review of submissions |
 | `IQuizItemService` | Compose a quiz from pinned questions and random draws, reorder the items, resolve them into the questions served to a student |
 | `ISchoolClassService` | A teacher's classes |
-| `IExamAssignmentService` | Assign a quiz to a class as an exam, generate its unique code, open and close it, release the results |
+| `IExamAssignmentService` | Assign a quiz to a class as an exam, generate its unique code, set its timing and grading, open and close it, release the results |
+| `IGradeScaleService` | A teacher's grade scales: create, edit, delete (not while an exam uses one) |
+| `IAttemptGradingService` | The teacher's points and comment on one answer of a submitted attempt, and going back to the automatic points |
+| `ICodeRunner` | Sends a program and its test inputs to the Jobe sandbox server (`JobeCodeRunner`); registered only when a server is configured |
+| `ICodeCheckService` | "Check" of a program before submitting: runs the tests, counts the failed checks of an exam |
+| `ICodeGradingService` | Grades the exam programs waiting in the queue; run by `CodeGradingWorker`, a hosted background service, and retried later when the sandbox is unreachable |
 | `IQuestionExportService` | Write a section (with its subsections as categories) or a quiz as a Moodle XML file |
 | `IUserService` | Roles, teacher approvals, account deletion |
 | `IStatisticsService` | Numbers for the admin dashboard |
 | `IFileStorage` | Stores and serves uploaded file bytes outside the database, chosen by configuration: `LocalFileStorage` on a disk volume, or `OciObjectStorage` in an S3-compatible bucket (OCI Object Storage) |
 | `IMarkdownRenderer` | Renders uploaded Markdown to sanitized HTML (Markdig with raw HTML disabled, then HtmlSanitizer) |
 
-Grading is a strategy per question type: each type has an `IQuestionGrader` (`SingleChoiceGrader`, `MultipleChoiceGrader`, `ShortAnswerGrader`, `NumericalGrader`, `MatchingGrader`, …) that turns a question and a submitted answer into the points earned. The graders are pure logic with no state, so `QuizGrading` only adds up their results, and a new type needs a new grader rather than changes to the others. Import and export of questions are pure as well: `AikenParser`, `MoodleXmlParser` and `MoodleXmlWriter`.
+Grading is a strategy per question type: each type has an `IQuestionGrader` (`SingleChoiceGrader`, `MultipleChoiceGrader`, `ShortAnswerGrader`, `NumericalGrader`, `MatchingGrader`, …) that turns a question and a submitted answer into the points earned. The graders are pure logic with no state, so `QuizGrading` only adds up their results, and a new type needs a new grader rather than changes to the others. Code is the exception: `CodeGrader` is asynchronous, because it waits for the sandbox, and its result is stored with the answer, so showing a result never runs the program again. Import and export of questions are pure as well: `AikenParser`, `MoodleXmlParser` and `MoodleXmlWriter`.
 
 ## Validation and security
 
@@ -170,7 +185,9 @@ Grading is a strategy per question type: each type has an `IQuestionGrader` (`Si
 - **CSRF**: `AutoValidateAntiforgeryToken` is applied globally to every unsafe request.
 - **Parameter tampering**: view models instead of entity binding, ownership and role checks in services, `[Authorize(Roles = ...)]` on controllers and on the whole Admin area. Each exam attempt is addressed by an unguessable GUID token in the URL, not a sequential id, so one student cannot open or submit another's attempt.
 - **Anonymous exams**: students sit exams without an account, so the start, submit and proctoring-ping endpoints are open — but they are POST actions that still validate the antiforgery token, and they change nothing a signed-in user owns. The exam timer, the single-attempt rule and the proctoring limit are enforced on the server (it holds the start time, the code and the leave count); the browser scripts only show the clock and send pings, and a web page cannot truly prevent switching tabs.
-- **Quiz answers**: grading happens only on the server. The page a student solves never contains the correct answers: no accepted short answers, numbers or tolerances, and a matching question's lists carry answer texts in alphabetical order, never ids that would reveal the pairs. An option that does not belong to the question is treated as no answer. Short-answer patterns run with a regex timeout.
+- **Quiz answers**: grading happens only on the server. The page a student solves never contains the correct answers: no accepted short answers, numbers or tolerances, and a matching question's lists carry answer texts in alphabetical order, never ids that would reveal the pairs. An option that does not belong to the question is treated as no answer. Short-answer patterns run with a regex timeout. For code questions only the example tests reach the page; hidden tests report only passed or failed. Only the teacher of the class (or an administrator) can change the points of an answer, within 0 and the question's points.
+- **Running student code**: the web application never executes a program. Programs are sent to a separate Jobe sandbox server with a time limit per test, a CPU limit and an output limit; at most four runs go at a time, so open practice quizzes cannot flood the sandbox, and an exam allows at most 30 checks per question.
+- **Pictures and readers**: question pictures are accepted by their bytes (no SVG) and served with an unguessable id; bookmarks, highlights and reading positions answer only to their owner (someone else's id is "not found").
 - **Outgoing requests**: the server only calls the fixed sources of "Find resources" and, for library icons, an address an administrator entered; `PublicNetworkGuard` allows public IP addresses only (checked after DNS and on every redirect), ports 80 and 443 only, with size and time limits, so the server cannot be made to reach its own network (SSRF).
 - **Accounts**: the account locks for 5 minutes after 5 failed sign-ins.
 - **Headers and cookies**: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and a Content-Security-Policy for framing, plugins, base URI and form targets; in Production every cookie is `Secure`; `AllowedHosts` limits the host names.
@@ -261,13 +278,15 @@ dotnet ef database update --project SchoolLibrary.Data --startup-project SchoolL
 | `FileStorage__Provider` | `Oci` keeps uploaded files in an S3-compatible bucket (OCI Object Storage), off the server's disk; any other value uses the local folder above |
 | `FileStorage__Oci__Endpoint`, `__Region`, `__Bucket`, `__AccessKey`, `__SecretKey` | S3-compatible endpoint, region, bucket and Customer Secret Key, used only when the provider is `Oci` (secrets come from the environment and are never committed) |
 | `YouTube__ApiKey` | YouTube Data API v3 key for "Find resources" (user secrets or environment, never committed). Without it YouTube is not offered |
+| `CodeRunner__BaseUrl` | Address of the Jobe sandbox server that checks code questions (e.g. `http://jobe` on the Docker network). Without it code questions are not offered |
+| `CodeRunner__ApiKey`, `__MaxConcurrentRuns`, `__TestTimeoutSeconds` | Optional: the Jobe API key (sent as `X-API-KEY`), how many programs run at a time (default 4), the time limit per test (default 5 s) |
 | `AllowedHosts` | Host names the app answers to, separated by `;` (default `*`) |
 | `Security__AllowInsecureCookies` | `true` only for a local stack opened over plain HTTP |
 | `Seed__DemoData`, `Seed__DemoPassword` | Demo data, Development only |
 
 ## Deployment
 
-The image is built for `linux/arm64` and `linux/amd64` (multi-stage Dockerfile). The production stack runs the app on `127.0.0.1:8080`; a reverse proxy (nginx) terminates TLS and forwards `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. PostgreSQL runs as a separate container on a shared Docker network. The Data Protection keys are kept on a named volume, so they survive container rebuilds and restarts. Uploaded files are kept on a named volume as well, or, by setting `FileStorage__Provider=Oci`, in an S3-compatible bucket (OCI Object Storage) so they live off the server's disk.
+The image is built for `linux/arm64` and `linux/amd64` (multi-stage Dockerfile). The production stack runs the app on `127.0.0.1:8080`; a reverse proxy (nginx) terminates TLS and forwards `Host`, `X-Forwarded-For` and `X-Forwarded-Proto`. PostgreSQL and the Jobe sandbox run as separate containers on a shared Docker network. The Data Protection keys are kept on a named volume, so they survive container rebuilds and restarts. Uploaded files are kept on a named volume as well, or, by setting `FileStorage__Provider=Oci`, in an S3-compatible bucket (OCI Object Storage) so they live off the server's disk.
 
 ```
 docker network create schoolnet
