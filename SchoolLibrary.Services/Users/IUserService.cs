@@ -36,4 +36,12 @@ public interface IUserService
     /// Nobody can remove the Administrator role from themselves. Giving the Teacher role clears a pending request.
     /// </summary>
     Task<ServiceResult<UserListItem>> SetRoleAsync(string userId, string role, bool enabled, string currentUserId);
+
+    /// <summary>
+    /// Deletes another user's account, as when users delete their own: the database keeps their resources, quizzes,
+    /// question sections, classes and grade scales without an owner and removes their favorites, comments and reading
+    /// data. Nobody can delete themselves here, and the last administrator cannot be deleted.
+    /// Returns the deleted user as they were.
+    /// </summary>
+    Task<ServiceResult<UserListItem>> DeleteAsync(string userId, string currentUserId);
 }

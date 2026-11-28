@@ -454,6 +454,42 @@ public class AdminUsersControllerTests
         Assert.IsType<NotFoundResult>(await Controller().RejectTeacher("x"));
         Assert.IsType<NotFoundResult>(await Controller().SetRole("x", Roles.Teacher, true));
     }
+
+    [Fact]
+    public async Task Delete_Success_NamesTheUser_AsTheSignedInAdministrator()
+    {
+        _service.Setup(s => s.DeleteAsync("u1", "admin")).ReturnsAsync(ServiceResult<UserListItem>.Success(Item()));
+        var controller = Controller();
+
+        var result = await controller.Delete("u1");
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Contains("Профилът на Иван Петров е изтрит", controller.TempDataText("SuccessMessage"));
+        _service.Verify(s => s.DeleteAsync("u1", "admin"), Times.Once);
+    }
+
+    [Fact]
+    public async Task Delete_RefusedByTheService_ShowsTheError()
+    {
+        _service.Setup(s => s.DeleteAsync("admin", "admin"))
+            .ReturnsAsync(ServiceResult<UserListItem>.Failure(ServiceError.Forbidden, "Не можете да изтриете собствения си профил оттук."));
+        var controller = Controller();
+
+        var result = await controller.Delete("admin");
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Contains("собствения си профил", controller.TempDataText("ErrorMessage"));
+        Assert.Null(controller.TempDataText("SuccessMessage"));
+    }
+
+    [Fact]
+    public async Task Delete_UnknownUser_ReturnsNotFound()
+    {
+        _service.Setup(s => s.DeleteAsync("x", "admin"))
+            .ReturnsAsync(ServiceResult<UserListItem>.Failure(ServiceError.NotFound, "Потребителят не е намерен."));
+
+        Assert.IsType<NotFoundResult>(await Controller().Delete("x"));
+    }
 }
 
 public class AdminRoleNamesTests

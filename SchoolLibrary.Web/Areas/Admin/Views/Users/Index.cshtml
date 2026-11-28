@@ -104,6 +104,17 @@ else
                                         </button>
                                     </form>
                                 }
+                                @if (user.Id != Model.CurrentUserId)
+                                {
+                                    @* The name goes into the confirmation through a data attribute, never into the script text *@
+                                    <form asp-action="Delete" asp-route-id="@user.Id" method="post" data-user-name="@user.FullName"
+                                          onsubmit="return confirm('Да изтрия ли профила на „' + this.dataset.userName + '“? Ресурсите, тестовете и класовете му остават без собственик, а коментарите и любимите му се изтриват. Действието е необратимо.');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger ms-1"
+                                                data-sl-tip="Изтрий профила" data-sl-placement="top" aria-label="Изтрий профила на @user.FullName">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                }
                             </div>
                         </td>
                     </tr>

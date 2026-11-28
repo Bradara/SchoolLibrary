@@ -270,4 +270,83 @@ public class UserServiceTests
 
         Assert.Equal(ServiceError.Invalid, (await _service.SetRoleAsync("u1", Roles.Parent, true, "admin")).Error);
     }
+
+    // ---- DeleteAsync ----
+
+    [Fact]
+    public async Task DeleteAsync_RemovesTheUserAndTheirRoles_AndReturnsThemAsTheyWere()
+    {
+        await AddUserAsync("admin", roles: new[] { Roles.User, Roles.Administrator });
+        await AddUserAsync("u1", "Мария", "Иванова", roles: new[] { Roles.User, Roles.Teacher });
+
+        var result = await _service.DeleteAsync("u1", "admin");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("Мария Иванова", result.Value!.FullName);
+        Assert.Contains(Roles.Teacher, result.Value.Roles);
+        Assert.False(_context.Users.Any(u => u.Id == "u1"));
+        Assert.Empty(RolesOf("u1"));
+        Assert.True(_context.Users.Any(u => u.Id == "admin"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_KeepsTheResourcesWithoutAnOwner_AndRemovesTheFavorites()
+    {
+        await AddUserAsync("admin", roles: new[] { Roles.User, Roles.Administrator });
+        await AddUserAsync("u1", roles: new[] { Roles.User, Roles.Teacher });
+        var resource = new Resource { Title = "Урок", Author = "Автор", Url = "https://example.com/lesson", OwnerId = "u1", CreatedOn = DateTime.UtcNow };
+        _context.Resources.Add(resource);
+        await _context.SaveChangesAsync();
+        _context.Favorites.Add(new Favorite { UserId = "u1", ResourceId = resource.Id, CreatedOn = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+
+        var result = await _service.DeleteAsync("u1", "admin");
+
+        Assert.True(result.Succeeded);
+        Assert.Null(_context.Resources.Single().OwnerId);
+        Assert.Empty(_context.Favorites);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_AnotherAdministrator_IsAllowed()
+    {
+        await AddUserAsync("admin", roles: new[] { Roles.User, Roles.Administrator });
+        await AddUserAsync("admin2", roles: new[] { Roles.User, Roles.Administrator });
+
+        Assert.True((await _service.DeleteAsync("admin2", "admin")).Succeeded);
+        Assert.False(_context.Users.Any(u => u.Id == "admin2"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_Themselves_IsForbidden()
+    {
+        await AddUserAsync("admin", roles: new[] { Roles.User, Roles.Administrator });
+        await AddUserAsync("admin2", roles: new[] { Roles.User, Roles.Administrator });
+
+        var result = await _service.DeleteAsync("admin", "admin");
+
+        Assert.Equal(ServiceError.Forbidden, result.Error);
+        Assert.Contains("собствения си профил", result.Message);
+        Assert.True(_context.Users.Any(u => u.Id == "admin"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_TheLastAdministrator_IsAConflict()
+    {
+        await AddUserAsync("admin", roles: new[] { Roles.User, Roles.Administrator });
+        await AddUserAsync("u1", roles: new[] { Roles.User, Roles.Teacher });
+
+        var result = await _service.DeleteAsync("admin", "u1");
+
+        Assert.Equal(ServiceError.Conflict, result.Error);
+        Assert.Contains("единственият администратор", result.Message);
+        Assert.True(_context.Users.Any(u => u.Id == "admin"));
+        Assert.Contains(Roles.Administrator, RolesOf("admin"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_UnknownUser_ReturnsNotFound()
+    {
+        Assert.Equal(ServiceError.NotFound, (await _service.DeleteAsync("x", "admin")).Error);
+    }
 }

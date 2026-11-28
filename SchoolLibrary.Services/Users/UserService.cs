@@ -140,6 +140,42 @@ public class UserService : IUserService
         return ServiceResult<UserListItem>.Success(await ToItemAsync(user));
     }
 
+    public async Task<ServiceResult<UserListItem>> DeleteAsync(string userId, string currentUserId)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null)
+        {
+            return ServiceResult<UserListItem>.Failure(ServiceError.NotFound, "Потребителят не е намерен.");
+        }
+
+        if (userId == currentUserId)
+        {
+            return ServiceResult<UserListItem>.Failure(ServiceError.Forbidden,
+                "Не можете да изтриете собствения си профил оттук. Използвайте „Изтрий профила“ в профила си.");
+        }
+
+        var deleted = await ToItemAsync(user);
+        if (deleted.Roles.Contains(Roles.Administrator))
+        {
+            var otherAdministrators = await (from ur in _context.UserRoles
+                                             join r in _context.Roles on ur.RoleId equals r.Id
+                                             where r.Name == Roles.Administrator && ur.UserId != userId
+                                             select ur.UserId).AnyAsync();
+            if (!otherAdministrators)
+            {
+                return ServiceResult<UserListItem>.Failure(ServiceError.Conflict,
+                    "Това е единственият администратор. Дайте ролята на друг потребител, преди да го изтриете.");
+            }
+        }
+
+        // The roles are removed here as well; everything else follows the foreign keys of the database
+        _context.UserRoles.RemoveRange(_context.UserRoles.Where(ur => ur.UserId == userId));
+        _context.Users.Remove(user);
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<UserListItem>.Success(deleted);
+    }
+
     private Task<string?> GetRoleIdAsync(string roleName) =>
         _context.Roles.Where(r => r.Name == roleName).Select(r => r.Id).FirstOrDefaultAsync();
 

@@ -68,6 +68,16 @@ namespace SchoolLibrary.Areas.Admin.Controllers
             return Report(result, message);
         }
 
+        // POST: Admin/Users/Delete
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(string id)
+        {
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+            var result = await _users.DeleteAsync(id, currentUserId);
+            return Report(result, $"Профилът на {result.Value?.FullName} е изтрит.");
+        }
+
         // Shows the outcome and returns to the list; an unknown user is a 404
         private IActionResult Report(ServiceResult<UserListItem> result, string successMessage)
         {
