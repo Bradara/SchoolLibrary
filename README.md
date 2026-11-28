@@ -31,7 +31,7 @@ Teachers keep good learning material scattered across bookmarks, chats and drive
 
 Every resource has an author, a license (required) and any number of subjects and grades. Students and parents can browse, keep favorites, comment and report content. Administrators moderate.
 
-Teachers also build **quizzes** from their own **question bank**: open practice tests students can take any time, and timed exams for a class that students enter with a code, without an account. Questions can be imported from and exported to Moodle, so a teacher can move them between the two.
+Teachers also build **quizzes** from their own **question bank**: open practice tests students can take any time, and timed exams for a class that students enter with a code, without an account. Besides the usual question types, a question can ask for a program that is run against test cases on a sandbox server. Questions can be imported from and exported to Moodle, so a teacher can move them between the two.
 
 ## Features
 
@@ -51,7 +51,7 @@ Teachers also build **quizzes** from their own **question bank**: open practice 
 - **Comments** under a resource (up to 500 characters, newest first, paged).
 - **Online libraries**: a page of cards linking to external digital libraries, managed by administrators. Each site's icon is downloaded once by the server and served from the platform, so visitors' browsers never contact the other site.
 - **Question bank**: teachers keep questions in a tree of sections (topics and subtopics), move questions between sections and reuse them in any number of quizzes.
-- **Seven question types**:
+- **Eight question types**:
 
   | Type | The student | Grading |
   |---|---|---|
@@ -62,10 +62,13 @@ Teachers also build **quizzes** from their own **question bank**: open practice 
   | Numerical | types a number (`,` or `.`) | correct within a tolerance (±) |
   | Matching | picks an answer for each item | the share of correct pairs; extra answers can be added as distractors |
   | Description | — | text between the questions (instructions, a passage to read); no points, no number |
+  | Code | writes a program in Python or C# | the program runs on a sandbox server with the input of each test case; a test passes when the output matches; all or nothing, or the share of the passed tests by weight |
 
-  Every question has its own points (1–100). The score is the sum of the earned points, partial credit included, and the grade uses the Bulgarian 2–6 scale (3 from 30%, 4 from 50%, 5 from 70%, 6 from 85%).
-- **Quizzes**: a quiz is put together from pinned bank questions and "draw N random questions from a section" items, with optional shuffling of questions and options. *Practice* quizzes are open to everyone, with instant feedback and unlimited retries, and can be linked to a lesson.
-- **Class exams**: a teacher keeps a list of classes and assigns a practice quiz to a class as an exam with its own code, time limit and proctoring limit. Students enter the code, then their name and class number (no account needed); each class number gets one attempt. The teacher opens and closes the exam and decides when the results are released; after that a student sees the points, the grade and the answers. Light proctoring: a fullscreen button, counting how many times the student leaves the tab or window, and auto-submit once the limit is passed. Teachers review the attempts (score, time, leave count) with pagination.
+  Every question has its own points (1–100), and its text can hold pictures (PNG, JPEG, GIF or WebP up to 2 MB, placed with a `[[img:N]]` marker). The score is the sum of the earned points, partial credit included.
+- **Code questions**: the student writes in a code editor (CodeMirror: line numbers, highlighting, auto-indent, hints) and may press "Check" before submitting; the teacher can take a percentage of the points for every failed check. Example tests are shown, hidden tests report only passed or failed, and "Show differences" marks where the output differs from the expected one. The application never runs code itself: programs go to a separate [Jobe](https://github.com/trampgeek/jobe) sandbox server. Practice is checked at once; exam programs are checked by a background worker, so a submission does not wait for the sandbox. Questions are imported from and exported to Moodle's CodeRunner format.
+- **Quizzes**: a quiz is put together from pinned bank questions and "draw N random questions from a section" items, with optional shuffling of questions and options, and all questions on one page or one question per screen with a navigator. *Practice* quizzes are open to everyone, with instant feedback and unlimited retries, and can be linked to a lesson.
+- **Class exams**: a teacher keeps a list of classes and assigns a practice quiz to a class as an exam with its own code, time limit and proctoring limit. Students enter the code, then their name and class number (no account needed); each class number gets one attempt. The time limit is checked on the server as well, and a late submission is accepted but marked with how late it was. The teacher opens and closes the exam and decides when the results are released; after that a student sees the points, the grade and the answers. Light proctoring: a fullscreen button, counting how many times the student leaves the tab or window, and auto-submit once the limit is passed. Teachers review the attempts (score, grade, time, leave count) with pagination.
+- **Grading**: the grade uses the Bulgarian 2–6 scale. An exam is graded by one of three methods: a teacher's own *grade scale* (percent thresholds for 3, 4, 5 and 6; the default is 30/50/70/85), *points ÷ maximum × 6*, or *2 + 4 × points ÷ maximum*. With a formula the grade has two decimals and anything below 3.00 is 2. An exam points to its scale, so editing the scale regrades its exams. The teacher can override the points of any answer and leave a comment the student sees, also after the results are released; "restore automatic points" undoes it.
 - **Question import and export**: questions are imported into a section from Aiken text or Moodle XML (every type above, with points and answer shares; unsupported types are skipped with a reason). A section (with its subsections as Moodle categories) or a quiz can be downloaded as Moodle XML and imported into Moodle or back into the platform.
 - **Reports** for a resource or a comment (copyright, inappropriate content, broken link, other) with moderation in the Admin area.
 - **Admin area**: dashboard, subjects, grades overview, licenses, users and roles, teacher approvals, reports, and CSV import of resources (preview with new/duplicate/invalid rows, then confirm).
