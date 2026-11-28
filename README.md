@@ -12,6 +12,7 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core, PostgreSQL and ASP
 
 - [Concept](#concept)
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Roles and permissions](#roles-and-permissions)
 - [Architecture](#architecture)
 - [Data model](#data-model)
@@ -77,6 +78,135 @@ Teachers also build **quizzes** from their own **question bank**: open practice 
 - **Accounts**: registration as student, parent or teacher; account deletion (resources stay in the catalog, comments and favorites are removed).
 - **Custom error pages** for 400, 403, 404 and 500.
 - **Themes and layout**: responsive Bootstrap 5.3, compact side menu, four color themes saved in `localStorage`.
+
+## Screenshots
+
+The interface is in Bulgarian. The catalog is shown in the light theme, the other pages in the "Sahara" theme.
+
+### Catalog
+
+Home page with the newest resources:
+
+![Home page with the newest resources as cards](docs/screenshots/01-home.png)
+
+Subject tiles with resource counts, the kind switch and the grade filter:
+
+![Catalog with subject tiles](docs/screenshots/02-catalog-tiles.png)
+
+Results for one subject, as cards and as a list:
+
+![Catalog results as cards](docs/screenshots/03-catalog-results.png)
+
+![Catalog results as a list](docs/screenshots/04-catalog-list.png)
+
+Dark theme and the theme menu:
+
+![Catalog in the dark theme](docs/screenshots/05-theme-dark.png)
+
+An embedded GeoGebra material:
+
+![Resource details with an embedded GeoGebra material](docs/screenshots/06-resource-embedded.png)
+
+### Readers
+
+PDF reader (pdf.js) with page navigation, zoom, dark pages and read aloud:
+
+![PDF reader](docs/screenshots/08-pdf-reader.png)
+
+EPUB reader with text settings and a highlight:
+
+![EPUB reader with the text settings open](docs/screenshots/09-epub-reader.png)
+
+Read aloud: the sentence being read is highlighted; voice and speed are chosen per language:
+
+![Read aloud in an English book with the speed list open](docs/screenshots/10-read-aloud.png)
+
+### Teacher
+
+Adding a resource: kind (lesson, external resource or uploaded file), license, visibility, subjects and grades:
+
+![Add resource form](docs/screenshots/11-add-resource.png)
+
+"Find resources" in a fixed list of sources, with license, embeddability and duplicate check:
+
+![Find resources](docs/screenshots/12-find-resources.png)
+
+The question bank with sections and the eight question types:
+
+![Question bank section](docs/screenshots/13-question-bank.png)
+
+Editing a code question:
+
+![Code question editor](docs/screenshots/14-question-editor-code.png)
+
+A quiz built from random draws from bank sections:
+
+![Quiz details](docs/screenshots/15-quiz-details.png)
+
+### Student
+
+Practice feedback after submitting:
+
+![Practice quiz with feedback per question](docs/screenshots/16-practice-feedback.png)
+
+A code question: editor with hints, "Check" and "Show differences":
+
+![Code question with check results and differences](docs/screenshots/17-code-question.png)
+
+A class exam with one question per screen, the timer and proctoring, and a forced submission after leaving the page too often:
+
+![Class exam with timer and question navigator](docs/screenshots/18-exam-taking.png)
+
+![Exam submitted by the proctoring limit](docs/screenshots/18-exam-taking_2.png)
+
+### Exams and grading
+
+Exam settings: time limit, proctoring, one question per screen, grading method and code hints:
+
+![Exam settings](docs/screenshots/19-exam-details.png)
+
+Reviewing an attempt: test results per program, penalties for failed checks, and the teacher's points and comment:
+
+![Attempt review with manual points](docs/screenshots/20-attempt-review.png)
+
+A teacher's grade scales:
+
+![Grade scales](docs/screenshots/21-grade-scales.png)
+
+### Administration
+
+Dashboard:
+
+![Admin dashboard](docs/screenshots/22-admin-dashboard.png)
+
+Users and roles, with a teacher waiting for approval:
+
+![Users and roles](docs/screenshots/23-admin-users.png)
+
+CSV import preview:
+
+![CSV import preview](docs/screenshots/24-admin-import.png)
+
+Reports:
+
+![Reports moderation](docs/screenshots/25-admin-reports.png)
+
+Choosing a subject's icon and color:
+
+![Subject icon and color picker](docs/screenshots/26-admin-subject-picker.png)
+
+### Other
+
+Custom error page:
+
+![Custom 404 page](docs/screenshots/27-error-404.png)
+
+On a phone:
+
+<p>
+  <img src="docs/screenshots/28-mobile.png" alt="EPUB reader on a phone" width="45%">
+  <img src="docs/screenshots/28-mobile2.png" alt="Home page on a phone in landscape" width="50%">
+</p>
 
 ## Roles and permissions
 
