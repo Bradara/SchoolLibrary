@@ -4,6 +4,8 @@ A web application for sharing learning resources between teachers, students and 
 
 Live version: https://pmglibrary.duckdns.org/
 
+Test accounts for the administrator, teacher and student roles are provided to the reviewers with the submission. Resources and practice quizzes can also be browsed without an account.
+
 Built with ASP.NET Core MVC (.NET 10), Entity Framework Core, PostgreSQL and ASP.NET Core Identity. The user interface is in Bulgarian; code, comments and documentation are in English.
 
 ## Contents
@@ -83,7 +85,7 @@ Every registered user has the base role `User` plus one more role.
 | Role | Can do |
 |---|---|
 | `Student`, `Parent` | Browse, favorites, comments, reports |
-| `Teacher` | Everything above, plus create, edit and delete **own** resources; find resources; own question bank, quizzes, classes and exams |
+| `Teacher` | Everything above, plus create, edit and delete **own** resources; find resources; own question bank, quizzes, classes, exams and grade scales; review and correct the attempts of own exams |
 | `Administrator` | Manage subjects, licenses, online libraries, users, reports and imports; delete any resource (but not edit someone else's); see and manage every teacher's quizzes and question bank |
 
 Registration lets a user choose student, parent or teacher. Students and parents get the role at once. A teacher request waits for an administrator's approval and until then works as a student. The first registered user becomes the administrator.
@@ -216,17 +218,17 @@ dotnet user-secrets set "Seed:DemoPassword" "<a password>" --project SchoolLibra
 dotnet test SchoolLibrary.slnx
 ```
 
-1778 tests (xUnit, Moq, EF Core InMemory). They cover every service (success and failure paths, including file upload validation, the file storage, the Markdown renderer, the resource sources with fake HTTP responses, and the full quiz flow: the question bank, every question type and its grader, import and export with import → export → import round trips, class exams, attempts and proctoring), seeders, DI registration, controllers (redirects, messages, permissions, file serving), security conventions, error pages and helpers.
+2759 tests (xUnit, Moq, EF Core InMemory). They cover every service (success and failure paths, including file upload validation, covers, the file storage, the Markdown renderer, the readers' positions, bookmarks and highlights, visibility, the resource sources with fake HTTP responses, and the full quiz flow: the question bank, question pictures, every question type and its grader, code questions against a fake sandbox, the background grading queue, import and export with import → export → import round trips, class exams, timing, grade scales, manual points, attempts and proctoring), seeders, DI registration, controllers (redirects, messages, permissions, file serving), security conventions, error pages and helpers.
 
 Line coverage measured with coverlet (`dotnet test -c Release --collect:"XPlat Code Coverage"`):
 
 | Part | Coverage |
 |---|---|
-| `SchoolLibrary.Services` (the logic the assignment asks for) | **97.0%** |
-| `SchoolLibrary.Data` without generated migrations | 96.1% |
-| `SchoolLibrary.Web` without compiled Razor views, Identity scaffolding and `Program.cs` | 92.8% |
+| `SchoolLibrary.Services` (the logic the assignment asks for) | **96.9%** |
+| `SchoolLibrary.Data` without generated migrations | 96.8% |
+| `SchoolLibrary.Web` without compiled Razor views, Identity scaffolding and `Program.cs` | 94.1% |
 
-The raw numbers per assembly are lower for Data (2.7%) and Web (51.9%) because generated migrations and compiled Razor views count as code; they are excluded above.
+The raw numbers per assembly are lower for Data (2.1%) and Web (54.9%) because generated migrations and compiled Razor views count as code; they are excluded above.
 
 ## Getting started
 
