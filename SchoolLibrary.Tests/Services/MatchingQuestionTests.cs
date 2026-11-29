@@ -194,6 +194,40 @@ public class MatchingQuestionTests
         Assert.Equal("Точките за въпрос трябва да са между 1 и 100.", QuizService.ValidateQuestion(input));
     }
 
+    [Fact]
+    public void Validate_Matching_AllowsMoreRowsThanTheChoiceLimit()
+    {
+        var pairs = Enumerable.Range(1, QuizService.MaxMatchingRows).Select(i => ($"Елемент {i}", $"Отговор {i}")).ToList();
+        var input = QuestionInput.Matching("Свържи:", pairs);
+
+        Assert.True(QuizService.MaxMatchingRows > QuizService.MaxOptions);
+        Assert.Null(QuizService.ValidateQuestion(input));
+    }
+
+    [Fact]
+    public void Validate_Matching_TooManyRows_IsRejected()
+    {
+        var pairs = Enumerable.Range(1, QuizService.MaxMatchingRows + 1).Select(i => ($"Елемент {i}", $"Отговор {i}")).ToList();
+        var input = QuestionInput.Matching("Свържи:", pairs);
+
+        Assert.Equal($"Редовете не може да са повече от {QuizService.MaxMatchingRows}.", QuizService.ValidateQuestion(input));
+    }
+
+    [Fact]
+    public void Parse_GapSelectWithTenGapsAndExtraChoices_IsValid()
+    {
+        var gaps = string.Join(" ", Enumerable.Range(1, 10).Select(i => $"[[{i}]]"));
+        var choices = string.Concat(Enumerable.Range(1, 12)
+            .Select(i => $"<selectoption><text>дума {i}</text><group>1</group></selectoption>"));
+        var xml = "<?xml version=\"1.0\"?><quiz><question type=\"gapselect\">" +
+                  $"<questiontext><text><![CDATA[<p>{gaps}</p>]]></text></questiontext>{choices}</question></quiz>";
+
+        var q = Assert.Single(MoodleXmlParser.Parse(xml).Questions);
+
+        Assert.Equal(12, q.Options.Count);   // 10 gaps + 2 extra wrong answers
+        Assert.Null(QuizService.ValidateQuestion(q));
+    }
+
     // ---------- Import ----------
 
     [Fact]

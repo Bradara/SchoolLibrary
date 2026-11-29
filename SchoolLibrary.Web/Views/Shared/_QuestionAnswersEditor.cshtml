@@ -19,7 +19,8 @@
       when a sandbox server is configured (or when an existing code question is edited).
 *@
 @{
-    var rowCount = Math.Min(10, Math.Max(4, Model.Options.Count + 2));
+    var maxRows = Model.Type == QuestionType.Matching ? QuizService.MaxMatchingRows : QuizService.MaxOptions;
+    var rowCount = Math.Min(maxRows, Math.Max(4, Model.Options.Count + 2));
     var types = new[]
     {
         (Type: QuestionType.SingleChoice, Id: "qt-single", Label: "Един верен отговор"),

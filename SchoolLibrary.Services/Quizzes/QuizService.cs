@@ -15,6 +15,8 @@ public class QuizService : IQuizService
     public const int OptionMaxLength = 500;
     public const int MinOptions = 2;
     public const int MaxOptions = 10;
+    // A matching row is an item or an extra wrong answer; fill-in-the-gaps imports need one row per gap plus extras
+    public const int MaxMatchingRows = 20;
     public const int MaxQuestionPoints = 100;
     public const int MaxTimeLimitMinutes = 600;
     public const int CodeLength = 6;
@@ -1149,9 +1151,9 @@ public class QuizService : IQuizService
             return $"Добавете поне {MinOptions} двойки за съпоставяне.";
         }
 
-        if (items.Count > MaxOptions)
+        if (items.Count > MaxMatchingRows)
         {
-            return $"Редовете не може да са повече от {MaxOptions}.";
+            return $"Редовете не може да са повече от {MaxMatchingRows}.";
         }
 
         if (items.Concat(answers).Any(t => t.Length > OptionMaxLength))
