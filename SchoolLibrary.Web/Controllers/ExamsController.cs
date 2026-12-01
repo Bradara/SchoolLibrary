@@ -371,6 +371,87 @@ namespace SchoolLibrary.Controllers
             return vm;
         }
 
+        // GET: Exams/Monitor/5 — the students who are still solving, refreshed by the page every few seconds
+        public async Task<IActionResult> Monitor(int id, [FromServices] IExamMonitorService monitor)
+        {
+            var result = await monitor.GetMonitorAsync(id, CurrentUserId, IsAdministrator);
+            if (!result.Succeeded)
+            {
+                return result.Error == ServiceError.Forbidden ? Forbid() : NotFound();
+            }
+
+            return View(new ExamMonitorViewModel { Monitor = result.Value!, Now = DateTime.UtcNow });
+        }
+
+        // GET: Exams/MonitorRows/5 — the list alone, for the page's refresh (sl-exam-monitor.js)
+        public async Task<IActionResult> MonitorRows(int id, [FromServices] IExamMonitorService monitor)
+        {
+            var result = await monitor.GetMonitorAsync(id, CurrentUserId, IsAdministrator);
+            if (!result.Succeeded)
+            {
+                return result.Error == ServiceError.Forbidden ? Forbid() : NotFound();
+            }
+
+            return PartialView("_MonitorRows", new ExamMonitorViewModel { Monitor = result.Value!, Now = DateTime.UtcNow });
+        }
+
+        // GET: Exams/Live/5 — one student's answers saved so far (read only); a handed-in attempt opens its review
+        public async Task<IActionResult> Live(int id, [FromServices] IExamMonitorService monitor)
+        {
+            var result = await monitor.GetLiveAttemptAsync(id, CurrentUserId, IsAdministrator);
+            if (result.Error == ServiceError.Invalid)
+            {
+                TempData["SuccessMessage"] = "Опитът вече е предаден.";
+                return RedirectToAction(nameof(Attempt), new { id });
+            }
+
+            if (!result.Succeeded)
+            {
+                return result.Error == ServiceError.Forbidden ? Forbid() : NotFound();
+            }
+
+            return View(new ExamLiveViewModel { Live = result.Value!, Now = DateTime.UtcNow });
+        }
+
+        // POST: Exams/SubmitAttempt/5 — hand in a student's attempt with the answers saved so far
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SubmitAttempt(int id, int examId, [FromServices] IExamMonitorService monitor)
+        {
+            var result = await monitor.SubmitAttemptAsync(id, CurrentUserId, IsAdministrator);
+            if (result.Error is ServiceError.NotFound)
+            {
+                return NotFound();
+            }
+
+            if (result.Error is ServiceError.Forbidden)
+            {
+                return Forbid();
+            }
+
+            TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded
+                ? "Опитът е предаден със запазените отговори."
+                : result.Message;
+            return RedirectToAction(nameof(Monitor), new { id = examId });
+        }
+
+        // POST: Exams/SubmitAll/5 — hand in every unfinished attempt (e.g. when the lesson is over)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SubmitAll(int id, [FromServices] IExamMonitorService monitor)
+        {
+            var result = await monitor.SubmitAllAsync(id, CurrentUserId, IsAdministrator);
+            if (!result.Succeeded)
+            {
+                return result.Error == ServiceError.Forbidden ? Forbid() : NotFound();
+            }
+
+            TempData["SuccessMessage"] = result.Value == 0
+                ? "Няма незавършени опити."
+                : $"Предадени опити: {result.Value}.";
+            return RedirectToAction(nameof(Monitor), new { id });
+        }
+
         private IActionResult AfterChange(int id, ServiceResult result, string successMessage)
         {
             if (result.Error == ServiceError.NotFound)

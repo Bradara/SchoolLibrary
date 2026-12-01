@@ -1,4 +1,4 @@
-@model SchoolLibrary.Services.Exams.ExamAttemptReview
+﻿@model SchoolLibrary.Services.Exams.ExamAttemptReview
 
 @{
     var attempt = Model.Attempt;
@@ -22,6 +22,7 @@
 <div class="text-body-secondary small mb-3">
     Предаден: @attempt.SubmittedOn?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
     <partial name="_LateBadge" model="attempt.LateBySeconds" />
+    <partial name="_SubmitterBadge" model="attempt" />
     @if (attempt.MaxLeaves.HasValue)
     {
         <span>· напускания: @attempt.LeaveCount</span>

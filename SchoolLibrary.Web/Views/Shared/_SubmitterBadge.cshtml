@@ -1,0 +1,15 @@
+@using SchoolLibrary.Data.Enums
+@model SchoolLibrary.Data.Models.QuizAttempt
+@* Shown next to the submission time when the student did not hand the attempt in themselves *@
+@if (Model.SubmittedOn != null)
+{
+    switch (Model.SubmittedBy)
+    {
+        case AttemptSubmitter.Teacher:
+            <span class="badge text-bg-secondary" title="Предаден от учителя със запазените отговори"><i class="bi bi-person-check"></i> от учителя</span>
+            break;
+        case AttemptSubmitter.TimeExpired:
+            <span class="badge text-bg-secondary" title="Предаден от сървъра след изтичане на времето, със запазените отговори"><i class="bi bi-hourglass-split"></i> автоматично</span>
+            break;
+    }
+}

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Moq;
 using SchoolLibrary.Controllers;
 using SchoolLibrary.Data.Constants;
@@ -502,5 +502,147 @@ public class ExamsControllerTests
         await Controller("a1", Roles.Administrator).SetPoints(5, 9, "1", null, false, _grading.Object);
 
         _grading.Verify(s => s.SetPointsAsync(5, 9, 1m, null, "a1", true), Times.Once);
+    }
+
+    // ---------- Monitor, Live, SubmitAttempt, SubmitAll ----------
+
+    private readonly Mock<IExamMonitorService> _monitor = new();
+
+    private static LiveAttempt Progress(int id = 9) => new(id, "Иван", "7", DateTime.UtcNow.AddMinutes(-5),
+        DateTime.UtcNow.AddMinutes(15), 1, 2, 0, false, DateTime.UtcNow);
+
+    [Fact]
+    public async Task Monitor_ShowsTheUnfinishedAttempts()
+    {
+        var monitor = new ExamMonitor(Exam(), new List<LiveAttempt> { Progress() }, 3);
+        _monitor.Setup(m => m.GetMonitorAsync(3, "t1", false)).ReturnsAsync(ServiceResult<ExamMonitor>.Success(monitor));
+
+        var result = await Controller().Monitor(3, _monitor.Object);
+
+        var model = Assert.IsType<ExamMonitorViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Same(monitor, model.Monitor);
+    }
+
+    [Fact]
+    public async Task MonitorRows_ReturnsThePartial()
+    {
+        var monitor = new ExamMonitor(Exam(), new List<LiveAttempt>(), 0);
+        _monitor.Setup(m => m.GetMonitorAsync(3, "t1", false)).ReturnsAsync(ServiceResult<ExamMonitor>.Success(monitor));
+
+        var result = await Controller().MonitorRows(3, _monitor.Object);
+
+        Assert.Equal("_MonitorRows", Assert.IsType<PartialViewResult>(result).ViewName);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    public async Task Monitor_Failures(ServiceError error, Type expected)
+    {
+        _monitor.Setup(m => m.GetMonitorAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync(Fail<ExamMonitor>(error));
+
+        Assert.IsType(expected, await Controller().Monitor(3, _monitor.Object));
+        Assert.IsType(expected, await Controller().MonitorRows(3, _monitor.Object));
+    }
+
+    [Fact]
+    public async Task Monitor_AnAdministrator_IsPassedOn()
+    {
+        _monitor.Setup(m => m.GetMonitorAsync(3, "a1", true))
+            .ReturnsAsync(ServiceResult<ExamMonitor>.Success(new ExamMonitor(Exam(), new List<LiveAttempt>(), 0)));
+
+        Assert.IsType<ViewResult>(await Controller("a1", Roles.Administrator).Monitor(3, _monitor.Object));
+    }
+
+    [Fact]
+    public async Task Live_ShowsTheSavedAnswers()
+    {
+        var view = new LiveAttemptView(new QuizAttempt { Id = 9 }, Progress(), new QuizResult(new Quiz(), 2, 4, new List<QuestionResult>()));
+        _monitor.Setup(m => m.GetLiveAttemptAsync(9, "t1", false)).ReturnsAsync(ServiceResult<LiveAttemptView>.Success(view));
+
+        var result = await Controller().Live(9, _monitor.Object);
+
+        Assert.Same(view, Assert.IsType<ExamLiveViewModel>(Assert.IsType<ViewResult>(result).Model).Live);
+    }
+
+    [Fact]
+    public async Task Live_AlreadySubmitted_OpensTheReview()
+    {
+        _monitor.Setup(m => m.GetLiveAttemptAsync(9, "t1", false)).ReturnsAsync(Fail<LiveAttemptView>(ServiceError.Invalid));
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await Controller().Live(9, _monitor.Object));
+
+        Assert.Equal(nameof(ExamsController.Attempt), redirect.ActionName);
+        Assert.Equal(9, redirect.RouteValues!["id"]);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    public async Task Live_Failures(ServiceError error, Type expected)
+    {
+        _monitor.Setup(m => m.GetLiveAttemptAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync(Fail<LiveAttemptView>(error));
+
+        Assert.IsType(expected, await Controller().Live(9, _monitor.Object));
+    }
+
+    [Fact]
+    public async Task SubmitAttempt_HandsItIn_AndReturnsToTheMonitor()
+    {
+        _monitor.Setup(m => m.SubmitAttemptAsync(9, "t1", false))
+            .ReturnsAsync(ServiceResult<QuizResult>.Success(new QuizResult(new Quiz(), 0, 1, new List<QuestionResult>())));
+        var controller = Controller();
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.SubmitAttempt(9, 3, _monitor.Object));
+
+        Assert.Equal(nameof(ExamsController.Monitor), redirect.ActionName);
+        Assert.Equal(3, redirect.RouteValues!["id"]);
+        Assert.NotNull(controller.TempData["SuccessMessage"]);
+    }
+
+    [Fact]
+    public async Task SubmitAttempt_AlreadySubmitted_ShowsTheMessage()
+    {
+        _monitor.Setup(m => m.SubmitAttemptAsync(9, "t1", false))
+            .ReturnsAsync(ServiceResult<QuizResult>.Failure(ServiceError.Invalid, "Опитът вече е предаден."));
+        var controller = Controller();
+
+        Assert.IsType<RedirectToActionResult>(await controller.SubmitAttempt(9, 3, _monitor.Object));
+
+        Assert.Equal("Опитът вече е предаден.", controller.TempData["ErrorMessage"]);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    public async Task SubmitAttempt_Failures(ServiceError error, Type expected)
+    {
+        _monitor.Setup(m => m.SubmitAttemptAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync(Fail<QuizResult>(error));
+
+        Assert.IsType(expected, await Controller().SubmitAttempt(9, 3, _monitor.Object));
+    }
+
+    [Theory]
+    [InlineData(0, "Няма незавършени опити.")]
+    [InlineData(4, "Предадени опити: 4.")]
+    public async Task SubmitAll_SaysHowMany(int count, string message)
+    {
+        _monitor.Setup(m => m.SubmitAllAsync(3, "t1", false)).ReturnsAsync(ServiceResult<int>.Success(count));
+        var controller = Controller();
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.SubmitAll(3, _monitor.Object));
+
+        Assert.Equal(nameof(ExamsController.Monitor), redirect.ActionName);
+        Assert.Equal(message, controller.TempData["SuccessMessage"]);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    public async Task SubmitAll_Failures(ServiceError error, Type expected)
+    {
+        _monitor.Setup(m => m.SubmitAllAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync(Fail<int>(error));
+
+        Assert.IsType(expected, await Controller().SubmitAll(3, _monitor.Object));
     }
 }

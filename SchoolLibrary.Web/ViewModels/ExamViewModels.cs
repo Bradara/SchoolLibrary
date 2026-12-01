@@ -76,3 +76,76 @@ public class ExamDetailsViewModel
 
     public ExamSettingsViewModel Settings { get; set; } = new();
 }
+
+/// <summary>The unfinished attempts of a class exam as the teacher watches them, and when the page was made.</summary>
+public class ExamMonitorViewModel
+{
+    public ExamMonitor Monitor { get; set; } = null!;
+
+    public DateTime Now { get; set; }
+}
+
+/// <summary>One unfinished attempt with its saved answers, and when the page was made.</summary>
+public class ExamLiveViewModel
+{
+    public LiveAttemptView Live { get; set; } = null!;
+
+    public DateTime Now { get; set; }
+}
+
+/// <summary>Short Bulgarian labels for watching an exam while it is solved.</summary>
+public static class ExamLiveLabels
+{
+    /// <summary>
+    /// How long a page may stay silent and still count as open: the page saves every 30 seconds, with room
+    /// for one missed save.
+    /// </summary>
+    public static readonly TimeSpan ActiveWindow = TimeSpan.FromSeconds(75);
+
+    /// <summary>Whether the student's page has been heard from recently.</summary>
+    public static bool IsActive(DateTime? lastSeenOn, DateTime now)
+        => lastSeenOn is DateTime seen && now - seen <= ActiveWindow;
+
+    /// <summary>"преди 20 сек.", "преди 3 мин.", "преди 2 ч."; "няма връзка" before the first save.</summary>
+    public static string LastSeen(DateTime? lastSeenOn, DateTime now)
+    {
+        if (lastSeenOn is not DateTime seen)
+        {
+            return "няма връзка";
+        }
+
+        var ago = now - seen;
+        if (ago < TimeSpan.FromSeconds(5))
+        {
+            return "сега";
+        }
+
+        if (ago < TimeSpan.FromMinutes(1))
+        {
+            return $"преди {(int)ago.TotalSeconds} сек.";
+        }
+
+        return ago < TimeSpan.FromHours(1)
+            ? $"преди {(int)ago.TotalMinutes} мин."
+            : $"преди {(int)ago.TotalHours} ч.";
+    }
+
+    /// <summary>"остават 12 мин.", "остават 40 сек.", "времето изтече"; null without a time limit.</summary>
+    public static string? Remaining(DateTime? deadline, DateTime now)
+    {
+        if (deadline is not DateTime end)
+        {
+            return null;
+        }
+
+        var left = end - now;
+        if (left <= TimeSpan.Zero)
+        {
+            return "времето изтече";
+        }
+
+        return left < TimeSpan.FromMinutes(1)
+            ? $"остават {(int)Math.Ceiling(left.TotalSeconds)} сек."
+            : $"остават {(int)Math.Ceiling(left.TotalMinutes)} мин.";
+    }
+}

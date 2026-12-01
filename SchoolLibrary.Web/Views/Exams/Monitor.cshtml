@@ -1,0 +1,49 @@
+@model SchoolLibrary.ViewModels.ExamMonitorViewModel
+
+@{
+    var exam = Model.Monitor.Exam;
+    ViewData["Title"] = "Наблюдение — " + exam.Quiz.Title;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@exam.Quiz.Title — @exam.SchoolClass.Name</a></li>
+        <li class="breadcrumb-item active">Наблюдение</li>
+    </ol>
+</nav>
+
+<partial name="_MessagePartial" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+        <h1 class="h3 mb-1"><i class="bi bi-eye"></i> Наблюдение на изпита</h1>
+        <div class="text-body-secondary">
+            @exam.Quiz.Title · клас <strong>@exam.SchoolClass.Name</strong> · код <code>@exam.Code</code>
+            · @(exam.TimeLimitMinutes.HasValue ? exam.TimeLimitMinutes + " мин." : "без ограничение във времето")
+        </div>
+    </div>
+    <form method="post" asp-action="SubmitAll" asp-route-id="@exam.Id"
+          onsubmit="return confirm('Да предам ли всички незавършени опити със запазените до момента отговори?');">
+        <button type="submit" class="btn btn-warning"><i class="bi bi-send-check"></i> Предай всички незавършени</button>
+    </form>
+</div>
+
+<p class="small text-body-secondary">
+    Отговорите се запазват от страницата на ученика няколко секунди след всяка промяна и на всеки 30 секунди.
+    „Предай“ оценява запазените отговори — последните секунди преди предаването може да липсват.
+    @if (exam.TimeLimitMinutes.HasValue)
+    {
+        <text>Опитите с изтекло време се предават автоматично около минута и половина след края.</text>
+    }
+</p>
+
+<div id="sl-exam-monitor" data-refresh-url="@Url.Action("MonitorRows", new { id = exam.Id })" aria-live="polite">
+    <partial name="_MonitorRows" model="Model" />
+</div>
+
+<a asp-action="Details" asp-route-id="@exam.Id" class="btn btn-link px-0 mt-2">← Към резултатите</a>
+
+@section Scripts {
+    <script src="~/js/sl-exam-monitor.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,105 @@
+@using SchoolLibrary.ViewModels
+@model ExamMonitorViewModel
+@* The unfinished attempts of a class exam; rendered with the page and again by its refresh (sl-exam-monitor.js) *@
+
+@{
+    var monitor = Model.Monitor;
+    var exam = monitor.Exam;
+    var proctored = exam.MaxLeaves.HasValue;
+}
+
+<div class="d-flex flex-wrap gap-3 mb-2 small">
+    <span><strong>@monitor.Attempts.Count</strong> решават</span>
+    <span><strong>@monitor.SubmittedCount</strong> предадени</span>
+    <span class="text-body-secondary">обновено в @Model.Now.ToLocalTime().ToString("HH:mm:ss")</span>
+</div>
+
+@if (monitor.Attempts.Count == 0)
+{
+    <div class="alert alert-info">Никой не решава изпита в момента.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th class="text-center">№</th>
+                    <th>Име</th>
+                    <th>Отговорени</th>
+                    @if (exam.TimeLimitMinutes.HasValue)
+                    {
+                        <th>Време</th>
+                    }
+                    @if (proctored)
+                    {
+                        <th class="text-center">Напускания</th>
+                    }
+                    <th>Връзка</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var attempt in monitor.Attempts)
+                {
+                    var active = ExamLiveLabels.IsActive(attempt.LastSeenOn, Model.Now);
+                    var percent = attempt.QuestionCount == 0 ? 0 : attempt.Answered * 100 / attempt.QuestionCount;
+                    <tr>
+                        <td class="text-center">@attempt.StudentNumber</td>
+                        <td>@attempt.StudentName</td>
+                        <td style="min-width: 9rem;">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" role="progressbar" style="height: .5rem;"
+                                     aria-label="Отговорени въпроси" aria-valuenow="@attempt.Answered" aria-valuemin="0" aria-valuemax="@attempt.QuestionCount">
+                                    <div class="progress-bar" style="width: @percent%"></div>
+                                </div>
+                                <span class="small text-nowrap">@attempt.Answered / @attempt.QuestionCount</span>
+                            </div>
+                        </td>
+                        @if (exam.TimeLimitMinutes.HasValue)
+                        {
+                            var remaining = ExamLiveLabels.Remaining(attempt.Deadline, Model.Now);
+                            <td class="small text-nowrap @(attempt.Deadline <= Model.Now ? "text-danger" : "")">@remaining</td>
+                        }
+                        @if (proctored)
+                        {
+                            <td class="text-center">
+                                @if (attempt.Flagged)
+                                {
+                                    <span class="badge text-bg-danger" title="Напуснал повече от позволеното"><i class="bi bi-exclamation-triangle"></i> @attempt.LeaveCount</span>
+                                }
+                                else
+                                {
+                                    <span class="@(attempt.LeaveCount > 0 ? "fw-semibold" : "text-body-secondary")">@attempt.LeaveCount</span>
+                                }
+                            </td>
+                        }
+                        <td class="small text-nowrap">
+                            @if (active)
+                            {
+                                <span class="badge text-bg-success"><i class="bi bi-circle-fill"></i> на линия</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-secondary"><i class="bi bi-circle"></i> неактивен</span>
+                            }
+                            <span class="text-body-secondary">@ExamLiveLabels.LastSeen(attempt.LastSeenOn, Model.Now)</span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="Live" asp-route-id="@attempt.Id" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-eye"></i> Отговори
+                            </a>
+                            <form method="post" asp-action="SubmitAttempt" asp-route-id="@attempt.Id" class="d-inline"
+                                  onsubmit="return confirm('Да предам ли опита със запазените до момента отговори?');">
+                                <input type="hidden" name="examId" value="@exam.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-warning" aria-label="Предай опита на @attempt.StudentName">
+                                    <i class="bi bi-send-check"></i> Предай
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

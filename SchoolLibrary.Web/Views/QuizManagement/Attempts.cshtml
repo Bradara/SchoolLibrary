@@ -77,6 +77,7 @@ else
                         <td class="text-body-secondary small">
                             @attempt.SubmittedOn?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                             <partial name="_LateBadge" model="attempt.LateBySeconds" />
+                            <partial name="_SubmitterBadge" model="attempt" />
                         </td>
                     </tr>
                 }

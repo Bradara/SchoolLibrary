@@ -1,0 +1,60 @@
+@using SchoolLibrary.ViewModels
+@model ExamLiveViewModel
+
+@{
+    var attempt = Model.Live.Attempt;
+    var progress = Model.Live.Progress;
+    var exam = attempt.ExamAssignment!;
+    var remaining = ExamLiveLabels.Remaining(progress.Deadline, Model.Now);
+    ViewData["Title"] = attempt.StudentName + " — " + attempt.Quiz.Title;
+    ViewData["ChosenLabel"] = "отговор на ученика";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@attempt.Quiz.Title — @exam.SchoolClass.Name</a></li>
+        <li class="breadcrumb-item"><a asp-action="Monitor" asp-route-id="@exam.Id">Наблюдение</a></li>
+        <li class="breadcrumb-item active">@attempt.StudentName</li>
+    </ol>
+</nav>
+
+<partial name="_MessagePartial" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+    <div>
+        <h1 class="h3 mb-1">@attempt.StudentName <small class="text-body-secondary">№ @attempt.StudentNumber, @exam.SchoolClass.Name</small></h1>
+        <div class="text-body-secondary small">
+            <span class="badge text-bg-warning">решава в момента</span>
+            · отговорени @progress.Answered от @progress.QuestionCount
+            @if (remaining != null)
+            {
+                <text>· @remaining</text>
+            }
+            @if (attempt.MaxLeaves.HasValue)
+            {
+                <text>· напускания: @attempt.LeaveCount</text>
+            }
+            · връзка: @ExamLiveLabels.LastSeen(progress.LastSeenOn, Model.Now)
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Live" asp-route-id="@attempt.Id" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Обнови</a>
+        <form method="post" asp-action="SubmitAttempt" asp-route-id="@attempt.Id"
+              onsubmit="return confirm('Да предам ли опита със запазените до момента отговори?');">
+            <input type="hidden" name="examId" value="@exam.Id" />
+            <button type="submit" class="btn btn-warning"><i class="bi bi-send-check"></i> Предай</button>
+        </form>
+    </div>
+</div>
+
+<div class="alert alert-info small">
+    <i class="bi bi-info-circle"></i> Само преглед: това са отговорите, запазени до
+    @(attempt.DraftSavedOn?.ToLocalTime().ToString("HH:mm:ss") ?? "момента (няма запазени)").
+    Точките са предварителни; програмите се проверяват едва след предаване.
+</div>
+
+<partial name="~/Views/Quizzes/_GradeSummary.cshtml" model="Model.Live.Draft" />
+<partial name="_ExamAnswers" model="Model.Live.Draft" />
+
+<a asp-action="Monitor" asp-route-id="@exam.Id" class="btn btn-link px-0">← Към наблюдението</a>

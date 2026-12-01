@@ -1,4 +1,4 @@
-@using SchoolLibrary.Services.Quizzes
+﻿@using SchoolLibrary.Services.Quizzes
 @model SchoolLibrary.ViewModels.ExamDetailsViewModel
 
 @{
@@ -79,6 +79,7 @@
         </div>
 
         <div class="ms-auto d-flex gap-1">
+            <a asp-action="Monitor" asp-route-id="@exam.Id" class="btn btn-sm btn-primary"><i class="bi bi-eye"></i> Наблюдение</a>
             <a asp-controller="QuizManagement" asp-action="Details" asp-route-id="@exam.QuizId" class="btn btn-sm btn-outline-primary">Тестът</a>
             <form method="post" asp-action="Delete" asp-route-id="@exam.Id" class="d-inline"
                   onsubmit="return confirm('Да изтрия ли изпита и всички решения на учениците? Действието е необратимо.');">
@@ -149,11 +150,24 @@ else
                         <td class="text-body-secondary small">
                             @attempt.SubmittedOn?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                             <partial name="_LateBadge" model="attempt.LateBySeconds" />
+                            <partial name="_SubmitterBadge" model="attempt" />
                         </td>
                         <td class="text-end text-nowrap">
                             @if (submitted)
                             {
                                 <a asp-action="Attempt" asp-route-id="@attempt.Id" class="btn btn-sm btn-outline-secondary">Отговори</a>
+                            }
+                            else
+                            {
+                                <a asp-action="Live" asp-route-id="@attempt.Id" class="btn btn-sm btn-outline-secondary"
+                                   title="Отговорите, запазени до момента"><i class="bi bi-eye"></i> Отговори</a>
+                                <form method="post" asp-action="SubmitAttempt" asp-route-id="@attempt.Id" class="d-inline"
+                                      onsubmit="return confirm('Да предам ли опита със запазените до момента отговори?');">
+                                    <input type="hidden" name="examId" value="@exam.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-warning" aria-label="Предай опита на @attempt.StudentName">
+                                        <i class="bi bi-send-check"></i> Предай
+                                    </button>
+                                </form>
                             }
                             @* The student's name is typed freely, so it is kept out of the inline script *@
                             <form method="post" asp-action="DeleteAttempt" asp-route-id="@attempt.Id" class="d-inline"
