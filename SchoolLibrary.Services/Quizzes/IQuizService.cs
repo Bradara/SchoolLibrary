@@ -1,3 +1,4 @@
+﻿using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 
@@ -80,6 +81,26 @@ public interface IQuizService
     /// result unchanged. Fails when the token is unknown.
     /// </summary>
     Task<ServiceResult<QuizResult>> SubmitExamAsync(Guid token, IReadOnlyDictionary<int, SubmittedAnswer> answers);
+
+    /// <summary>
+    /// Saves the answers of an unfinished exam attempt as its draft (only the questions it was given) and notes
+    /// that the page is still open. Takes nothing once the attempt is submitted, flagged or out of time (plus
+    /// the grace period). Fails when the token is unknown.
+    /// </summary>
+    Task<ServiceResult<DraftState>> SaveDraftAsync(Guid token, IReadOnlyDictionary<int, SubmittedAnswer> answers);
+
+    /// <summary>
+    /// Submits an unfinished attempt with its saved draft, on behalf of <paramref name="submittedBy"/> (no lateness
+    /// is recorded). Returns the stored result when it is already submitted; fails when the attempt is unknown.
+    /// No permission check: callers check who may do it.
+    /// </summary>
+    Task<ServiceResult<QuizResult>> SubmitDraftAsync(int attemptId, AttemptSubmitter submittedBy);
+
+    /// <summary>
+    /// Submits, with their drafts, the unfinished attempts whose time limit ran out more than
+    /// <see cref="ExamTiming.AutoSubmitDelaySeconds"/> before <paramref name="now"/>. Returns how many were submitted.
+    /// </summary>
+    Task<int> SubmitExpiredAsync(DateTime now, int max = 50);
 
     /// <summary>The graded result of a submitted exam attempt. Fails when the token is unknown or not yet submitted.</summary>
     Task<ServiceResult<QuizResult>> GetExamResultAsync(Guid token);

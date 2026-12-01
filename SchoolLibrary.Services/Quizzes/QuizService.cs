@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
@@ -616,9 +616,9 @@ public class QuizService : IQuizService
         return attempt;
     }
 
-    public async Task<ServiceResult<QuizResult>> SubmitExamAsync(Guid token, IReadOnlyDictionary<int, SubmittedAnswer> answers)
-    {
-        var attempt = await _context.QuizAttempts
+    // An attempt with everything needed to grade it
+    private IQueryable<QuizAttempt> AttemptsToGrade()
+        => _context.QuizAttempts
             .Include(a => a.Quiz)
             .Include(a => a.ExamAssignment!)
                 .ThenInclude(e => e.SchoolClass)
@@ -628,17 +628,80 @@ public class QuizService : IQuizService
             .Include(a => a.Questions)
                 .ThenInclude(aq => aq.Question)
                     .ThenInclude(q => q.TestCases)
-            .Include(a => a.Answers).ThenInclude(answer => answer.Choices)
-            .FirstOrDefaultAsync(a => a.Token == token);
+            .Include(a => a.Answers).ThenInclude(answer => answer.Choices);
+
+    public async Task<ServiceResult<QuizResult>> SubmitExamAsync(Guid token, IReadOnlyDictionary<int, SubmittedAnswer> answers)
+    {
+        var attempt = await AttemptsToGrade().FirstOrDefaultAsync(a => a.Token == token);
         if (attempt == null)
         {
             return ServiceResult<QuizResult>.Failure(ServiceError.NotFound, "Опитът не е намерен.");
         }
 
-        // Resubmitting (e.g. a double click or the timer firing after a manual submit) must not regrade
+        return ServiceResult<QuizResult>.Success(await SubmitAsync(attempt, answers, AttemptSubmitter.Student));
+    }
+
+    public async Task<ServiceResult<QuizResult>> SubmitDraftAsync(int attemptId, AttemptSubmitter submittedBy)
+    {
+        var attempt = await AttemptsToGrade().FirstOrDefaultAsync(a => a.Id == attemptId);
+        if (attempt == null)
+        {
+            return ServiceResult<QuizResult>.Failure(ServiceError.NotFound, "Опитът не е намерен.");
+        }
+
+        return ServiceResult<QuizResult>.Success(
+            await SubmitAsync(attempt, ExamDraft.Parse(attempt.DraftAnswers), submittedBy));
+    }
+
+    public async Task<int> SubmitExpiredAsync(DateTime now, int max = 50)
+    {
+        // Only attempts with a time limit (the class exam's, otherwise the quiz's) can run out; the deadline
+        // itself is compared here, because the limit is in minutes per row
+        var unfinished = await _context.QuizAttempts
+            .AsNoTracking()
+            .Where(a => a.SubmittedOn == null
+                && (a.ExamAssignmentId != null ? a.ExamAssignment!.TimeLimitMinutes != null : a.Quiz.TimeLimitMinutes != null))
+            .OrderBy(a => a.StartedOn)
+            .Select(a => new
+            {
+                a.Id,
+                a.StartedOn,
+                Minutes = a.ExamAssignmentId != null ? a.ExamAssignment!.TimeLimitMinutes : a.Quiz.TimeLimitMinutes
+            })
+            .ToListAsync();
+
+        var expired = unfinished
+            .Where(a => a.StartedOn.AddMinutes(a.Minutes!.Value).AddSeconds(ExamTiming.AutoSubmitDelaySeconds) < now)
+            .Take(max)
+            .Select(a => a.Id)
+            .ToList();
+
+        var submitted = 0;
+        foreach (var id in expired)
+        {
+            var result = await SubmitDraftAsync(id, AttemptSubmitter.TimeExpired);
+            if (result.Succeeded)
+            {
+                submitted++;
+            }
+
+            // Each attempt is its own unit of work: the graded ones need not stay tracked
+            _context.ChangeTracker.Clear();
+        }
+
+        return submitted;
+    }
+
+    /// <summary>
+    /// Grades and stores <paramref name="answers"/> for <paramref name="attempt"/>. A submitted attempt is left as it
+    /// is (a double click, the timer firing after a manual submit, the teacher and the page at the same time).
+    /// </summary>
+    private async Task<QuizResult> SubmitAsync(QuizAttempt attempt, IReadOnlyDictionary<int, SubmittedAnswer> answers,
+        AttemptSubmitter submittedBy)
+    {
         if (attempt.SubmittedOn != null)
         {
-            return ServiceResult<QuizResult>.Success(QuizAttemptResults.Build(attempt));
+            return QuizAttemptResults.Build(attempt);
         }
 
         var questions = QuizAttemptResults.SnapshotQuestions(attempt);
@@ -683,9 +746,13 @@ public class QuizService : IQuizService
         attempt.Score = result.Score;
         attempt.MaxScore = result.MaxScore;
         attempt.SubmittedOn = DateTime.UtcNow;
+        attempt.SubmittedBy = submittedBy;
 
-        // A late submission is accepted (the answers are not lost), but the teacher sees how late it was
-        attempt.LateBySeconds = ExamTiming.LateBySeconds(attempt, attempt.SubmittedOn.Value);
+        // A late submission by the student is accepted (the answers are not lost), but the teacher sees how late
+        // it was. A draft handed in by the teacher or the server holds only answers saved in time
+        attempt.LateBySeconds = submittedBy == AttemptSubmitter.Student
+            ? ExamTiming.LateBySeconds(attempt, attempt.SubmittedOn.Value)
+            : null;
 
         await _context.SaveChangesAsync();
 
@@ -695,7 +762,41 @@ public class QuizService : IQuizService
         }
 
         // Graded as the exam grades (its method and scale), like every later look at the attempt
-        return ServiceResult<QuizResult>.Success(result with { Grading = ExamGrading.For(attempt.ExamAssignment) });
+        return result with { Grading = ExamGrading.For(attempt.ExamAssignment) };
+    }
+
+    public async Task<ServiceResult<DraftState>> SaveDraftAsync(Guid token, IReadOnlyDictionary<int, SubmittedAnswer> answers)
+    {
+        var attempt = await _context.QuizAttempts
+            .Include(a => a.Quiz)
+            .Include(a => a.ExamAssignment)
+            .Include(a => a.Questions)
+            .FirstOrDefaultAsync(a => a.Token == token);
+        if (attempt == null)
+        {
+            return ServiceResult<DraftState>.Failure(ServiceError.NotFound, "Опитът не е намерен.");
+        }
+
+        if (attempt.SubmittedOn != null)
+        {
+            return ServiceResult<DraftState>.Success(DraftState.Submitted);
+        }
+
+        var now = DateTime.UtcNow;
+        if (attempt.Flagged || !ExamTiming.AcceptsAnswers(attempt, now))
+        {
+            return ServiceResult<DraftState>.Success(DraftState.Closed);
+        }
+
+        // Only the questions this student was given (an old attempt without a snapshot keeps any: grading
+        // ignores questions that are not on the quiz)
+        var given = attempt.Questions.Count > 0 ? attempt.Questions.Select(q => q.QuestionId).ToHashSet() : null;
+        attempt.DraftAnswers = ExamDraft.Serialize(answers, given);
+        attempt.DraftSavedOn = now;
+        attempt.LastSeenOn = now;
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<DraftState>.Success(DraftState.Saved);
     }
 
     public async Task<ServiceResult<QuizResult>> GetExamResultAsync(Guid token)

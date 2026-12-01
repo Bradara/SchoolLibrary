@@ -1,4 +1,4 @@
-using SchoolLibrary.Data.Enums;
+﻿using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 
@@ -203,6 +203,19 @@ public record ExamEntry(string Code, string Title, string? ClassName, int? TimeL
 
 /// <summary>Proctoring state after a student left the exam: the leave count and whether to submit now.</summary>
 public record ProctorStatus(int LeaveCount, bool Flagged, bool ShouldSubmit);
+
+/// <summary>What happened to a draft sent by the exam page.</summary>
+public enum DraftState
+{
+    /// <summary>The answers were saved.</summary>
+    Saved,
+
+    /// <summary>The attempt is already submitted (by the teacher or the server): the page should open the result.</summary>
+    Submitted,
+
+    /// <summary>No more answers are taken (time is up or proctoring flagged the attempt): the page should submit.</summary>
+    Closed
+}
 
 /// <summary>
 /// A picture read from an imported question: its marker number, the file name in the file, the bytes

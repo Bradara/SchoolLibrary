@@ -14,6 +14,20 @@ public static class ExamTiming
     public const int GraceSeconds = 30;
 
     /// <summary>
+    /// How long after the time limit an unfinished attempt is submitted by the server with its draft. Longer
+    /// than the grace period, so the page's own submit (with the latest answers) gets there first.
+    /// </summary>
+    public const int AutoSubmitDelaySeconds = 90;
+
+    /// <summary>When the time limit runs out (without the grace period); null when the exam has no time limit.</summary>
+    public static DateTime? Deadline(QuizAttempt attempt)
+        => attempt.TimeLimitMinutes is int minutes ? attempt.StartedOn.AddMinutes(minutes) : null;
+
+    /// <summary>Whether answers may still be taken at <paramref name="now"/>: within the limit plus the grace period.</summary>
+    public static bool AcceptsAnswers(QuizAttempt attempt, DateTime now)
+        => Deadline(attempt) is not DateTime deadline || now <= deadline.AddSeconds(GraceSeconds);
+
+    /// <summary>
     /// How many seconds past the limit a submission made at <paramref name="submittedOn"/> is; null when it is
     /// within the limit (plus the grace period) or the exam has no time limit.
     /// </summary>
