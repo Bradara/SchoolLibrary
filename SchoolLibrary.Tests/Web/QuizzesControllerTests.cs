@@ -1,6 +1,7 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Moq;
 using SchoolLibrary.Controllers;
+using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Quizzes;
@@ -315,18 +316,19 @@ public class QuizzesControllerTests
     }
 
     [Fact]
-    public async Task Take_Get_FlaggedButNotSubmitted_SubmitsWithNoAnswers()
+    public async Task Take_Get_FlaggedButNotSubmitted_SubmitsTheSavedDraft()
     {
         var attempt = AttemptInProgress();
         attempt.Flagged = true;
         _service.Setup(s => s.GetExamAttemptAsync(attempt.Token)).ReturnsAsync(attempt);
-        _service.Setup(s => s.SubmitExamAsync(attempt.Token, It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
+        _service.Setup(s => s.SubmitDraftAsync(attempt.Id, AttemptSubmitter.Student))
             .ReturnsAsync(ServiceResult<QuizResult>.Success(new QuizResult(new Quiz(), 0, 2, new List<QuestionResult>())));
 
         var result = await Controller().Take(attempt.Token);
 
         Assert.Equal("ExamResult", Assert.IsType<RedirectToActionResult>(result).ActionName);
-        _service.Verify(s => s.SubmitExamAsync(attempt.Token, It.Is<IReadOnlyDictionary<int, SubmittedAnswer>>(d => d.Count == 0)), Times.Once);
+        _service.Verify(s => s.SubmitDraftAsync(attempt.Id, AttemptSubmitter.Student), Times.Once);
+        _service.Verify(s => s.SubmitExamAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()), Times.Never);
     }
 
     private static QuizAttempt ForcedAttempt(Guid token) => new()
@@ -439,5 +441,56 @@ public class QuizzesControllerTests
             .ReturnsAsync(ServiceResult<ProctorStatus>.Failure(ServiceError.NotFound, "Опитът не е намерен."));
 
         Assert.IsType<NotFoundResult>(await Controller().RecordLeave(Guid.NewGuid()));
+    }
+
+    // ---------- SaveDraft ----------
+
+    private static object? Prop(JsonResult json, string name) => json.Value!.GetType().GetProperty(name)!.GetValue(json.Value);
+
+    [Theory]
+    [InlineData(DraftState.Saved, "saved")]
+    [InlineData(DraftState.Submitted, "submitted")]
+    [InlineData(DraftState.Closed, "closed")]
+    public async Task SaveDraft_ReturnsTheStateAsJson(DraftState state, string expected)
+    {
+        var token = Guid.NewGuid();
+        _service.Setup(s => s.SaveDraftAsync(token, It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
+            .ReturnsAsync(ServiceResult<DraftState>.Success(state));
+
+        var result = await Controller().SaveDraft(token, null);
+
+        Assert.Equal(expected, Prop(Assert.IsType<JsonResult>(result), "state"));
+    }
+
+    [Fact]
+    public async Task SaveDraft_PassesEveryKindOfAnswer()
+    {
+        var token = Guid.NewGuid();
+        IReadOnlyDictionary<int, SubmittedAnswer>? sent = null;
+        _service.Setup(s => s.SaveDraftAsync(token, It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
+            .Callback<Guid, IReadOnlyDictionary<int, SubmittedAnswer>>((_, a) => sent = a)
+            .ReturnsAsync(ServiceResult<DraftState>.Success(DraftState.Saved));
+
+        await Controller().SaveDraft(token,
+            new Dictionary<int, int?> { [1] = 10 },
+            new Dictionary<int, List<int>> { [2] = new() { 20, 21 } },
+            new Dictionary<int, string?> { [3] = " 3,14 " },
+            new Dictionary<int, Dictionary<int, string?>> { [4] = new() { [40] = "А" } },
+            new Dictionary<int, string?> { [5] = "print(1)" });
+
+        Assert.Equal(10, sent![1].OptionId);
+        Assert.Equal(new[] { 20, 21 }, sent[2].TickedOptionIds);
+        Assert.Equal("3,14", sent[3].Text);
+        Assert.Equal("А", sent[4].MatchedPairs[40]);
+        Assert.Equal("print(1)", sent[5].Text);
+    }
+
+    [Fact]
+    public async Task SaveDraft_Unknown_ReturnsNotFound()
+    {
+        _service.Setup(s => s.SaveDraftAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
+            .ReturnsAsync(ServiceResult<DraftState>.Failure(ServiceError.NotFound, "Опитът не е намерен."));
+
+        Assert.IsType<NotFoundResult>(await Controller().SaveDraft(Guid.NewGuid(), null));
     }
 }

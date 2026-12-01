@@ -1,4 +1,4 @@
-@model SchoolLibrary.ViewModels.ExamTakeViewModel
+﻿@model SchoolLibrary.ViewModels.ExamTakeViewModel
 
 @{
     ViewData["Title"] = Model.Attempt.Quiz.Title;
@@ -13,6 +13,9 @@
         .Where(c => c.IsWrong)
         .GroupBy(c => c.QuestionId)
         .ToDictionary(g => g.Key, g => g.Count());
+
+    // The answers saved so far (sl-exam-draft.js), filled in again after a reload
+    ViewData["ExamDraft"] = SchoolLibrary.Services.Quizzes.ExamDraft.Parse(Model.Attempt.DraftAnswers);
 }
 
 @* The exam runs in fullscreen. The start screen asks for a click, since a browser only enters
@@ -90,6 +93,9 @@
         </div>
     }
     <div class="alert alert-danger py-2 d-none" id="sl-proctor-notice" role="status"></div>
+    <p class="small text-body-secondary mb-2" id="sl-exam-draft-status" aria-live="polite">
+        <i class="bi bi-cloud-check"></i> Отговорите се запазват автоматично.
+    </p>
 
     @if (!string.IsNullOrEmpty(quiz.Description))
     {
@@ -101,7 +107,9 @@
           data-proctored="@(proctored ? "true" : "false")"
           data-max-leaves="@(maxLeaves?.ToString() ?? "")"
           data-leave-count="@Model.Attempt.LeaveCount"
-          data-leave-url="@Url.Action("RecordLeave", new { token = Model.Attempt.Token })">
+          data-leave-url="@Url.Action("RecordLeave", new { token = Model.Attempt.Token })"
+          data-draft-url="@Url.Action("SaveDraft", new { token = Model.Attempt.Token })"
+          data-result-url="@Url.Action("ExamResult", new { token = Model.Attempt.Token })">
         @{
             var questionList = new SchoolLibrary.ViewModels.QuizQuestionListViewModel
             {
@@ -120,6 +128,7 @@
         <script src="~/js/sl-exam-timer.js" asp-append-version="true"></script>
     }
     <script src="~/js/sl-exam-proctor.js" asp-append-version="true"></script>
+    <script src="~/js/sl-exam-draft.js" asp-append-version="true"></script>
     <script src="~/js/sl-code-check.js" asp-append-version="true"></script>
     <script src="~/js/sl-quiz-pager.js" asp-append-version="true"></script>
 }

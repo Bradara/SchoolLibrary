@@ -1,5 +1,6 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Quizzes;
@@ -191,10 +192,10 @@ namespace SchoolLibrary.Controllers
             }
 
             // Flagged by proctoring but never handed in (e.g. the page was reloaded or closed instead of
-            // being submitted): it is submitted now with no answers, so leaving cannot buy more time
+            // being submitted): it is submitted now with the answers saved so far, so leaving cannot buy more time
             if (attempt.Flagged)
             {
-                await _quizzes.SubmitExamAsync(token, new Dictionary<int, SubmittedAnswer>());
+                await _quizzes.SubmitDraftAsync(attempt.Id, AttemptSubmitter.Student);
                 return RedirectToAction(nameof(ExamResult), new { token });
             }
 
@@ -217,6 +218,34 @@ namespace SchoolLibrary.Controllers
 
             return RedirectToAction(nameof(ExamResult), new { token });
         }
+
+        // POST: Quizzes/SaveDraft/{token} — the exam page saves its answers as it goes (fetch) and so shows it
+        // is still open; the reply tells it when the teacher or the server has handed the attempt in
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MaxDraftBytes)]
+        public async Task<IActionResult> SaveDraft(Guid token, [FromForm] Dictionary<int, int?>? answers,
+            [FromForm] Dictionary<int, List<int>>? multi = null, [FromForm] Dictionary<int, string?>? text = null,
+            [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
+            [FromForm] Dictionary<int, string?>? code = null)
+        {
+            var result = await _quizzes.SaveDraftAsync(token, SubmittedAnswer.FromForm(answers, multi, text, match, code));
+            if (result.Error == ServiceError.NotFound)
+            {
+                return NotFound();
+            }
+
+            var state = result.Value switch
+            {
+                DraftState.Submitted => "submitted",
+                DraftState.Closed => "closed",
+                _ => "saved"
+            };
+            return Json(new { state });
+        }
+
+        /// <summary>The largest draft accepted: many programs of up to 10 000 characters each, plus the other answers.</summary>
+        public const int MaxDraftBytes = 2 * 1024 * 1024;
 
         // POST: Quizzes/RecordLeave/{token} — a proctoring ping sent by the exam page (fetch)
         [HttpPost]

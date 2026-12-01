@@ -1,4 +1,4 @@
-@using SchoolLibrary.Data.Enums
+﻿@using SchoolLibrary.Data.Enums
 @using SchoolLibrary.Services.Quizzes
 @model SchoolLibrary.Data.Models.Question
 @* The answer fields of one question while solving (practice or exam). One pick is posted as
@@ -6,20 +6,24 @@
    (repeated); a typed short answer or number as text[questionId]; the answer picked for a matching item as
    match[questionId][itemOptionId] = answer text; a program as code[questionId]. Nothing here reveals which options are correct: the options
    of short-answer and numerical questions (the accepted answers) are never rendered, and a matching list
-   offers answer texts in alphabetical order, never option ids. *@
+   offers answer texts in alphabetical order, never option ids. An exam page that was reloaded passes the
+   answers saved so far in ViewData["ExamDraft"] (question id → answer), and they are filled in again. *@
+@{
+    var saved = (ViewData["ExamDraft"] as IReadOnlyDictionary<int, SubmittedAnswer>)?.GetValueOrDefault(Model.Id);
+}
 @switch (Model.Type)
 {
     case QuestionType.ShortAnswer:
         var inputId = $"q{Model.Id}text";
         <label class="visually-hidden" for="@inputId">Вашият отговор</label>
-        <input class="form-control" type="text" name="text[@Model.Id]" id="@inputId" maxlength="500"
+        <input class="form-control" type="text" name="text[@Model.Id]" id="@inputId" maxlength="500" value="@saved?.Text"
                autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Вашият отговор" />
         break;
 
     case QuestionType.Numerical:
         var numberId = $"q{Model.Id}text";
         <label class="visually-hidden" for="@numberId">Вашият отговор (число)</label>
-        <input class="form-control" type="text" name="text[@Model.Id]" id="@numberId" maxlength="50" inputmode="decimal"
+        <input class="form-control" type="text" name="text[@Model.Id]" id="@numberId" maxlength="50" inputmode="decimal" value="@saved?.Text"
                autocomplete="off" placeholder="Число, напр. 3,14" style="max-width: 16rem;" />
         break;
 
@@ -35,7 +39,7 @@
                         <option value="">— изберете —</option>
                         @foreach (var choice in choices)
                         {
-                            <option value="@choice">@choice</option>
+                            <option value="@choice" selected="@(saved?.MatchedPairs.GetValueOrDefault(item.Id) == choice)">@choice</option>
                         }
                     </select>
                 </div>
@@ -53,7 +57,8 @@
         {
             var optionId = $"q{Model.Id}o{option.Id}";
             <div class="form-check">
-                <input class="form-check-input" type="checkbox" name="multi[@Model.Id]" value="@option.Id" id="@optionId">
+                <input class="form-check-input" type="checkbox" name="multi[@Model.Id]" value="@option.Id" id="@optionId"
+                       checked="@(saved?.TickedOptionIds.Contains(option.Id) == true)">
                 <label class="form-check-label" for="@optionId">@option.Text</label>
             </div>
         }
@@ -64,7 +69,8 @@
         {
             var optionId = $"q{Model.Id}o{option.Id}";
             <div class="form-check">
-                <input class="form-check-input" type="radio" name="answers[@Model.Id]" value="@option.Id" id="@optionId">
+                <input class="form-check-input" type="radio" name="answers[@Model.Id]" value="@option.Id" id="@optionId"
+                       checked="@(saved?.OptionId == option.Id)">
                 <label class="form-check-label" for="@optionId">@option.Text</label>
             </div>
         }

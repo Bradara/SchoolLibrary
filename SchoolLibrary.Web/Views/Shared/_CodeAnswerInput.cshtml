@@ -1,4 +1,4 @@
-@using SchoolLibrary.Services.CodeRunning
+﻿@using SchoolLibrary.Services.CodeRunning
 @model SchoolLibrary.Data.Models.Question
 @* The answer box of a code question while solving, posted as code[questionId]. Only the tests marked as
    examples are shown (input and expected output); the other tests, hidden or not, never reach the page. *@
@@ -37,10 +37,15 @@
     </div>
 }
 
+@{
+    // A reloaded exam page shows the program saved so far instead of the starting code
+    var savedCode = (ViewData["ExamDraft"] as IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.SubmittedAnswer>)
+        ?.GetValueOrDefault(Model.Id)?.Text;
+}
 <label class="form-label small text-body-secondary mb-1" for="@codeId">Вашата програма (@language)</label>
 <textarea class="form-control font-monospace" name="code[@Model.Id]" id="@codeId" rows="12" maxlength="10000"
           spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"
-          data-code-editor data-code-language="@Model.CodeLanguage">@Model.AnswerPreload</textarea>
+          data-code-editor data-code-language="@Model.CodeLanguage">@(savedCode ?? Model.AnswerPreload)</textarea>
 <p class="form-text mb-0">Програмата чете от стандартния вход и печата на стандартния изход.</p>
 
 @* "Провери" (sl-code-check.js): the including page sets ViewData["CodeCheckUrl"] and ViewData["CodeCheckMode"]
