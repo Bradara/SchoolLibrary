@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using SchoolLibrary.Data.Enums;
 
 namespace SchoolLibrary.Data.Models
 {
@@ -52,6 +53,21 @@ namespace SchoolLibrary.Data.Models
         /// was on time or the exam has no time limit.
         /// </summary>
         public int? LateBySeconds { get; set; }
+
+        /// <summary>
+        /// The answers saved while the exam is being solved (JSON, question id → answer), so a teacher can watch
+        /// them and an attempt left unfinished can still be submitted; null until the page first saves them.
+        /// </summary>
+        public string? DraftAnswers { get; set; }
+
+        /// <summary>When the draft was last saved (UTC).</summary>
+        public DateTime? DraftSavedOn { get; set; }
+
+        /// <summary>The last sign of life from the exam page (a saved draft or a heartbeat), UTC.</summary>
+        public DateTime? LastSeenOn { get; set; }
+
+        /// <summary>Who handed the attempt in; meaningful once <see cref="SubmittedOn"/> is set.</summary>
+        public AttemptSubmitter SubmittedBy { get; set; }
 
         /// <summary>The questions served to this attempt (the snapshot taken when it started).</summary>
         public ICollection<AttemptQuestion> Questions { get; set; } = new List<AttemptQuestion>();

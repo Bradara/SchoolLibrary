@@ -459,6 +459,9 @@ namespace SchoolLibrary.Data
                 .HasIndex(a => a.Token)
                 .IsUnique();
 
+            builder.Entity<QuizAttempt>()
+                .ToTable(t => t.HasCheckConstraint("CK_QuizAttempts_SubmittedBy", "\"SubmittedBy\" BETWEEN 0 AND 2"));
+
             // ---------- Classes and class exams ----------
 
             // Deleting a teacher keeps their classes (OwnerId becomes NULL, like quizzes)

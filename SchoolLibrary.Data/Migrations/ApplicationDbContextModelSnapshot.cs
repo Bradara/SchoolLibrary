@@ -1073,11 +1073,20 @@ namespace SchoolLibrary.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("DraftAnswers")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DraftSavedOn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("ExamAssignmentId")
                         .HasColumnType("integer");
 
                     b.Property<bool>("Flagged")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastSeenOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("LateBySeconds")
                         .HasColumnType("integer");
@@ -1108,6 +1117,9 @@ namespace SchoolLibrary.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int>("SubmittedBy")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("SubmittedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -1124,7 +1136,10 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.HasIndex("QuizId", "SubmittedOn");
 
-                    b.ToTable("QuizAttempts");
+                    b.ToTable("QuizAttempts", t =>
+                        {
+                            t.HasCheckConstraint("CK_QuizAttempts_SubmittedBy", "\"SubmittedBy\" BETWEEN 0 AND 2");
+                        });
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.QuizItem", b =>

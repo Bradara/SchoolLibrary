@@ -79,3 +79,16 @@ public enum GradingMethod
     /// <summary>2 + 4 × points / maximum, with two decimals; below 3,00 the grade is a 2.</summary>
     TwoPlusFour = 2
 }
+
+/// <summary>Who handed an exam attempt in. The numbers are stored in the database.</summary>
+public enum AttemptSubmitter
+{
+    /// <summary>The student pressed "Предай" (or the page did it for them: timer, proctoring).</summary>
+    Student = 0,
+
+    /// <summary>The teacher submitted the attempt with the answers last saved as a draft.</summary>
+    Teacher = 1,
+
+    /// <summary>The server submitted it with the draft after the time limit ran out.</summary>
+    TimeExpired = 2
+}
