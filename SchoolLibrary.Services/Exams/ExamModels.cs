@@ -31,3 +31,17 @@ public record ExamResults(ExamAssignment Exam, PagedResult<QuizAttempt> Attempts
 
 /// <summary>One student's attempt at a class exam, graded, for the teacher's review.</summary>
 public record ExamAttemptReview(QuizAttempt Attempt, QuizResult Result);
+
+/// <summary>
+/// An unfinished attempt as the teacher watches it: <paramref name="Answered"/> of <paramref name="QuestionCount"/>
+/// questions have a saved answer; <paramref name="Deadline"/> is null without a time limit; <paramref name="LastSeenOn"/>
+/// is the last sign of life from the student's page (null before the first save).
+/// </summary>
+public record LiveAttempt(int Id, string StudentName, string? StudentNumber, DateTime StartedOn, DateTime? Deadline,
+    int Answered, int QuestionCount, int LeaveCount, bool Flagged, DateTime? LastSeenOn);
+
+/// <summary>A class exam with its unfinished attempts (by class number) and how many are already submitted.</summary>
+public record ExamMonitor(ExamAssignment Exam, IReadOnlyList<LiveAttempt> Attempts, int SubmittedCount);
+
+/// <summary>An unfinished attempt with its saved answers graded as they stand, for the teacher to look at.</summary>
+public record LiveAttemptView(QuizAttempt Attempt, LiveAttempt Progress, QuizResult Draft);
