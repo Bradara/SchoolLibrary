@@ -13,6 +13,7 @@
     </div>
     <div class="btn-group btn-group-sm" role="group" aria-label="Вмъкване">
         <button type="button" class="btn btn-outline-secondary" data-md-action="link" title="Връзка (Ctrl+K)" aria-label="Връзка"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-md-action="image" title="Картинка (може и с Ctrl+V или с пускане на файла в текста)" aria-label="Картинка"><i class="bi bi-image" aria-hidden="true"></i></button>
         <button type="button" class="btn btn-outline-secondary" data-md-action="table" title="Таблица" aria-label="Таблица"><i class="bi bi-table" aria-hidden="true"></i></button>
         <button type="button" class="btn btn-outline-secondary" data-md-action="code" title="Код" aria-label="Код"><i class="bi bi-code-slash" aria-hidden="true"></i></button>
     </div>
@@ -38,4 +39,6 @@
             <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> <span class="d-none d-xl-inline">Графика</span>
         </button>
     </div>
+    @* The picture chosen with the button; it has no name, so it is never sent with the form *@
+    <input type="file" class="d-none" accept="@SchoolLibrary.Services.Quizzes.QuestionImageFiles.AcceptAttribute" tabindex="-1" aria-hidden="true" data-md-image-input />
 </div>

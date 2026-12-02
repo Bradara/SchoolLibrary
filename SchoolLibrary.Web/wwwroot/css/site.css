@@ -623,8 +623,8 @@ body.sl-maximized-open {
 
 @media (min-width: 992px) {
   .sl-md-pane:has([data-markdown-toolbar]:not([hidden])) + .sl-md-pane .sl-md-toolbar-spacer {
+    /* the height is set by sl-markdown-tools.js from the toolbar's own */
     display: block;
-    height: calc(1.5em + .5rem + 2px + .25rem);
   }
 }
 

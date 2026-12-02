@@ -121,9 +121,99 @@
                     insertBlock('```\nкод\n```');
                 }
             },
+            image: function () {
+                if (imageInput) {
+                    imageInput.click();
+                }
+            },
             formula: function () { formulaDialog.open(); },
             graph: function () { graphDialog.open(); }
         };
+
+        // ---------- pictures: the button, Ctrl+V and dropping a file into the text ----------
+
+        var form = toolbar.closest('form');
+        var imageInput = toolbar.querySelector('[data-md-image-input]');
+        var status = form.querySelector('[data-markdown-status]');
+        var uploadUrl = form.dataset.imageUploadUrl;
+
+        function imageFiles(list) {
+            return Array.prototype.filter.call(list || [], function (file) {
+                return /^image\//.test(file.type);
+            });
+        }
+
+        // The alt text of a picture: its file name without the extension (and without characters
+        // that would end the Markdown)
+        function altText(name) {
+            return (name || 'изображение').replace(/\.[^.]+$/, '').replace(/[\[\]\r\n]/g, ' ').trim() || 'изображение';
+        }
+
+        function upload(files, position) {
+            if (!uploadUrl || !files.length) {
+                return;
+            }
+
+            // The place is kept while the files are uploaded, even if the text around it changes; it moves
+            // past each inserted picture, so several pictures keep their order
+            var mark = editor.setBookmark(position || editor.getCursor(), { insertLeft: true });
+            status.textContent = files.length > 1 ? 'Качват се ' + files.length + ' изображения…' : 'Качва се изображението…';
+
+            files.reduce(function (chain, file) {
+                return chain.then(function () {
+                    var body = new FormData();
+                    body.append('file', file);
+                    body.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
+
+                    return fetch(uploadUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+                        .then(function (response) {
+                            return response.json().catch(function () { return {}; }).then(function (data) {
+                                if (!response.ok || !data.url) {
+                                    throw new Error(data.error || (response.status === 413
+                                        ? 'Изображението е по-голямо от 2 МБ.'
+                                        : 'Изображението не може да се качи.'));
+                                }
+                                return data;
+                            });
+                        })
+                        .then(function (data) {
+                            var at = mark.find() || editor.getCursor();
+                            var before = at.ch > 0 && editor.getLine(at.line).charAt(at.ch - 1) !== ' ' ? ' ' : '';
+                            editor.replaceRange(before + '![' + altText(file.name) + '](' + data.url + ')', at);
+                        });
+                });
+            }, Promise.resolve()).then(function () {
+                status.textContent = '';
+                editor.focus();
+            }).catch(function (error) {
+                status.textContent = error.message;
+            }).then(function () {
+                mark.clear();
+            });
+        }
+
+        if (imageInput) {
+            imageInput.addEventListener('change', function () {
+                upload(imageFiles(imageInput.files));
+                imageInput.value = '';
+            });
+        }
+
+        editor.on('paste', function (cm, event) {
+            var files = imageFiles(event.clipboardData && event.clipboardData.files);
+            if (files.length) {
+                event.preventDefault();
+                upload(files);
+            }
+        });
+
+        editor.on('drop', function (cm, event) {
+            var files = imageFiles(event.dataTransfer && event.dataTransfer.files);
+            if (files.length) {
+                event.preventDefault();
+                upload(files, cm.coordsChar({ left: event.clientX, top: event.clientY }, 'window'));
+            }
+        });
 
         toolbar.addEventListener('click', function (event) {
             var button = event.target.closest('[data-md-action]');
@@ -149,6 +239,15 @@
 
         toolbar.hidden = false;
         editor.refresh();
+
+        // The space above the preview is as tall as the toolbar (one or two rows, depending on the width),
+        // so the preview starts level with the text
+        var spacer = document.querySelector('.sl-md-toolbar-spacer');
+        if (spacer && window.ResizeObserver) {
+            new ResizeObserver(function () {
+                spacer.style.height = (toolbar.offsetHeight + parseFloat(getComputedStyle(toolbar).marginBottom || '0')) + 'px';
+            }).observe(toolbar);
+        }
 
         // ---------- diagram templates ----------
 

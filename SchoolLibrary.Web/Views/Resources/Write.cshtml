@@ -14,6 +14,7 @@
 
 <form asp-action="Write" method="post" data-markdown-editor-form
       data-preview-url="@Url.Action("PreviewMarkdown")"
+      data-image-upload-url="@Url.Action("UploadImage")"
       data-codemirror-lib="@Url.Content("~/lib/codemirror/")"
       data-draft-key="sl-markdown-draft-new">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
@@ -72,6 +73,7 @@
                         <tr><td><code>**удебелен**</code>, <code>*курсив*</code></td><td>подчертаване</td></tr>
                         <tr><td><code>- точка</code>, <code>1. точка</code></td><td>списъци</td></tr>
                         <tr><td><code>[текст](https://…)</code></td><td>връзка</td></tr>
+                        <tr><td>бутонът <i class="bi bi-image" aria-hidden="true"></i>, Ctrl+V или пускане на файла</td><td>картинка (PNG, JPEG, GIF, WebP, до 2 МБ)</td></tr>
                         <tr><td><code>| A | B |</code> / <code>|---|---|</code></td><td>таблица</td></tr>
                     </tbody>
                 </table>
