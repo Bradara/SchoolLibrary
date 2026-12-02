@@ -139,6 +139,25 @@ public class MarkdigMarkdownRendererTests
     }
 
     [Fact]
+    public void RenderToHtml_MermaidBlock_KeepsTheClassAndEncodesTheSource()
+    {
+        var html = _renderer.RenderToHtml("```mermaid\nflowchart LR\n  A --> B[\"<img src=x onerror=alert(1)>\"]\n```");
+
+        Assert.Contains("<pre class=\"mermaid\">", html);
+        Assert.Contains("A --&gt; B", html);
+        Assert.DoesNotContain("<img", html);
+    }
+
+    [Fact]
+    public void HasDiagrams_IsTrueOnlyForMermaidBlocks()
+    {
+        Assert.True(MarkdownFeatures.HasDiagrams(_renderer.RenderToHtml("```mermaid\npie\n  \"А\" : 1\n```")));
+        Assert.False(MarkdownFeatures.HasDiagrams(_renderer.RenderToHtml("```\nmermaid\n```")));
+        Assert.False(MarkdownFeatures.HasDiagrams(_renderer.RenderToHtml("Текст `<pre class=\"mermaid\">` в код.")));
+        Assert.False(MarkdownFeatures.HasDiagrams(null));
+    }
+
+    [Fact]
     public void HasMath_IsTrueOnlyForRenderedFormulas()
     {
         Assert.True(MarkdownFeatures.HasMath(_renderer.RenderToHtml("Формула $x^2$.")));
