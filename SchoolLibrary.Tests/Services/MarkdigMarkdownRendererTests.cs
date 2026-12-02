@@ -92,6 +92,62 @@ public class MarkdigMarkdownRendererTests
     }
 
     [Fact]
+    public void RenderToHtml_InlineMath_KeepsTheMathClassAndSource()
+    {
+        var html = _renderer.RenderToHtml("Лицето е $S = \\frac{a \\cdot h}{2}$ кв. единици.");
+
+        Assert.Contains("<span class=\"math\">", html);
+        Assert.Contains("\\frac{a \\cdot h}{2}", html);
+    }
+
+    [Fact]
+    public void RenderToHtml_BlockMath_KeepsTheMathClassAndSource()
+    {
+        var html = _renderer.RenderToHtml("$$\nx^2 + y^2 = r^2\n$$");
+
+        Assert.Contains("<div class=\"math\">", html);
+        Assert.Contains("x^2 + y^2 = r^2", html);
+    }
+
+    [Fact]
+    public void RenderToHtml_DoubleDollarInsideParagraph_IsMarkedAsDisplay()
+    {
+        var html = _renderer.RenderToHtml("Сумата е $$\\sum_{i=1}^{n} i$$ и $x$.");
+
+        Assert.Contains("<span class=\"math\">\\[\\sum_{i=1}^{n} i\\]</span>", html);
+        Assert.Contains("<span class=\"math\">\\(x\\)</span>", html);
+    }
+
+    [Fact]
+    public void RenderToHtml_MathWithAngleBrackets_IsEncoded()
+    {
+        // The formula source stays text: "<" inside it can never become a tag
+        var html = _renderer.RenderToHtml("$a < b > c$ и $<img src=x onerror=alert(1)>$");
+
+        Assert.Contains("class=\"math\"", html);
+        Assert.DoesNotContain("<img", html);
+        Assert.Contains("&lt;", html);
+    }
+
+    [Fact]
+    public void RenderToHtml_OtherClasses_AreStripped()
+    {
+        // Code fences get class="language-…" from Markdig; only "math" may stay
+        var html = _renderer.RenderToHtml("```csharp\nvar x = 1;\n```");
+
+        Assert.DoesNotContain("class=", html);
+    }
+
+    [Fact]
+    public void HasMath_IsTrueOnlyForRenderedFormulas()
+    {
+        Assert.True(MarkdownFeatures.HasMath(_renderer.RenderToHtml("Формула $x^2$.")));
+        Assert.True(MarkdownFeatures.HasMath(_renderer.RenderToHtml("$$\nx\n$$")));
+        Assert.False(MarkdownFeatures.HasMath(_renderer.RenderToHtml("Цена 5 лв. и `class=\"math\"` в код.")));
+        Assert.False(MarkdownFeatures.HasMath(null));
+    }
+
+    [Fact]
     public void RenderToHtml_YamlFrontMatter_IsNotShownAsText()
     {
         var markdown = "---\nsource: https://example.com/page\ntitle: Урок\n---\n# Съдържание";

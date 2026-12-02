@@ -17,6 +17,7 @@ public class MarkdigMarkdownRenderer : IMarkdownRenderer
     {
         _pipeline = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
+            .Use<DisplayMathExtension>()  // $$…$$ inside a paragraph stays a display formula
             .UseYamlFrontMatter()  // a "---" metadata header (e.g. source) is parsed, not shown as text
             .DisableHtml()
             .Build();
@@ -37,6 +38,11 @@ public class MarkdigMarkdownRenderer : IMarkdownRenderer
                 e.SanitizedUrl = null;
             }
         };
+
+        // Markdig marks formulas with class="math"; the browser renders them with KaTeX. "class" is
+        // allowed only with the values below, so a document cannot borrow the site's own CSS classes.
+        _sanitizer.AllowedAttributes.Add("class");
+        _sanitizer.AllowedClasses.Add(MarkdownFeatures.MathClass);
     }
 
     public string RenderToHtml(string markdown)
