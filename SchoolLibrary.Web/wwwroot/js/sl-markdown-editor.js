@@ -71,6 +71,25 @@
         count.classList.toggle('text-danger', length > limit * 0.95);
     }
 
+    // The server renders and sanitizes the Markdown (also used by the graph dialog of sl-markdown-tools.js)
+    function fetchPreview(value, signal) {
+        var body = new FormData();
+        body.append('markdown', value);
+        body.append('__RequestVerificationToken', tokenInput.value);
+
+        return fetch(form.dataset.previewUrl, {
+            method: 'POST',
+            body: body,
+            credentials: 'same-origin',
+            signal: signal
+        }).then(function (response) {
+            if (!response.ok) {
+                throw new Error(String(response.status));
+            }
+            return response.text();
+        });
+    }
+
     function renderPreview() {
         var value = text();
         if (value === lastPreviewed) {
@@ -90,30 +109,14 @@
         }
         controller = window.AbortController ? new AbortController() : null;
 
-        var body = new FormData();
-        body.append('markdown', value);
-        body.append('__RequestVerificationToken', tokenInput.value);
         status.textContent = 'Прегледът се обновява…';
 
-        fetch(form.dataset.previewUrl, {
-            method: 'POST',
-            body: body,
-            credentials: 'same-origin',
-            signal: controller ? controller.signal : undefined
-        }).then(function (response) {
-            if (!response.ok) {
-                throw new Error(String(response.status));
-            }
-            return response.text();
-        }).then(function (html) {
+        fetchPreview(value, controller ? controller.signal : undefined).then(function (html) {
             if (id !== request) {
                 return;
             }
 
-            // The HTML comes from the server's sanitizer; keep the reader's place in a long preview
-            var ratio = preview.scrollHeight > preview.clientHeight
-                ? preview.scrollTop / (preview.scrollHeight - preview.clientHeight)
-                : 0;
+            // The HTML comes from the server's sanitizer
             preview.innerHTML = html;
             if (window.SlMarkdownMath) {
                 window.SlMarkdownMath.render(preview);
@@ -121,7 +124,9 @@
             if (window.SlMarkdownDiagrams) {
                 window.SlMarkdownDiagrams.render(preview);
             }
-            preview.scrollTop = ratio * (preview.scrollHeight - preview.clientHeight);
+            syncScroll();
+            // Diagrams are drawn a moment later and change the height
+            setTimeout(syncScroll, 800);
             status.textContent = '';
         }).catch(function (error) {
             if (id === request && (!error || error.name !== 'AbortError')) {
@@ -129,6 +134,20 @@
                 lastPreviewed = null;
             }
         });
+    }
+
+    // The preview follows the text: scrolled to the same share of its height as the editor
+    function syncScroll() {
+        if (!editor) {
+            return;
+        }
+        var info = editor.getScrollInfo();
+        var ratio = info.height > info.clientHeight ? info.top / (info.height - info.clientHeight) : 0;
+        // Typing at the very end shows the end of the preview
+        if (editor.hasFocus() && editor.getCursor().line >= editor.lastLine() - 1) {
+            ratio = 1;
+        }
+        preview.scrollTop = ratio * (preview.scrollHeight - preview.clientHeight);
     }
 
     function changed() {
@@ -188,6 +207,7 @@
             editor.save();
             changed();
         });
+        editor.on('scroll', syncScroll);
 
         // The textarea's maxlength does not apply to CodeMirror
         editor.on('beforeChange', function (cm, change) {
@@ -206,7 +226,7 @@
             editor.setOption('theme', isDark() ? 'dracula' : 'default');
         }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
 
-        window.SlMarkdownEditor = { editor: editor };
+        window.SlMarkdownEditor = { editor: editor, preview: fetchPreview };
         document.dispatchEvent(new CustomEvent('sl-markdown-editor-ready', { detail: { editor: editor } }));
     }
 
