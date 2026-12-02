@@ -514,6 +514,33 @@ body.sl-maximized-open {
   padding: .4rem .6rem;
 }
 
+/* Formulas (KaTeX): a long display formula scrolls on its own instead of widening the page */
+.sl-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: .25rem 0;
+}
+
+.sl-markdown .katex {
+  font-size: 1.1em;
+}
+
+/* A formula KaTeX could not read: the source, marked, with the reason in the tooltip */
+.sl-markdown .math-error {
+  font-family: var(--bs-font-monospace);
+  color: var(--bs-danger-text-emphasis);
+  background: var(--bs-danger-bg-subtle);
+  border-radius: .25rem;
+  padding: 0 .25rem;
+  cursor: help;
+}
+
+.sl-markdown div.math-error {
+  display: block;
+  white-space: pre-wrap;
+  padding: .5rem .75rem;
+}
+
 /* Home page feature tiles: large emoji icons on a soft round background */
 .sl-feature {
   height: 100%;

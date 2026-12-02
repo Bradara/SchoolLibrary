@@ -1,4 +1,5 @@
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Markdown;
 using SchoolLibrary.Services.Reading;
 
 namespace SchoolLibrary.ViewModels;
@@ -45,6 +46,9 @@ public class ResourceDetailsViewModel
 
     /// <summary>Sanitized HTML of an uploaded Markdown file, shown inline; null for other resources.</summary>
     public string? MarkdownHtml { get; set; }
+
+    /// <summary>True when the Markdown has formulas, so the page loads KaTeX.</summary>
+    public bool MarkdownHasMath => MarkdownFeatures.HasMath(MarkdownHtml);
 
     // The comments under the resource (one page, newest first)
     public IReadOnlyList<Comment> Comments { get; set; } = new List<Comment>();

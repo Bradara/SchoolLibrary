@@ -68,6 +68,10 @@
     else if (Model.MarkdownHtml != null)
     {
         @* The HTML is rendered and sanitized on the server (Markdig + HtmlSanitizer) *@
+        @if (Model.MarkdownHasMath)
+        {
+            <link rel="stylesheet" href="~/lib/katex/katex.min.css" />
+        }
         <div class="sl-viewer mb-3">
             <div class="sl-viewer-bar">
                 <button type="button" class="btn btn-sm btn-outline-secondary ms-auto sl-viewer-toggle"
@@ -274,6 +278,12 @@ else
 </div>
 
 @section Scripts {
+    @if (Model.MarkdownHasMath)
+    {
+        <script src="~/lib/katex/katex.min.js"></script>
+        <script src="~/lib/katex/contrib/mhchem.min.js"></script>
+        <script src="~/js/sl-markdown-math.js" asp-append-version="true"></script>
+    }
     @if ((Model.Resource.Kind == ResourceKind.Upload && Model.Resource.File != null) || Model.Resource.IsEmbeddable)
     {
         <script src="~/js/sl-maximize.js" asp-append-version="true"></script>
