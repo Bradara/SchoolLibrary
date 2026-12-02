@@ -196,10 +196,12 @@
         return match ? parseInt(match[1], 10) : -1;
     }
 
-    // The first block whose bottom is below the top of what can be seen (of the page or, on full
-    // screen, of the document's own scrolling box)
+    // The first block whose bottom is below the top of what can be seen: below the reader's bar, which
+    // stays at the top of the page, and below the top of the document's own box (on full screen)
+    var bar = viewer.querySelector('.sl-viewer-bar');
+
     function firstVisibleBlock() {
-        var limit = Math.max(0, article.getBoundingClientRect().top) + 8;
+        var limit = Math.max(0, article.getBoundingClientRect().top, bar ? bar.getBoundingClientRect().bottom : 0) + 8;
         for (var i = 0; i < blocks.length; i++) {
             if (blocks[i].offsetParent === null) {
                 continue;
@@ -334,5 +336,14 @@
     showChapters();
 
     // For the next steps of the reader (bookmarks, search, reading aloud)
-    window.SlMarkdownReader = { article: article, blocks: blocks, showBlock: showBlock };
+    window.SlMarkdownReader = {
+        viewer: viewer,
+        article: article,
+        blocks: blocks,
+        showBlock: showBlock,
+        firstVisibleBlock: firstVisibleBlock,
+        // After a jump: the place is saved as if the reader had scrolled there
+        moved: moved,
+        headingText: headingText
+    };
 })();
