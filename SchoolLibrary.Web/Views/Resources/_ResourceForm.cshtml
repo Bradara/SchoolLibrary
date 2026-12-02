@@ -34,6 +34,7 @@ else
             {
                 @* Uploading has its own form; choosing it opens that page (a link resource cannot become an upload) *@
                 <option value="" data-href="@Url.Action("Upload")">Качен материал — файл (PDF, EPUB, Markdown)</option>
+                <option value="" data-href="@Url.Action("Write")">Документ — писане в сайта (с формули и графики)</option>
             }
         </select>
         <span asp-validation-for="Kind" class="text-danger"></span>

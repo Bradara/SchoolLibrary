@@ -39,7 +39,12 @@
     {
         @if (Model.Kind == ResourceKind.Upload)
         {
-            <a asp-action="Upload" class="btn btn-primary">@newLabel</a>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="Write" class="btn btn-outline-primary">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i> Нов документ
+                </a>
+                <a asp-action="Upload" class="btn btn-primary">@newLabel</a>
+            </div>
         }
         else
         {
