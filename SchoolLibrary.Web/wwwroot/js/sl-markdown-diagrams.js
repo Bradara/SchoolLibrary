@@ -1,22 +1,20 @@
-// Draws the Mermaid diagrams of a Markdown document (ES module, loaded only when the page has one).
+// Draws the Mermaid diagrams of a Markdown document (ES module).
 // The server (Markdig) writes a ```mermaid block as <pre class="mermaid">source</pre>; the source is
 // read with textContent, so it is always plain text. securityLevel "strict" encodes HTML in the
-// labels, turns off click handlers and sanitizes the SVG. Mermaid itself loads only the code of the
-// diagram types the page uses.
+// labels, turns off click handlers and sanitizes the SVG. Mermaid itself is imported only when there is
+// a diagram to draw, and it loads only the code of the diagram types in use.
+// The page's diagrams are drawn at load; the editor's preview calls window.SlMarkdownDiagrams.render(root)
+// after each update.
 const mermaidUrl = new URL('../lib/mermaid/mermaid.esm.min.mjs', import.meta.url);
 
-const root = document.documentElement;
-const isDark = () => root.getAttribute('data-bs-theme') === 'dark';
+const html = document.documentElement;
+const isDark = () => html.getAttribute('data-bs-theme') === 'dark';
 
-// Each diagram: its source and the element that shows the drawing (or the error)
-const diagrams = [...document.querySelectorAll('.sl-markdown pre.mermaid')].map((pre) => {
-    const figure = document.createElement('div');
-    figure.className = 'sl-diagram';
-    pre.replaceWith(figure);
-    return { source: (pre.textContent || '').trim(), figure };
-});
-
+// Every diagram on the page: its source and the element that shows the drawing (or the error)
+let diagrams = [];
 let counter = 0;
+let mermaidPromise = null;
+let configuredDark = null;
 
 // A diagram never loads anything from another site (the reader's browser would contact it) and
 // never links anywhere: pictures and embedded content are removed, links lose their address (the
@@ -57,11 +55,21 @@ function showError(figure, source, error) {
     figure.title = error && error.message ? error.message.split('\n')[0] : '';
 }
 
-async function drawAll(mermaid) {
+function loadMermaid() {
+    mermaidPromise ??= import(mermaidUrl.href).then((module) => module.default);
+    return mermaidPromise;
+}
+
+function configure(mermaid) {
+    if (configuredDark === isDark()) {
+        return;
+    }
+
+    configuredDark = isDark();
     mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
-        theme: isDark() ? 'dark' : 'default',
+        theme: configuredDark ? 'dark' : 'default',
         fontFamily: getComputedStyle(document.body).fontFamily,
         maxTextSize: 20000,
         maxEdges: 500,
@@ -74,9 +82,13 @@ async function drawAll(mermaid) {
             FORBID_ATTR: ['style', 'srcset', 'background', 'poster']
         }
     });
+}
 
-    for (const { source, figure } of diagrams) {
-        if (!source) {
+async function draw(mermaid, items) {
+    configure(mermaid);
+
+    for (const { source, figure } of items) {
+        if (!source || !figure.isConnected) {
             continue;
         }
 
@@ -92,20 +104,38 @@ async function drawAll(mermaid) {
     }
 }
 
-if (diagrams.length) {
-    try {
-        const { default: mermaid } = await import(mermaidUrl.href);
-        await drawAll(mermaid);
+/** Draws the diagrams inside root (a ".sl-markdown" element or the whole document). */
+async function render(root = document) {
+    const items = [...root.querySelectorAll('.sl-markdown pre.mermaid')]
+        .map((pre) => {
+            const figure = document.createElement('div');
+            figure.className = 'sl-diagram';
+            pre.replaceWith(figure);
+            return { source: (pre.textContent || '').trim(), figure };
+        });
 
-        // The site's theme switcher changes data-bs-theme: draw again in the matching colors
-        let lastDark = isDark();
-        new MutationObserver(() => {
-            if (isDark() !== lastDark) {
-                lastDark = isDark();
-                drawAll(mermaid);
-            }
-        }).observe(root, { attributes: true, attributeFilter: ['data-bs-theme'] });
+    // Diagrams of an earlier preview are gone from the page
+    diagrams = diagrams.filter((d) => d.figure.isConnected).concat(items);
+
+    if (!items.length) {
+        return;
+    }
+
+    try {
+        await draw(await loadMermaid(), items);
     } catch (error) {
-        diagrams.forEach(({ source, figure }) => showError(figure, source, error));
+        items.forEach(({ source, figure }) => showError(figure, source, error));
     }
 }
+
+window.SlMarkdownDiagrams = { render };
+
+// The site's theme switcher changes data-bs-theme: draw again in the matching colors
+new MutationObserver(() => {
+    if (mermaidPromise && configuredDark !== null && configuredDark !== isDark()) {
+        diagrams = diagrams.filter((d) => d.figure.isConnected);
+        mermaidPromise.then((mermaid) => draw(mermaid, diagrams));
+    }
+}).observe(html, { attributes: true, attributeFilter: ['data-bs-theme'] });
+
+render();
