@@ -28,6 +28,27 @@ public class ResourceUploadService : IResourceUploadService
         _storage = storage;
     }
 
+    public async Task<ServiceResult<Resource>> CreateDocumentAsync(
+        ResourceInput input, string? markdown, string? ownerId, CancellationToken cancellationToken = default)
+    {
+        var text = MarkdownDocument.Normalize(markdown);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Invalid("Документът е празен.");
+        }
+
+        if (text.Length > MarkdownDocument.MaxLength)
+        {
+            return Invalid("Документът е по-дълъг от 200 000 знака.");
+        }
+
+        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text);
+        await using var content = new MemoryStream(bytes, writable: false);
+        var file = new UploadedFile(MarkdownDocument.FileNameFor(input.Title), "text/markdown", bytes.Length, content);
+
+        return await UploadAsync(input, file, ownerId, cancellationToken: cancellationToken);
+    }
+
     public async Task<ServiceResult<Resource>> UploadAsync(
         ResourceInput input, UploadedFile file, string? ownerId, UploadedFile? pdfCover = null,
         CancellationToken cancellationToken = default)

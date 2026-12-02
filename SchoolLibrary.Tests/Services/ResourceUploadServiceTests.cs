@@ -625,6 +625,97 @@ public class ResourceUploadServiceTests
         Assert.Equal(new[] { oldKey }, _storage.Files.Keys);
     }
 
+    // ---------- documents written in the editor ----------
+
+    [Fact]
+    public async Task CreateDocumentAsync_SavesTheTextAsAMarkdownFileNamedAfterTheTitle()
+    {
+        var input = Input();
+        input.Title = "Дроби: събиране и изваждане";
+
+        var result = await _service.CreateDocumentAsync(input, "# Дроби\r\n\r\n$\\frac{1}{2}$", "teacher-1");
+
+        Assert.True(result.Succeeded);
+        var file = result.Value!.File!;
+        Assert.Equal("Дроби събиране и изваждане.md", file.FileName);
+        Assert.StartsWith("text/markdown", file.ContentType);
+        Assert.Equal(ResourceKind.Upload, result.Value.Kind);
+        Assert.Equal("teacher-1", result.Value.OwnerId);
+
+        // Stored as UTF-8 without a byte order mark, with LF line endings
+        var stored = _storage.Files[file.StorageKey];
+        Assert.Equal("# Дроби\n\n$\\frac{1}{2}$", Encoding.UTF8.GetString(stored));
+        Assert.NotEqual(0xEF, stored[0]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  \n\n  ")]
+    public async Task CreateDocumentAsync_Empty_IsRefused(string? markdown)
+    {
+        var result = await _service.CreateDocumentAsync(Input(), markdown, "teacher-1");
+
+        Assert.Equal(ServiceError.Invalid, result.Error);
+        Assert.Equal("Документът е празен.", result.Message);
+        Assert.Empty(_storage.Files);
+    }
+
+    [Fact]
+    public async Task CreateDocumentAsync_TooLong_IsRefused()
+    {
+        var result = await _service.CreateDocumentAsync(Input(), new string('а', MarkdownDocument.MaxLength + 1), "teacher-1");
+
+        Assert.Equal(ServiceError.Invalid, result.Error);
+        Assert.Contains("по-дълъг", result.Message);
+        Assert.Empty(_storage.Files);
+    }
+
+    [Fact]
+    public async Task CreateDocumentAsync_SameTextTwice_IsADuplicate()
+    {
+        await _service.CreateDocumentAsync(Input(), "# Урок\n\nТекст", "teacher-1");
+
+        // Only the line endings differ: the normalized text is the same file
+        var result = await _service.CreateDocumentAsync(Input(), "# Урок\r\n\r\nТекст", "teacher-1");
+
+        Assert.Equal(ServiceError.Conflict, result.Error);
+    }
+
+    [Fact]
+    public async Task CreateDocumentAsync_InvalidFields_AreRefusedWithoutStoringAnything()
+    {
+        var input = Input();
+        input.CategoryIds = new List<int>();
+
+        var result = await _service.CreateDocumentAsync(input, "# Урок", "teacher-1");
+
+        Assert.False(result.Succeeded);
+        Assert.Empty(_storage.Files);
+    }
+
+    [Theory]
+    [InlineData("Урок 1", "Урок 1.md")]
+    [InlineData("  a/b\\c:d*e?f\"g<h>i|j  ", "a b c d e f g h i j.md")]
+    [InlineData("Глава   две\tи\nтри", "Глава две и три.md")]
+    [InlineData("Край...", "Край.md")]
+    [InlineData("", "документ.md")]
+    [InlineData(null, "документ.md")]
+    [InlineData("???", "документ.md")]
+    public void FileNameFor_MakesASafeName(string? title, string expected)
+    {
+        Assert.Equal(expected, MarkdownDocument.FileNameFor(title));
+    }
+
+    [Fact]
+    public void FileNameFor_LongTitle_FitsTheColumn()
+    {
+        var name = MarkdownDocument.FileNameFor(new string('я', 400));
+
+        Assert.Equal(ResourceFile.FileNameMaxLength, name.Length);
+        Assert.EndsWith(".md", name);
+    }
+
     // An in-memory database whose writes fail on demand
     private sealed class FailingSaveContext() : ApplicationDbContext(
         new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options)

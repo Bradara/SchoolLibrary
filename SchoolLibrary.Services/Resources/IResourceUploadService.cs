@@ -17,6 +17,14 @@ public interface IResourceUploadService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Saves a Markdown document written in the site's editor as an uploaded .md file named after the title.
+    /// The text must not be empty or longer than <see cref="MarkdownDocument.MaxLength"/>; after that it goes
+    /// through the same checks as an upload (fields, the same file nowhere else in the library).
+    /// </summary>
+    Task<ServiceResult<Resource>> CreateDocumentAsync(
+        ResourceInput input, string? markdown, string? ownerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Puts a new version of the file in place of the old one: the same checks as an upload (type, size, the same
     /// file nowhere else in the library), and the cover comes from the new file. The old file and its cover are
     /// removed from the storage only after the database points to the new ones. The details of the resource
