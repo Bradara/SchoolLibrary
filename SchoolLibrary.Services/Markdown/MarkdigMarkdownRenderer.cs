@@ -1,5 +1,6 @@
 using Ganss.Xss;
 using Markdig;
+using Markdig.Extensions.GenericAttributes;
 using SchoolLibrary.Services.Markdown.Graphs;
 
 namespace SchoolLibrary.Services.Markdown;
@@ -16,15 +17,25 @@ public class MarkdigMarkdownRenderer : IMarkdownRenderer
 
     public MarkdigMarkdownRenderer()
     {
-        _pipeline = new MarkdownPipelineBuilder()
+        var builder = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
             .Use<DisplayMathExtension>()  // $$…$$ inside a paragraph stays a display formula
             .UseYamlFrontMatter()  // a "---" metadata header (e.g. source) is parsed, not shown as text
-            .DisableHtml()
-            .Build();
+            .DisableHtml();
+
+        // Generic attributes ("text {style=… target=…}") would let a document set any attribute on its
+        // elements; the text in braces stays as text instead
+        builder.Extensions.RemoveAll(extension => extension is GenericAttributesExtension);
+        _pipeline = builder.Build();
 
         // The defaults allow common formatting tags and only the http(s) and mailto schemes
         _sanitizer = new HtmlSanitizer();
+
+        // Styles only align table columns (Markdig writes text-align for ":--:"); anything else
+        // (position, size, z-index, background pictures from other sites) is dropped, so a document cannot
+        // cover the page with its own content or make the reader's browser call another server
+        _sanitizer.AllowedCssProperties.Clear();
+        _sanitizer.AllowedCssProperties.Add("text-align");
 
         // Allow embedded images (data:image/...), so a self-contained Markdown file shows its pictures.
         // "data" is added to the allowed schemes, then narrowed below to image payloads only: a

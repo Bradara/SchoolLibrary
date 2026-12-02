@@ -55,6 +55,29 @@ public class MarkdigMarkdownRendererTests
     }
 
     [Fact]
+    public void RenderToHtml_GenericAttributes_AreNotApplied()
+    {
+        var html = _renderer.RenderToHtml(
+            "Текст {style=\"position:fixed;z-index:9999;background:url(https://evil.example/x.png)\"}\n\n" +
+            "[връзка](https://example.com){target=_blank}");
+
+        // The braces stay as text: no attribute is set on the paragraph or the link
+        Assert.DoesNotContain(" style=", html);
+        Assert.DoesNotContain(" target=", html);
+        Assert.Contains("<a href=\"https://example.com\">връзка</a>", html);
+    }
+
+    [Fact]
+    public void RenderToHtml_TableAlignment_IsKept()
+    {
+        var html = _renderer.RenderToHtml("| ляво | център | дясно |\n|:--|:-:|--:|\n| 1 | 2 | 3 |");
+
+        Assert.Contains("text-align: left", html);
+        Assert.Contains("text-align: center", html);
+        Assert.Contains("text-align: right", html);
+    }
+
+    [Fact]
     public void RenderToHtml_RawImgWithOnError_IsNotEmittedAsHtml()
     {
         // Raw HTML is disabled, so the tag is escaped to text and never becomes a real <img onerror=...>
