@@ -32,65 +32,7 @@
         </div>
     </div>
 
-    <div class="sl-md-editor mb-2">
-        <div class="sl-md-pane">
-            <label asp-for="Content" class="form-label fw-semibold mb-1"></label>
-            <partial name="_MarkdownToolbar" />
-            <textarea asp-for="Content" class="form-control font-monospace" rows="20"
-                      maxlength="@MarkdownDocument.MaxLength" spellcheck="true"
-                      data-markdown-editor></textarea>
-        </div>
-        <div class="sl-md-pane">
-            <div class="form-label fw-semibold mb-1" id="markdown-preview-label">Преглед</div>
-            @* Keeps the preview level with the text below the toolbar *@
-            <div class="sl-md-toolbar-spacer" aria-hidden="true"></div>
-            <article class="sl-markdown sl-md-preview border rounded p-3" data-markdown-preview
-                     aria-labelledby="markdown-preview-label" aria-live="polite">
-                <p class="text-body-secondary mb-0" data-markdown-placeholder>Прегледът ще се появи тук, докато пишете.</p>
-            </article>
-        </div>
-    </div>
-
-    <div class="d-flex flex-wrap justify-content-between gap-2 small mb-2">
-        <span class="text-body-secondary" data-markdown-status aria-live="polite"></span>
-        <span class="text-body-secondary" data-markdown-count></span>
-    </div>
-    <span asp-validation-for="Content" class="text-danger d-block mb-2"></span>
-
-    <div class="alert alert-info py-2 small" data-markdown-draft-note hidden>
-        <i class="bi bi-clock-history" aria-hidden="true"></i>
-        Възстановена е незапазената чернова от този браузър.
-        <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-markdown-draft-clear>Започни отначало</button>
-    </div>
-
-    <details class="mb-4 small">
-        <summary>Как се пише</summary>
-        <div class="row mt-2 g-3">
-            <div class="col-md-6">
-                <table class="table table-sm mb-0">
-                    <tbody>
-                        <tr><td><code># Заглавие</code>, <code>## Подзаглавие</code></td><td>заглавия</td></tr>
-                        <tr><td><code>**удебелен**</code>, <code>*курсив*</code></td><td>подчертаване</td></tr>
-                        <tr><td><code>- точка</code>, <code>1. точка</code></td><td>списъци</td></tr>
-                        <tr><td><code>[текст](https://…)</code></td><td>връзка</td></tr>
-                        <tr><td>бутонът <i class="bi bi-image" aria-hidden="true"></i>, Ctrl+V или пускане на файла</td><td>картинка (PNG, JPEG, GIF, WebP, до 2 МБ)</td></tr>
-                        <tr><td><code>| A | B |</code> / <code>|---|---|</code></td><td>таблица</td></tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="col-md-6">
-                <table class="table table-sm mb-0">
-                    <tbody>
-                        <tr><td><code>$\frac{a}{b}$</code></td><td>формула в реда</td></tr>
-                        <tr><td><code>$$x^2 + y^2 = r^2$$</code></td><td>формула на отделен ред</td></tr>
-                        <tr><td><code>$\ce{H2O}$</code></td><td>химична формула</td></tr>
-                        <tr><td><code>```mermaid</code> … <code>```</code></td><td>диаграма (блок-схема, кръгова, стълбова)</td></tr>
-                        <tr><td><code>```graph</code> … <code>```</code></td><td>графика: <code>y = x^2</code>, <code>x: -5..5</code>, <code>точка: (1; 1) A</code></td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </details>
+    <partial name="_MarkdownEditor" model="Model.Content ?? string.Empty" />
 
     <partial name="_UploadDetailsFields" model="Model" />
 
