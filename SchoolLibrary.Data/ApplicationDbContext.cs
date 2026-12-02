@@ -191,6 +191,29 @@ namespace SchoolLibrary.Data
                 .HasForeignKey<ResourceFile>(f => f.ResourceId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // Pictures in written documents: kept when the uploader's profile is deleted (the documents stay);
+            // one row per stored key; the owner index counts the uploads of a day
+            builder.Entity<DocumentImage>()
+                .HasOne(i => i.Owner)
+                .WithMany()
+                .HasForeignKey(i => i.OwnerId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            builder.Entity<DocumentImage>()
+                .HasIndex(i => i.StorageKey)
+                .IsUnique();
+
+            builder.Entity<DocumentImage>()
+                .HasIndex(i => new { i.OwnerId, i.UploadedOn });
+
+            builder.Entity<DocumentImage>()
+                .ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_DocumentImages_Size", $"\"SizeBytes\" BETWEEN 1 AND {DocumentImage.MaxSizeBytes}");
+                    t.HasCheckConstraint("CK_DocumentImages_ContentType",
+                        "\"ContentType\" IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')");
+                });
+
             // One row per stored key; the hash index finds a file already uploaded
             builder.Entity<ResourceFile>()
                 .HasIndex(f => f.StorageKey)
@@ -566,6 +589,7 @@ namespace SchoolLibrary.Data
         public DbSet<AnswerOption> AnswerOptions { get; set; }
         public DbSet<CodeTestCase> CodeTestCases { get; set; }
         public DbSet<QuestionImage> QuestionImages { get; set; }
+        public DbSet<DocumentImage> DocumentImages { get; set; }
         public DbSet<CodeCheck> CodeChecks { get; set; }
         public DbSet<QuizAttempt> QuizAttempts { get; set; }
         public DbSet<AttemptQuestion> AttemptQuestions { get; set; }

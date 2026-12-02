@@ -607,6 +607,53 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("Comments");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.DocumentImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("text");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UploadedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "UploadedOn");
+
+                    b.ToTable("DocumentImages", t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentImages_ContentType", "\"ContentType\" IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')");
+
+                            t.HasCheckConstraint("CK_DocumentImages_Size", "\"SizeBytes\" BETWEEN 1 AND 2097152");
+                        });
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.ExamAssignment", b =>
                 {
                     b.Property<int>("Id")
@@ -1691,6 +1738,16 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Author");
 
                     b.Navigation("Resource");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.DocumentImage", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.ExamAssignment", b =>
