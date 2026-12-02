@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
+using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Quizzes;
 
 namespace SchoolLibrary.Services.Reading;
@@ -159,9 +160,7 @@ public static class EpubMetadata
         }
 
         // No DTDs and no outside resources (XXE)
-        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
-        using var reader = XmlReader.Create(new MemoryStream(bytes), settings);
-        return XDocument.Load(reader);
+        return SafeXml.Load(new MemoryStream(bytes));
     }
 
     // Reads at most maxBytes; the size written in the ZIP is not trusted, the reading itself stops at the limit

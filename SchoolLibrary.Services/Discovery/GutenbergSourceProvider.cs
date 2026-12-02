@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using SchoolLibrary.Services.Common;
 
 namespace SchoolLibrary.Services.Discovery;
 
@@ -39,7 +40,7 @@ public class GutenbergSourceProvider : IResourceSourceProvider
         using var response = await http.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var document = await XDocument.LoadAsync(body, LoadOptions.None, cancellationToken);
+        var document = await SafeXml.LoadAsync(body, cancellationToken);
 
         var candidates = new List<ResourceCandidate>();
         foreach (var entry in document.Descendants().Where(e => e.Name.LocalName == "entry"))

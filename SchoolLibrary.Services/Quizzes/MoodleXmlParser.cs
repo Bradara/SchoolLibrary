@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using SchoolLibrary.Services.Common;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 
@@ -92,7 +93,7 @@ public static class MoodleXmlParser
         XDocument document;
         try
         {
-            document = XDocument.Parse(text);
+            document = SafeXml.Parse(text);  // DTDs are refused (XXE, entity expansion)
         }
         catch (System.Xml.XmlException ex)
         {
