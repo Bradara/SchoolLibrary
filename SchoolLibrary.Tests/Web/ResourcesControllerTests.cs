@@ -1119,6 +1119,104 @@ public class ResourcesControllerTests
         Assert.NotEmpty(method.GetCustomAttributes(typeof(RequestSizeLimitAttribute), false));
     }
 
+    // ---------- pictures in written documents ----------
+
+    // Url.Action without routing: "/{controller}/{action}/{id}" from the values the controller passes
+    private static void UseSimpleUrls(Controller controller)
+    {
+        var url = new Mock<IUrlHelper>();
+        url.Setup(u => u.Action(It.IsAny<Microsoft.AspNetCore.Mvc.Routing.UrlActionContext>()))
+            .Returns((Microsoft.AspNetCore.Mvc.Routing.UrlActionContext c) =>
+                $"/Resources/{c.Action}/{new Microsoft.AspNetCore.Routing.RouteValueDictionary(c.Values)["id"]}");
+        controller.Url = url.Object;
+    }
+
+    [Fact]
+    public async Task UploadImage_ReturnsTheAddressAndTheName()
+    {
+        var images = new Mock<IDocumentImageService>();
+        images.Setup(i => i.UploadAsync(It.Is<UploadedFile>(f => f.FileName == "схема.png"), "u1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<DocumentImage>.Success(new DocumentImage
+            {
+                StorageKey = "documents/0f8fad5bd9cb469fa16570867728950e.png", FileName = "схема.png"
+            }));
+        var controller = Controller(roles: Roles.Teacher);
+        UseSimpleUrls(controller);
+
+        var result = await controller.UploadImage(FormFile("схема.png", new byte[] { 1, 2, 3 }), images.Object, default);
+
+        var json = Assert.IsType<JsonResult>(result);
+        var data = System.Text.Json.JsonSerializer.SerializeToElement(json.Value);
+        Assert.Equal("/Resources/Image/0f8fad5bd9cb469fa16570867728950e", data.GetProperty("url").GetString());
+        Assert.Equal("схема", data.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task UploadImage_Refused_IsABadRequestWithTheReason()
+    {
+        var images = new Mock<IDocumentImageService>();
+        images.Setup(i => i.UploadAsync(It.IsAny<UploadedFile>(), "u1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<DocumentImage>.Failure(ServiceError.Invalid, "Разрешени са само изображения PNG, JPEG, GIF и WebP."));
+
+        var result = await Controller(roles: Roles.Teacher).UploadImage(FormFile("a.svg", new byte[] { 1 }), images.Object, default);
+
+        var bad = Assert.IsType<BadRequestObjectResult>(result);
+        var data = System.Text.Json.JsonSerializer.SerializeToElement(bad.Value);
+        Assert.Contains("PNG", data.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task UploadImage_WithoutAFile_IsABadRequest()
+    {
+        var images = new Mock<IDocumentImageService>();
+
+        var result = await Controller(roles: Roles.Teacher).UploadImage(null, images.Object, default);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        images.Verify(i => i.UploadAsync(It.IsAny<UploadedFile>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Image_ReturnsThePictureForAKnownId()
+    {
+        var id = Guid.NewGuid();
+        var images = new Mock<IDocumentImageService>();
+        images.Setup(i => i.OpenAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoredDocumentImage(new MemoryStream(new byte[] { 1 }), "image/png"));
+        var controller = Controller(null);
+
+        var result = await controller.Image(id.ToString("N"), images.Object, default);
+
+        var file = Assert.IsType<FileStreamResult>(result);
+        Assert.Equal("image/png", file.ContentType);
+        Assert.Contains("max-age", controller.Response.Headers.CacheControl.ToString());
+    }
+
+    [Theory]
+    [InlineData("not-a-guid")]
+    [InlineData("0f8fad5b-d9cb-469f-a165-70867728950e")]
+    [InlineData("")]
+    public async Task Image_BadOrUnknownId_IsNotFound(string id)
+    {
+        var images = new Mock<IDocumentImageService>();
+
+        Assert.IsType<NotFoundResult>(await Controller(null).Image(id, images.Object, default));
+    }
+
+    [Fact]
+    public void UploadImage_IsOnlyForTeachersAndAdministrators_AndImageIsOpen()
+    {
+        var upload = typeof(ResourcesController).GetMethod(nameof(ResourcesController.UploadImage))!;
+        var authorize = upload.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single();
+        Assert.Equal(Roles.TeacherOrAdministrator, authorize.Roles);
+        Assert.NotEmpty(upload.GetCustomAttributes(typeof(ValidateAntiForgeryTokenAttribute), false));
+        Assert.NotEmpty(upload.GetCustomAttributes(typeof(RequestSizeLimitAttribute), false));
+
+        var image = typeof(ResourcesController).GetMethod(nameof(ResourcesController.Image))!;
+        Assert.NotEmpty(image.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute), false));
+    }
+
     // ---------- editing an uploaded resource and replacing its file ----------
 
     private static Resource UploadedResource() => new()

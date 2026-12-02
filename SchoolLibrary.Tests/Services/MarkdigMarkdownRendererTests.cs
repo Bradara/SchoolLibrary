@@ -72,6 +72,15 @@ public class MarkdigMarkdownRendererTests
     }
 
     [Fact]
+    public void RenderToHtml_PictureFromTheSite_IsKept()
+    {
+        // Pictures uploaded in the editor are referred to by a site-relative address
+        var html = _renderer.RenderToHtml("![схема](/Resources/Image/0f8fad5bd9cb469fa16570867728950e)");
+
+        Assert.Contains("<img src=\"/Resources/Image/0f8fad5bd9cb469fa16570867728950e\" alt=\"схема\"", html);
+    }
+
+    [Fact]
     public void RenderToHtml_EmbeddedDataImage_IsKept()
     {
         // 1x1 transparent PNG as a data URI, the way a self-contained export embeds pictures

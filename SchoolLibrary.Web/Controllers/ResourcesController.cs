@@ -436,6 +436,57 @@ namespace SchoolLibrary.Controllers
             return Content(_markdown.RenderToHtml(text), "text/html; charset=utf-8");
         }
 
+        // POST: Resources/UploadImage — a picture for a document in the editor; answers with its address
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        [RequestSizeLimit(Data.Models.DocumentImage.MaxSizeBytes + 64 * 1024)]
+        public async Task<IActionResult> UploadImage(IFormFile? file, [FromServices] IDocumentImageService images,
+            CancellationToken cancellationToken)
+        {
+            if (file == null)
+            {
+                return BadRequest(new { error = "Изберете изображение." });
+            }
+
+            await using var stream = file.OpenReadStream();
+            var result = await images.UploadAsync(
+                new UploadedFile(file.FileName, file.ContentType, file.Length, stream), CurrentUserId, cancellationToken);
+            if (!result.Succeeded)
+            {
+                return BadRequest(new { error = result.Message });
+            }
+
+            var fileId = DocumentImageService.FileIdOf(result.Value!.StorageKey)!.Value;
+            return Json(new
+            {
+                url = Url.Action(nameof(Image), new { id = fileId.ToString("N") }),
+                name = Path.GetFileNameWithoutExtension(result.Value.FileName)
+            });
+        }
+
+        // GET: Resources/Image/{fileId} — a picture in a written document. The id is the random guid of the
+        // stored file, known only to someone shown the document; a file never changes, so the browser may keep it.
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> Image(string id, [FromServices] IDocumentImageService images,
+            CancellationToken cancellationToken)
+        {
+            if (!Guid.TryParseExact(id, "N", out var fileId))
+            {
+                return NotFound();
+            }
+
+            var image = await images.OpenAsync(fileId, cancellationToken);
+            if (image == null)
+            {
+                return NotFound();
+            }
+
+            Response.Headers.CacheControl = "private, max-age=604800";
+            return File(image.Content, image.ContentType);
+        }
+
         // GET: Resources/Upload
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
         public async Task<IActionResult> Upload()

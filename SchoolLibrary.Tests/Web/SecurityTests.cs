@@ -145,7 +145,7 @@ public class SecurityTests
     }
 
     [Fact]
-    public void ResourcesThatAnonymousVisitorsMayRead_AreOnlyTheListTheDetailsTheFileAndTheCover()
+    public void ResourcesThatAnonymousVisitorsMayRead_AreOnlyTheListTheDetailsTheFilesAndThePictures()
     {
         var anonymous = typeof(ResourcesController)
             .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
@@ -154,7 +154,8 @@ public class SecurityTests
             .OrderBy(n => n);
 
         // Download serves a public resource's file, so the preview and download work for anonymous visitors too;
-        // Cover serves a public book's cover for the catalog card, with the same visibility check
-        Assert.Equal(new[] { "Cover", "Details", "Download", "Index" }, anonymous);
+        // Cover serves a public book's cover for the catalog card, with the same visibility check;
+        // Image serves a picture inside a written document by the random guid of its file (like question pictures)
+        Assert.Equal(new[] { "Cover", "Details", "Download", "Image", "Index" }, anonymous);
     }
 }
