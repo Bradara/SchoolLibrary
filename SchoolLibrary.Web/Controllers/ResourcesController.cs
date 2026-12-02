@@ -419,6 +419,64 @@ namespace SchoolLibrary.Controllers
             return View(vm);
         }
 
+        // GET: Resources/EditText/5 — the text of a Markdown document in the editor
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        public async Task<IActionResult> EditText(int id)
+        {
+            var result = await _uploads.GetDocumentTextAsync(id, CurrentUserId, IsAdministrator);
+            if (!result.Succeeded)
+            {
+                return ToActionResult(result);
+            }
+
+            return View(new ResourceEditTextViewModel
+            {
+                Id = id,
+                Title = result.Value!.Title,
+                Content = result.Value.Text
+            });
+        }
+
+        // POST: Resources/EditText/5 — saves the text as a new version of the document's file
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        [RequestSizeLimit(MaxDocumentRequestBytes)]
+        public async Task<IActionResult> EditText(int id, ResourceEditTextViewModel vm)
+        {
+            if (id != vm.Id)
+            {
+                return NotFound();
+            }
+
+            if (ModelState.IsValid)
+            {
+                var result = await _uploads.UpdateDocumentAsync(id, vm.Content, CurrentUserId, IsAdministrator);
+                if (result.Succeeded)
+                {
+                    TempData["SuccessMessage"] = $"Документът {result.Value!.Title} е запазен.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                if (result.Error != ServiceError.Invalid && result.Error != ServiceError.Conflict)
+                {
+                    return ToActionResult(result);
+                }
+
+                ModelState.AddModelError(string.Empty, result.Message!);
+            }
+
+            // The heading comes from the document again, not from the form (it also checks the rights)
+            var current = await _uploads.GetDocumentTextAsync(id, CurrentUserId, IsAdministrator);
+            if (!current.Succeeded)
+            {
+                return ToActionResult(current);
+            }
+
+            vm.Title = current.Value!.Title;
+            return View(vm);
+        }
+
         // POST: Resources/PreviewMarkdown — the editor's live preview: the same renderer and sanitizer as
         // the document page, so the preview never shows more than the saved document will
         [HttpPost]

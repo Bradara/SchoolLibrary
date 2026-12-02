@@ -1,0 +1,46 @@
+@model SchoolLibrary.ViewModels.ResourceEditTextViewModel
+
+@{
+    ViewData["Title"] = "Редакция на текста";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="mb-0">Редакция на текста</h1>
+        <div class="text-body-secondary">@Model.Title</div>
+    </div>
+    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-pencil" aria-hidden="true"></i> Заглавие, лиценз, предмети…
+    </a>
+</div>
+
+@* The draft is kept per document; an unsaved draft different from the saved text is offered, not loaded *@
+<form asp-action="EditText" asp-route-id="@Model.Id" method="post" data-markdown-editor-form
+      data-preview-url="@Url.Action("PreviewMarkdown")"
+      data-image-upload-url="@Url.Action("UploadImage")"
+      data-codemirror-lib="@Url.Content("~/lib/codemirror/")"
+      data-draft-key="sl-markdown-draft-@Model.Id"
+      data-draft-mode="offer">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <partial name="_MarkdownEditor" model="Model.Content ?? string.Empty" />
+
+    <div class="form-group mt-3">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save" aria-hidden="true"></i> Запази</button>
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">Отказ</a>
+    </div>
+</form>
+
+<partial name="_MarkdownDialogs" />
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <link rel="stylesheet" href="~/lib/katex/katex.min.css" />
+    <script src="~/lib/katex/katex.min.js"></script>
+    <script src="~/lib/katex/contrib/mhchem.min.js"></script>
+    <script src="~/js/sl-markdown-math.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/sl-markdown-diagrams.js" asp-append-version="true"></script>
+    <script src="~/js/sl-markdown-editor.js" asp-append-version="true"></script>
+    <script src="~/js/sl-markdown-tools.js" asp-append-version="true"></script>
+}

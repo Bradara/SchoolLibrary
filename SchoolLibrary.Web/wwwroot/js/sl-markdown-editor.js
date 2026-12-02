@@ -245,10 +245,39 @@
 
     // ---------- start ----------
 
-    // A draft from an earlier visit comes back when the form is empty (not after a refused save,
-    // which shows the text that was sent)
+    function setText(value) {
+        if (editor) {
+            editor.setValue(value);
+        } else {
+            textarea.value = value;
+            changed();
+        }
+    }
+
     var draft = readDraft();
-    if (draft && !textarea.value.trim()) {
+    var draftOffer = form.querySelector('[data-markdown-draft-offer]');
+
+    if (form.dataset.draftMode === 'offer') {
+        // An existing document: its saved text is shown; a different unsaved draft may be older than it,
+        // so it is only offered
+        if (draft && draft.replace(/\r\n/g, '\n') !== textarea.value.replace(/\r\n/g, '\n')) {
+            draftOffer.hidden = false;
+        } else if (draft) {
+            writeDraft(null);
+        }
+
+        form.querySelector('[data-markdown-draft-restore]').addEventListener('click', function () {
+            setText(draft);
+            draftOffer.hidden = true;
+        });
+
+        form.querySelector('[data-markdown-draft-discard]').addEventListener('click', function () {
+            writeDraft(null);
+            draftOffer.hidden = true;
+        });
+    } else if (draft && !textarea.value.trim()) {
+        // A new document: a draft from an earlier visit comes back when the form is empty (not after a
+        // refused save, which shows the text that was sent)
         textarea.value = draft;
         draftNote.hidden = false;
     }

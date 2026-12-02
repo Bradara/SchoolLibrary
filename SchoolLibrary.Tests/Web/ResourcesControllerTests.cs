@@ -1107,6 +1107,7 @@ public class ResourcesControllerTests
 
     [Theory]
     [InlineData(nameof(ResourcesController.Write), new[] { typeof(ResourceWriteViewModel) })]
+    [InlineData(nameof(ResourcesController.EditText), new[] { typeof(int), typeof(ResourceEditTextViewModel) })]
     [InlineData(nameof(ResourcesController.PreviewMarkdown), new[] { typeof(string) })]
     public void WriteAndPreview_AreOnlyForTeachersAndAdministrators(string action, Type[] parameters)
     {
@@ -1117,6 +1118,88 @@ public class ResourcesControllerTests
         Assert.Equal(Roles.TeacherOrAdministrator, authorize.Roles);
         Assert.NotEmpty(method.GetCustomAttributes(typeof(ValidateAntiForgeryTokenAttribute), false));
         Assert.NotEmpty(method.GetCustomAttributes(typeof(RequestSizeLimitAttribute), false));
+    }
+
+    // ---------- editing the text of a document ----------
+
+    [Fact]
+    public async Task EditText_Get_ShowsTheText()
+    {
+        _uploads.Setup(u => u.GetDocumentTextAsync(5, "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<DocumentText>.Success(new DocumentText(5, "Дроби", "# Дроби")));
+
+        var result = await Controller(roles: Roles.Teacher).EditText(5);
+
+        var model = Assert.IsType<ResourceEditTextViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(5, model.Id);
+        Assert.Equal("Дроби", model.Title);
+        Assert.Equal("# Дроби", model.Content);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    public async Task EditText_Get_WhenRefused_IsTheErrorPage(ServiceError error, Type expected)
+    {
+        _uploads.Setup(u => u.GetDocumentTextAsync(5, "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<DocumentText>.Failure(error, "не"));
+
+        var result = await Controller(roles: Roles.Teacher).EditText(5);
+
+        Assert.IsType(expected, result);
+    }
+
+    [Fact]
+    public async Task EditText_Post_SavesAndOpensTheDocument()
+    {
+        _uploads.Setup(u => u.UpdateDocumentAsync(5, "# Нов", "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 5, Title = "Дроби" }));
+        var controller = Controller(roles: Roles.Teacher);
+
+        var result = await controller.EditText(5, new ResourceEditTextViewModel { Id = 5, Content = "# Нов" });
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(ResourcesController.Details), redirect.ActionName);
+        Assert.Equal(5, redirect.RouteValues!["id"]);
+        Assert.Equal("Документът Дроби е запазен.", controller.TempData["SuccessMessage"]);
+    }
+
+    [Fact]
+    public async Task EditText_Post_WhenRefused_KeepsTheTextAndTakesTheTitleFromTheDocument()
+    {
+        _uploads.Setup(u => u.UpdateDocumentAsync(5, It.IsAny<string>(), "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Conflict, "Този файл вече е качен в библиотеката."));
+        _uploads.Setup(u => u.GetDocumentTextAsync(5, "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<DocumentText>.Success(new DocumentText(5, "Дроби", "# Стар")));
+        var controller = Controller(roles: Roles.Teacher);
+
+        // A title sent with the form is never used
+        var result = await controller.EditText(5, new ResourceEditTextViewModel { Id = 5, Title = "<подменено>", Content = "# Нов" });
+
+        var model = Assert.IsType<ResourceEditTextViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal("# Нов", model.Content);
+        Assert.Equal("Дроби", model.Title);
+        Assert.Equal("Този файл вече е качен в библиотеката.", controller.ModelState[string.Empty]!.Errors[0].ErrorMessage);
+    }
+
+    [Fact]
+    public async Task EditText_Post_Forbidden_IsForbid()
+    {
+        _uploads.Setup(u => u.UpdateDocumentAsync(5, It.IsAny<string>(), "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Forbidden, "не"));
+
+        var result = await Controller(roles: Roles.Teacher).EditText(5, new ResourceEditTextViewModel { Id = 5, Content = "# Нов" });
+
+        Assert.IsType<ForbidResult>(result);
+    }
+
+    [Fact]
+    public async Task EditText_Post_WithAnotherId_IsNotFound()
+    {
+        var result = await Controller(roles: Roles.Teacher).EditText(5, new ResourceEditTextViewModel { Id = 6, Content = "# Нов" });
+
+        Assert.IsType<NotFoundResult>(result);
+        _uploads.Verify(u => u.UpdateDocumentAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ---------- pictures in written documents ----------

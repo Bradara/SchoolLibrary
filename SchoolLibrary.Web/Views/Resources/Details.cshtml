@@ -243,6 +243,13 @@ else
 {
     <div class="mt-4">
         <a asp-action="Edit" asp-route-id="@Model.Resource.Id" class="btn btn-outline-primary">Редактирай</a>
+        @if (Model.Resource.Kind == ResourceKind.Upload
+             && Model.Resource.File?.ContentType.StartsWith("text/markdown", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            <a asp-action="EditText" asp-route-id="@Model.Resource.Id" class="btn btn-outline-primary">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i> Редактирай текста
+            </a>
+        }
         @if (Model.Resource.Kind == ResourceKind.Upload)
         {
             <a asp-action="ReplaceFile" asp-route-id="@Model.Resource.Id" class="btn btn-outline-secondary">
