@@ -78,7 +78,11 @@
         <div class="sl-viewer sl-md-reader mb-3" data-md-reader
              data-md-key="md-pos-@Model.Resource.Id"
              data-md-save-url="@(mdSignedIn ? Url.Action("SaveReadingPosition", new { id = Model.Resource.Id }) : null)"
-             data-md-position="@Model.ReadingPosition?.Cfi">
+             data-md-position="@Model.ReadingPosition?.Cfi"
+             data-md-bookmarks-url="@(mdSignedIn ? Url.Action("Bookmarks", new { id = Model.Resource.Id }) : null)"
+             data-md-add-bookmark-url="@(mdSignedIn ? Url.Action("AddBookmark", new { id = Model.Resource.Id }) : null)"
+             data-md-delete-bookmark-url="@(mdSignedIn ? Url.Action("DeleteBookmark") : null)"
+             data-md-bookmarks-key="md-bm-@Model.Resource.Id">
             <div class="sl-viewer-bar d-flex flex-wrap align-items-center gap-2 mb-2">
                 <div class="dropdown" data-md-toc-menu hidden>
                     <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
@@ -93,6 +97,32 @@
                 <button type="button" class="btn btn-sm btn-outline-primary" data-md-continue hidden>
                     <i class="bi bi-bookmark-check" aria-hidden="true"></i> <span data-md-continue-label>Продължи</span>
                 </button>
+                @* Bookmarks (sl-markdown-bookmarks.js): on the server when signed in, in this browser for a visitor *@
+                <div class="btn-group btn-group-sm" role="group" aria-label="Отметки" data-md-bookmarks hidden>
+                    <button type="button" class="btn btn-outline-secondary" data-md-bookmark-toggle aria-pressed="false"
+                            title="Отметка на това място" aria-label="Отметка на това място">
+                        <i class="bi bi-bookmark" aria-hidden="true"></i>
+                    </button>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                                aria-expanded="false" aria-label="Списък с отметките" title="Отметки">
+                            <span data-md-bookmark-count>0</span>
+                        </button>
+                        <ul class="dropdown-menu sl-md-toc" data-md-bookmark-list></ul>
+                    </div>
+                </div>
+                @* Search (sl-markdown-search.js): in the text only, not in formulas, diagrams or graphs *@
+                <div class="input-group input-group-sm sl-md-search" role="search" data-md-search hidden>
+                    <input type="search" class="form-control" placeholder="Търсене в документа" aria-label="Търсене в документа"
+                           maxlength="100" autocomplete="off" data-md-search-input />
+                    <span class="input-group-text" data-md-search-count aria-live="polite"></span>
+                    <button type="button" class="btn btn-outline-secondary" data-md-search-prev aria-label="Предишно намерено" title="Предишно (Shift+Enter)">
+                        <i class="bi bi-chevron-up" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-md-search-next aria-label="Следващо намерено" title="Следващо (Enter)">
+                        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
+                </div>
                 <span class="small text-body-secondary" data-md-chapter-label aria-live="polite"></span>
                 <span class="small text-body-secondary ms-auto" data-md-sync></span>
                 <button type="button" class="btn btn-sm btn-outline-secondary sl-viewer-toggle"
@@ -331,6 +361,8 @@ else
     @if (Model.MarkdownHtml != null)
     {
         <script src="~/js/sl-markdown-reader.js" asp-append-version="true"></script>
+        <script src="~/js/sl-markdown-bookmarks.js" asp-append-version="true"></script>
+        <script src="~/js/sl-markdown-search.js" asp-append-version="true"></script>
     }
     @if ((Model.Resource.Kind == ResourceKind.Upload && Model.Resource.File != null) || Model.Resource.IsEmbeddable)
     {

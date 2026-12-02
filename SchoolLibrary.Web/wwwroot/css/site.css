@@ -539,6 +539,33 @@ body.sl-maximized-open {
   scroll-margin-top: 3.75rem;
 }
 
+/* Search in a document: every match, and the current one stronger */
+.sl-md-search {
+  width: auto;
+  flex: 0 1 18rem;
+  min-width: 12rem;
+}
+
+::highlight(sl-md-search) {
+  background-color: #fde68a;
+  color: #1f2937;
+}
+
+::highlight(sl-md-search-current) {
+  background-color: #f59e0b;
+  color: #111827;
+}
+
+[data-bs-theme="dark"] ::highlight(sl-md-search) {
+  background-color: #854d0e;
+  color: #fff;
+}
+
+[data-bs-theme="dark"] ::highlight(sl-md-search-current) {
+  background-color: #d97706;
+  color: #000;
+}
+
 .sl-md-chapter-nav .btn {
   max-width: 48%;
   overflow: hidden;
