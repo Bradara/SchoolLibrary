@@ -25,6 +25,9 @@ namespace SchoolLibrary.Controllers
         // The whole upload request (the file plus the form fields): refused by the server beyond this
         private const long MaxUploadRequestBytes = UploadConstraints.MaxFileSizeBytes + 1024 * 1024;
 
+        // A written document (up to 200 000 characters, form-encoded) with the form fields
+        private const long MaxDocumentRequestBytes = 4 * 1024 * 1024;
+
         private readonly IResourceService _resources;
         private readonly IResourceUploadService _uploads;
         private readonly IFileStorage _storage;
@@ -382,6 +385,57 @@ namespace SchoolLibrary.Controllers
             return View(vm);
         }
 
+        // GET: Resources/Write
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        public async Task<IActionResult> Write()
+        {
+            var vm = new ResourceWriteViewModel();
+            await LoadUploadOptionsAsync(vm);
+            return View(vm);
+        }
+
+        // POST: Resources/Write
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        [RequestSizeLimit(MaxDocumentRequestBytes)]
+        public async Task<IActionResult> Write(ResourceWriteViewModel vm)
+        {
+            ValidateChoices(vm.SelectedCategoryIds, vm.SelectedGradeLevelIds);
+
+            if (ModelState.IsValid)
+            {
+                var result = await _uploads.CreateDocumentAsync(ToUploadInput(vm), vm.Content, CurrentUserId);
+                if (result.Succeeded)
+                {
+                    TempData["SuccessMessage"] = $"Документът {result.Value!.Title} е запазен.";
+                    return RedirectToAction(nameof(Details), new { id = result.Value.Id });
+                }
+
+                ModelState.AddModelError(string.Empty, result.Message!);
+            }
+
+            await LoadUploadOptionsAsync(vm);
+            return View(vm);
+        }
+
+        // POST: Resources/PreviewMarkdown — the editor's live preview: the same renderer and sanitizer as
+        // the document page, so the preview never shows more than the saved document will
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        [RequestSizeLimit(MaxDocumentRequestBytes)]
+        public IActionResult PreviewMarkdown(string? markdown)
+        {
+            var text = MarkdownDocument.Normalize(markdown);
+            if (text.Length > MarkdownDocument.MaxLength)
+            {
+                return BadRequest();
+            }
+
+            return Content(_markdown.RenderToHtml(text), "text/html; charset=utf-8");
+        }
+
         // GET: Resources/Upload
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
         public async Task<IActionResult> Upload()
@@ -720,13 +774,19 @@ namespace SchoolLibrary.Controllers
             {
                 ModelState.AddModelError(nameof(vm.File), "Изберете файл за качване.");
             }
-            if (vm.SelectedCategoryIds.Count == 0)
+
+            ValidateChoices(vm.SelectedCategoryIds, vm.SelectedGradeLevelIds);
+        }
+
+        private void ValidateChoices(List<int> categoryIds, List<int> gradeLevelIds)
+        {
+            if (categoryIds.Count == 0)
             {
-                ModelState.AddModelError(nameof(vm.SelectedCategoryIds), "Изберете поне един предмет.");
+                ModelState.AddModelError(nameof(ResourceUploadViewModel.SelectedCategoryIds), "Изберете поне един предмет.");
             }
-            if (vm.SelectedGradeLevelIds.Count == 0)
+            if (gradeLevelIds.Count == 0)
             {
-                ModelState.AddModelError(nameof(vm.SelectedGradeLevelIds), "Изберете поне един клас.");
+                ModelState.AddModelError(nameof(ResourceUploadViewModel.SelectedGradeLevelIds), "Изберете поне един клас.");
             }
         }
 

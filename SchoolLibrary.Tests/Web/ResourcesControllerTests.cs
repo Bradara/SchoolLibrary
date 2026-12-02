@@ -999,6 +999,126 @@ public class ResourcesControllerTests
         Assert.NotEmpty(model.AllGradeLevels);
     }
 
+    // ---------- writing a document in the editor ----------
+
+    private static ResourceWriteViewModel ValidDocument() => new()
+    {
+        Title = "Дроби",
+        Author = "Автор",
+        Content = "# Дроби\n\n$\\frac{1}{2}$",
+        LicenseId = 1,
+        SelectedCategoryIds = { 1 },
+        SelectedGradeLevelIds = { 1 }
+    };
+
+    [Fact]
+    public async Task Write_Get_ReturnsAnEmptyFormWithOptions()
+    {
+        var result = await Controller(roles: Roles.Teacher).Write();
+
+        var model = Assert.IsType<ResourceWriteViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(string.Empty, model.Content);
+        Assert.NotEmpty(model.AllLicenses);
+        Assert.NotEmpty(model.AllCategories);
+        Assert.NotEmpty(model.AllGradeLevels);
+    }
+
+    [Fact]
+    public async Task Write_Post_SavesTheDocumentAndOpensIt()
+    {
+        _uploads.Setup(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), "# Дроби\n\n$\\frac{1}{2}$", "u1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 42, Title = "Дроби" }));
+        var controller = Controller(roles: Roles.Teacher);
+
+        var result = await controller.Write(ValidDocument());
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(ResourcesController.Details), redirect.ActionName);
+        Assert.Equal(42, redirect.RouteValues!["id"]);
+        Assert.Equal("Документът Дроби е запазен.", controller.TempData["SuccessMessage"]);
+        _uploads.Verify(u => u.CreateDocumentAsync(
+            It.Is<ResourceInput>(i => i.Title == "Дроби" && i.Kind == ResourceKind.Upload && i.LicenseId == 1),
+            It.IsAny<string>(), "u1", It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task Write_Post_WithoutSubjectsOrGrades_ShowsTheFormAgain()
+    {
+        var form = ValidDocument();
+        form.SelectedCategoryIds.Clear();
+        form.SelectedGradeLevelIds.Clear();
+        var controller = Controller(roles: Roles.Teacher);
+
+        var result = await controller.Write(form);
+
+        var view = Assert.IsType<ViewResult>(result);
+        Assert.Same(form, view.Model);
+        Assert.True(controller.ModelState.ContainsKey(nameof(ResourceWriteViewModel.SelectedCategoryIds)));
+        Assert.True(controller.ModelState.ContainsKey(nameof(ResourceWriteViewModel.SelectedGradeLevelIds)));
+        Assert.NotEmpty(form.AllLicenses);
+        _uploads.Verify(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Write_Post_WhenTheServiceRefuses_KeepsTheTextAndShowsTheReason()
+    {
+        _uploads.Setup(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), "u1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Conflict, "Този файл вече е качен в библиотеката."));
+        var form = ValidDocument();
+        var controller = Controller(roles: Roles.Teacher);
+
+        var result = await controller.Write(form);
+
+        var model = Assert.IsType<ResourceWriteViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(form.Content, model.Content);
+        Assert.Equal("Този файл вече е качен в библиотеката.", controller.ModelState[string.Empty]!.Errors[0].ErrorMessage);
+    }
+
+    [Fact]
+    public void PreviewMarkdown_ReturnsTheRenderedHtml()
+    {
+        _markdown.Setup(m => m.RenderToHtml("# Урок\n\nТекст")).Returns("<h1>Урок</h1>");
+
+        var result = Controller(roles: Roles.Teacher).PreviewMarkdown("# Урок\r\n\r\nТекст");
+
+        var content = Assert.IsType<ContentResult>(result);
+        Assert.Equal("<h1>Урок</h1>", content.Content);
+        Assert.StartsWith("text/html", content.ContentType);
+    }
+
+    [Fact]
+    public void PreviewMarkdown_Empty_IsAnEmptyPreview()
+    {
+        _markdown.Setup(m => m.RenderToHtml(string.Empty)).Returns(string.Empty);
+
+        var content = Assert.IsType<ContentResult>(Controller(roles: Roles.Teacher).PreviewMarkdown(null));
+
+        Assert.Equal(string.Empty, content.Content);
+    }
+
+    [Fact]
+    public void PreviewMarkdown_TooLong_IsRefused()
+    {
+        var result = Controller(roles: Roles.Teacher).PreviewMarkdown(new string('а', MarkdownDocument.MaxLength + 1));
+
+        Assert.IsType<BadRequestResult>(result);
+        _markdown.Verify(m => m.RenderToHtml(It.IsAny<string>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(nameof(ResourcesController.Write), new[] { typeof(ResourceWriteViewModel) })]
+    [InlineData(nameof(ResourcesController.PreviewMarkdown), new[] { typeof(string) })]
+    public void WriteAndPreview_AreOnlyForTeachersAndAdministrators(string action, Type[] parameters)
+    {
+        var method = typeof(ResourcesController).GetMethod(action, parameters)!;
+        var authorize = method.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), false)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single();
+
+        Assert.Equal(Roles.TeacherOrAdministrator, authorize.Roles);
+        Assert.NotEmpty(method.GetCustomAttributes(typeof(ValidateAntiForgeryTokenAttribute), false));
+        Assert.NotEmpty(method.GetCustomAttributes(typeof(RequestSizeLimitAttribute), false));
+    }
+
     // ---------- editing an uploaded resource and replacing its file ----------
 
     private static Resource UploadedResource() => new()

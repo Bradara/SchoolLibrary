@@ -25,6 +25,7 @@
                     <option data-href="@Url.Action("Create", new { kind = ResourceKind.Lesson })">Урок — авторски материал</option>
                     <option data-href="@Url.Action("Create", new { kind = ResourceKind.External })">Свободен ресурс — материал от мрежата</option>
                     <option selected>Качен материал — файл (PDF, EPUB, Markdown)</option>
+                    <option data-href="@Url.Action("Write")">Документ — писане в сайта (с формули и графики)</option>
                 </select>
             </div>
 
@@ -60,60 +61,7 @@
                 <span asp-validation-for="Author" class="text-danger"></span>
             </div>
 
-            <div class="form-group mb-3">
-                <label asp-for="Source" class="control-label"></label>
-                <input asp-for="Source" class="form-control" />
-                <span asp-validation-for="Source" class="text-danger"></span>
-            </div>
-
-            <div class="form-group mb-3">
-                <label asp-for="Description" class="control-label"></label>
-                <textarea asp-for="Description" class="form-control" rows="3"></textarea>
-                <span asp-validation-for="Description" class="text-danger"></span>
-            </div>
-
-            <div class="form-group mb-3">
-                <label asp-for="LicenseId" class="control-label"></label>
-                <select asp-for="LicenseId" class="form-select"
-                        asp-items="@(new SelectList(Model.AllLicenses, "Id", "Name", Model.LicenseId))">
-                    <option value="">— изберете лиценз —</option>
-                </select>
-                <span asp-validation-for="LicenseId" class="text-danger"></span>
-            </div>
-
-            <div class="form-group mb-3">
-                <label class="control-label">@Html.DisplayNameFor(m => m.Audience)</label>
-                <partial name="_AudiencePicker" model="Model.Audience" />
-            </div>
-
-            @* Toggle buttons: a hidden checkbox (btn-check) posts the value, the label is the visible button *@
-            <div class="form-group mb-3">
-                <label class="control-label">@Html.DisplayNameFor(m => m.SelectedCategoryIds)</label>
-                <div class="border rounded p-2 d-flex flex-wrap gap-2" style="max-height: 16rem; overflow-y: auto;">
-                    @foreach (var c in Model.AllCategories)
-                    {
-                        <input class="btn-check" type="checkbox" name="SelectedCategoryIds" autocomplete="off"
-                               value="@c.Id" id="category-@c.Id"
-                               checked="@Model.SelectedCategoryIds.Contains(c.Id)" />
-                        <label class="btn btn-sm btn-outline-primary" for="category-@c.Id">@c.Name</label>
-                    }
-                </div>
-                <span asp-validation-for="SelectedCategoryIds" class="text-danger"></span>
-            </div>
-
-            <div class="form-group mb-3">
-                <label class="control-label">@Html.DisplayNameFor(m => m.SelectedGradeLevelIds)</label>
-                <div class="border rounded p-2 d-flex flex-wrap gap-2">
-                    @foreach (var g in Model.AllGradeLevels)
-                    {
-                        <input class="btn-check" type="checkbox" name="SelectedGradeLevelIds" autocomplete="off"
-                               value="@g.Id" id="grade-@g.Id"
-                               checked="@Model.SelectedGradeLevelIds.Contains(g.Id)" />
-                        <label class="btn btn-sm btn-outline-primary" for="grade-@g.Id">@g.Name</label>
-                    }
-                </div>
-                <span asp-validation-for="SelectedGradeLevelIds" class="text-danger"></span>
-            </div>
+            <partial name="_UploadDetailsFields" model="Model" />
 
             <div class="form-group mt-4">
                 <input type="submit" value="Качи" class="btn btn-primary" />
