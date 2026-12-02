@@ -143,6 +143,8 @@
                         <i class="bi bi-chevron-down" aria-hidden="true"></i>
                     </button>
                 </div>
+                @* Read aloud (sl-markdown-speech.js); shown only when the browser can speak *@
+                <partial name="_ReaderSpeech" model="@("sl-md-speech")" />
                 <span class="small text-body-secondary" data-md-chapter-label aria-live="polite"></span>
                 <span class="small text-body-secondary ms-auto" data-md-sync></span>
                 <button type="button" class="btn btn-sm btn-outline-secondary sl-viewer-toggle"
@@ -407,6 +409,8 @@ else
         <script src="~/js/sl-markdown-bookmarks.js" asp-append-version="true"></script>
         <script src="~/js/sl-markdown-search.js" asp-append-version="true"></script>
         <script src="~/js/sl-markdown-highlights.js" asp-append-version="true"></script>
+        <script src="~/js/sl-speech.js" asp-append-version="true"></script>
+        <script src="~/js/sl-markdown-speech.js" asp-append-version="true"></script>
     }
     @if ((Model.Resource.Kind == ResourceKind.Upload && Model.Resource.File != null) || Model.Resource.IsEmbeddable)
     {

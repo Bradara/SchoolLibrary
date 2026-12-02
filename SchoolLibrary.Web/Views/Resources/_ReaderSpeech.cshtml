@@ -1,5 +1,6 @@
 @model string
-@* Read aloud in the EPUB and the PDF readers; the model is the prefix of the ids ("sl-epub-speech", "sl-pdf-speech").
+@* Read aloud in the EPUB, PDF and Markdown readers; the model is the prefix of the ids ("sl-epub-speech",
+   "sl-pdf-speech", "sl-md-speech").
    sl-speech.js shows it only when the browser can speak (speechSynthesis); the voices come from the browser
    and the system, so the text never leaves the browser. *@
 <div class="btn-group d-none" role="group" aria-label="Четене на глас" id="@(Model)">

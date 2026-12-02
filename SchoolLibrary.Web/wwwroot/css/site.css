@@ -316,6 +316,13 @@ body.sl-maximized-open {
   background-color: rgba(255, 212, 0, 0.4);
 }
 
+/* In a Markdown document the reader's own yellow highlights look the same: the sentence read is underlined too */
+.sl-markdown ::highlight(sl-speech) {
+  background-color: rgba(255, 170, 0, 0.3);
+  text-decoration: underline 2px rgba(214, 120, 0, 0.9);
+  text-underline-offset: 3px;
+}
+
 /* The text layer of pdf.js (from its pdf_viewer.css): transparent text over the picture, for selecting
    and copying */
 .sl-pdf-page .textLayer {
