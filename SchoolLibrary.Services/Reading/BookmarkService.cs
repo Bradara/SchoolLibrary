@@ -34,14 +34,25 @@ public class BookmarkService : IBookmarkService
     public async Task<ServiceResult<BookmarkInfo>> AddAsync(string userId, int resourceId, string? cfi, string? label, int percent)
     {
         cfi = cfi?.Trim();
-        if (!EpubLocation.IsValidCfi(cfi))
-        {
-            return ServiceResult<BookmarkInfo>.Failure(ServiceError.Invalid, "Невалидна позиция в книгата.");
-        }
 
-        if (!await EpubLocation.IsBookAsync(_context, resourceId))
+        // The kind of the file decides what a valid place looks like: a CFI in a book, a block of a
+        // Markdown document ("mdblock(12)"); other files have no bookmarks
+        var contentType = await _context.ResourceFiles
+            .Where(f => f.ResourceId == resourceId)
+            .Select(f => f.ContentType)
+            .FirstOrDefaultAsync();
+        var isBook = contentType == EpubLocation.EpubContentType;
+        var isDocument = MarkdownLocation.IsMarkdown(contentType);
+
+        if (!isBook && !isDocument)
         {
             return ServiceResult<BookmarkInfo>.Failure(ServiceError.NotFound, "Книгата не е намерена.");
+        }
+
+        if (isBook ? !EpubLocation.IsValidCfi(cfi) : !MarkdownLocation.IsValid(cfi))
+        {
+            return ServiceResult<BookmarkInfo>.Failure(ServiceError.Invalid,
+                isBook ? "Невалидна позиция в книгата." : "Невалидна позиция в документа.");
         }
 
         var mine = _context.Bookmarks.Where(b => b.UserId == userId && b.ResourceId == resourceId);

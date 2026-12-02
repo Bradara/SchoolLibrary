@@ -2,7 +2,10 @@ using SchoolLibrary.Services.Common;
 
 namespace SchoolLibrary.Services.Reading;
 
-/// <summary>The bookmarks a signed-in user keeps in an uploaded book (EPUB), on the server for every device.</summary>
+/// <summary>
+/// The bookmarks a signed-in user keeps in an uploaded book (EPUB) or Markdown document, on the server for
+/// every device.
+/// </summary>
 public interface IBookmarkService
 {
     /// <summary>The user's bookmarks in this book, in reading order.</summary>

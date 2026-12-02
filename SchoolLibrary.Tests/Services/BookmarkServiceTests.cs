@@ -127,6 +127,41 @@ public class BookmarkServiceTests
     }
 
     [Fact]
+    public async Task AddAsync_InAMarkdownDocument_SavesTheBlock()
+    {
+        var document = await AddUploadAsync("A", "text/markdown; charset=utf-8");
+
+        var result = await _service.AddAsync("ivan", document.Id, "mdblock(7)", "Глава 2", 30);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("mdblock(7)", result.Value!.Cfi);
+        Assert.Equal("Глава 2", result.Value.Label);
+    }
+
+    [Theory]
+    [InlineData(Cfi)]
+    [InlineData("mdblock(x)")]
+    [InlineData(null)]
+    public async Task AddAsync_InAMarkdownDocument_RefusesAnotherKindOfPlace(string? location)
+    {
+        var document = await AddUploadAsync("A", "text/markdown; charset=utf-8");
+
+        var result = await _service.AddAsync("ivan", document.Id, location, "x", 1);
+
+        Assert.Equal(ServiceError.Invalid, result.Error);
+        Assert.Equal("Невалидна позиция в документа.", result.Message);
+        Assert.Empty(_context.Bookmarks);
+    }
+
+    [Fact]
+    public async Task AddAsync_InABook_RefusesABlockOfADocument()
+    {
+        var book = await AddUploadAsync("A");
+
+        Assert.Equal(ServiceError.Invalid, (await _service.AddAsync("ivan", book.Id, "mdblock(1)", "x", 1)).Error);
+    }
+
+    [Fact]
     public async Task AddAsync_RefusesMoreThanTheLimitPerBook()
     {
         var book = await AddUploadAsync("A");
