@@ -69,6 +69,13 @@ namespace SchoolLibrary.Data.Models
         /// <summary>Who handed the attempt in; meaningful once <see cref="SubmittedOn"/> is set.</summary>
         public AttemptSubmitter SubmittedBy { get; set; }
 
+        /// <summary>
+        /// An unfinished attempt is resumed only in the browser it was started in (which knows its token);
+        /// the teacher sets this to let it be resumed once from another device (a new computer, a closed
+        /// private window). Cleared when it is used.
+        /// </summary>
+        public bool ResumeAllowed { get; set; }
+
         /// <summary>The questions served to this attempt (the snapshot taken when it started).</summary>
         public ICollection<AttemptQuestion> Questions { get; set; } = new List<AttemptQuestion>();
 

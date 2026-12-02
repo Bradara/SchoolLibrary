@@ -1148,6 +1148,9 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<int>("QuizId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("ResumeAllowed")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("Score")
                         .HasPrecision(7, 2)
                         .HasColumnType("numeric(7,2)");
