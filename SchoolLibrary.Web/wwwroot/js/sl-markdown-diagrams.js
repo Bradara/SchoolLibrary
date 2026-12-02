@@ -111,6 +111,13 @@ async function render(root = document) {
             const figure = document.createElement('div');
             figure.className = 'sl-diagram';
             pre.replaceWith(figure);
+            // The reader of a document keeps its top-level blocks in a list (places, bookmarks, highlights,
+            // read aloud): the figure takes the place of the code block there too
+            const blocks = window.SlMarkdownReader && window.SlMarkdownReader.blocks;
+            const index = blocks ? blocks.indexOf(pre) : -1;
+            if (index >= 0) {
+                blocks[index] = figure;
+            }
             return { source: (pre.textContent || '').trim(), figure };
         });
 
