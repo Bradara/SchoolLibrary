@@ -539,6 +539,66 @@ body.sl-maximized-open {
   scroll-margin-top: 3.75rem;
 }
 
+/* Highlights and notes in a Markdown document (the same four colors as the EPUB reader) */
+::highlight(sl-md-hl-yellow) { background-color: rgba(255, 212, 0, .45); }
+::highlight(sl-md-hl-green) { background-color: rgba(76, 196, 76, .4); }
+::highlight(sl-md-hl-blue) { background-color: rgba(77, 163, 255, .4); }
+::highlight(sl-md-hl-pink) { background-color: rgba(255, 111, 181, .4); }
+
+/* A highlight with a note is also underlined */
+::highlight(sl-md-hl-note) {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.sl-md-hl-popup {
+  position: fixed;
+  z-index: 1060;
+  max-width: min(24rem, calc(100vw - 16px));
+}
+
+.sl-md-hl-swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--bs-border-color);
+  padding: 0;
+}
+
+.sl-md-hl-swatch[data-md-hl-color="yellow"] { background: #ffd400; }
+.sl-md-hl-swatch[data-md-hl-color="green"] { background: #4cc44c; }
+.sl-md-hl-swatch[data-md-hl-color="blue"] { background: #4da3ff; }
+.sl-md-hl-swatch[data-md-hl-color="pink"] { background: #ff6fb5; }
+
+.sl-md-hl-swatch.active,
+.sl-md-hl-swatch:focus-visible {
+  border-color: var(--bs-emphasis-color);
+  box-shadow: 0 0 0 2px var(--bs-body-bg), 0 0 0 4px var(--bs-emphasis-color);
+}
+
+.sl-md-notes {
+  width: min(26rem, 90vw);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.sl-md-note-text {
+  border-left: .3rem solid;
+  padding-left: .5rem !important;
+  font-size: .9rem;
+}
+
+.sl-md-note-yellow { border-color: #ffd400 !important; }
+.sl-md-note-green { border-color: #4cc44c !important; }
+.sl-md-note-blue { border-color: #4da3ff !important; }
+.sl-md-note-pink { border-color: #ff6fb5 !important; }
+
+.sl-md-note-body {
+  white-space: pre-line;
+  padding-left: .8rem;
+}
+
 /* Search in a document: every match, and the current one stronger */
 .sl-md-search {
   width: auto;
@@ -564,6 +624,11 @@ body.sl-maximized-open {
 [data-bs-theme="dark"] ::highlight(sl-md-search-current) {
   background-color: #d97706;
   color: #000;
+}
+
+/* "d-flex" (display: flex !important) would otherwise win over the hidden attribute */
+.sl-md-chapter-nav[hidden] {
+  display: none !important;
 }
 
 .sl-md-chapter-nav .btn {

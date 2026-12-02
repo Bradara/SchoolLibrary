@@ -82,7 +82,13 @@
              data-md-bookmarks-url="@(mdSignedIn ? Url.Action("Bookmarks", new { id = Model.Resource.Id }) : null)"
              data-md-add-bookmark-url="@(mdSignedIn ? Url.Action("AddBookmark", new { id = Model.Resource.Id }) : null)"
              data-md-delete-bookmark-url="@(mdSignedIn ? Url.Action("DeleteBookmark") : null)"
-             data-md-bookmarks-key="md-bm-@Model.Resource.Id">
+             data-md-bookmarks-key="md-bm-@Model.Resource.Id"
+             data-md-highlights-url="@(mdSignedIn ? Url.Action("Highlights", new { id = Model.Resource.Id }) : null)"
+             data-md-add-highlight-url="@(mdSignedIn ? Url.Action("AddHighlight", new { id = Model.Resource.Id }) : null)"
+             data-md-update-highlight-url="@(mdSignedIn ? Url.Action("UpdateHighlight") : null)"
+             data-md-delete-highlight-url="@(mdSignedIn ? Url.Action("DeleteHighlight") : null)"
+             data-md-highlights-key="md-hl-@Model.Resource.Id"
+             data-md-title="@Model.Resource.Title">
             <div class="sl-viewer-bar d-flex flex-wrap align-items-center gap-2 mb-2">
                 <div class="dropdown" data-md-toc-menu hidden>
                     <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
@@ -109,6 +115,20 @@
                             <span data-md-bookmark-count>0</span>
                         </button>
                         <ul class="dropdown-menu sl-md-toc" data-md-bookmark-list></ul>
+                    </div>
+                </div>
+                @* Highlights and notes (sl-markdown-highlights.js): select text to highlight it *@
+                <div class="dropdown" data-md-notes hidden>
+                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                            data-bs-auto-close="outside" aria-expanded="false" title="Подчертавания и бележки (изберете текст, за да подчертаете)">
+                        <i class="bi bi-highlighter" aria-hidden="true"></i> <span data-md-notes-count>0</span>
+                    </button>
+                    <div class="dropdown-menu sl-md-notes p-2">
+                        <div class="small text-body-secondary mb-2" data-md-notes-hint>Изберете текст в документа, за да го подчертаете или да добавите бележка.</div>
+                        <ul class="list-unstyled mb-2" data-md-notes-list></ul>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-md-notes-export hidden>
+                            <i class="bi bi-download" aria-hidden="true"></i> Изтегли като Markdown
+                        </button>
                     </div>
                 </div>
                 @* Search (sl-markdown-search.js): in the text only, not in formulas, diagrams or graphs *@
@@ -139,6 +159,29 @@
                     <span data-md-next-label>Следваща глава</span> <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </button>
             </nav>
+            @* Shown next to selected or highlighted text *@
+            <div class="sl-md-hl-popup card shadow p-2" role="dialog" aria-label="Подчертаване" data-md-hl-popup hidden>
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                    <button type="button" class="sl-md-hl-swatch" data-md-hl-color="yellow" title="Жълто" aria-label="Подчертай в жълто"></button>
+                    <button type="button" class="sl-md-hl-swatch" data-md-hl-color="green" title="Зелено" aria-label="Подчертай в зелено"></button>
+                    <button type="button" class="sl-md-hl-swatch" data-md-hl-color="blue" title="Синьо" aria-label="Подчертай в синьо"></button>
+                    <button type="button" class="sl-md-hl-swatch" data-md-hl-color="pink" title="Розово" aria-label="Подчертай в розово"></button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ms-1" data-md-hl-note-toggle>
+                        <i class="bi bi-sticky" aria-hidden="true"></i> Бележка
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-md-hl-remove hidden>
+                        <i class="bi bi-trash" aria-hidden="true"></i> Премахни
+                    </button>
+                </div>
+                <div class="mt-2" data-md-hl-note-box hidden>
+                    <label class="visually-hidden" for="sl-md-hl-note">Бележка</label>
+                    <textarea id="sl-md-hl-note" class="form-control form-control-sm" rows="3" maxlength="2000" data-md-hl-note></textarea>
+                    <div class="d-flex justify-content-between align-items-center mt-1">
+                        <span class="small text-danger" data-md-hl-error aria-live="polite"></span>
+                        <button type="button" class="btn btn-sm btn-primary" data-md-hl-note-save>Запази</button>
+                    </div>
+                </div>
+            </div>
             @if (mdSignedIn)
             {
                 <form id="sl-md-token" class="d-none">@Html.AntiForgeryToken()</form>
@@ -363,6 +406,7 @@ else
         <script src="~/js/sl-markdown-reader.js" asp-append-version="true"></script>
         <script src="~/js/sl-markdown-bookmarks.js" asp-append-version="true"></script>
         <script src="~/js/sl-markdown-search.js" asp-append-version="true"></script>
+        <script src="~/js/sl-markdown-highlights.js" asp-append-version="true"></script>
     }
     @if ((Model.Resource.Kind == ResourceKind.Upload && Model.Resource.File != null) || Model.Resource.IsEmbeddable)
     {
