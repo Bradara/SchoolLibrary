@@ -514,6 +514,38 @@ body.sl-maximized-open {
   padding: .4rem .6rem;
 }
 
+/* Markdown reader: the contents menu (indented by heading level) and the chapters */
+.sl-md-toc {
+  max-height: 60vh;
+  max-width: min(32rem, 90vw);
+  overflow-y: auto;
+}
+
+.sl-md-toc .dropdown-item {
+  white-space: normal;
+}
+
+.sl-md-toc .sl-md-toc-level-1 { padding-left: 2rem; }
+.sl-md-toc .sl-md-toc-level-2 { padding-left: 3rem; font-size: .9em; }
+
+.sl-markdown > .sl-md-chapter:first-child > :first-child {
+  margin-top: 0;
+}
+
+/* The reader's bar stays at the top while the page scrolls: a block brought into view stops below it */
+.sl-md-reader [data-md-article],
+.sl-md-reader [data-md-article] > *,
+.sl-md-reader .sl-md-chapter > * {
+  scroll-margin-top: 3.75rem;
+}
+
+.sl-md-chapter-nav .btn {
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Formulas (KaTeX): a long display formula scrolls on its own instead of widening the page */
 .sl-markdown .katex-display {
   overflow-x: auto;

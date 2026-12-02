@@ -72,14 +72,47 @@
         {
             <link rel="stylesheet" href="~/lib/katex/katex.min.css" />
         }
-        <div class="sl-viewer mb-3">
-            <div class="sl-viewer-bar">
-                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto sl-viewer-toggle"
+        var mdSignedIn = User.Identity?.IsAuthenticated == true;
+        @* sl-markdown-reader.js: contents, "whole document / by chapter", the place where the reader stopped
+           (on the server when signed in, in this browser for a visitor) *@
+        <div class="sl-viewer sl-md-reader mb-3" data-md-reader
+             data-md-key="md-pos-@Model.Resource.Id"
+             data-md-save-url="@(mdSignedIn ? Url.Action("SaveReadingPosition", new { id = Model.Resource.Id }) : null)"
+             data-md-position="@Model.ReadingPosition?.Cfi">
+            <div class="sl-viewer-bar d-flex flex-wrap align-items-center gap-2 mb-2">
+                <div class="dropdown" data-md-toc-menu hidden>
+                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-list-nested" aria-hidden="true"></i> Съдържание
+                    </button>
+                    <ul class="dropdown-menu sl-md-toc" data-md-toc></ul>
+                </div>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Изглед на документа" data-md-modes hidden>
+                    <button type="button" class="btn btn-outline-secondary" data-md-mode="all" aria-pressed="true">Цял документ</button>
+                    <button type="button" class="btn btn-outline-secondary" data-md-mode="chapters" aria-pressed="false">По глави</button>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-md-continue hidden>
+                    <i class="bi bi-bookmark-check" aria-hidden="true"></i> <span data-md-continue-label>Продължи</span>
+                </button>
+                <span class="small text-body-secondary" data-md-chapter-label aria-live="polite"></span>
+                <span class="small text-body-secondary ms-auto" data-md-sync></span>
+                <button type="button" class="btn btn-sm btn-outline-secondary sl-viewer-toggle"
                         aria-label="На цял екран" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
             </div>
-            <article class="sl-viewer-body sl-markdown border rounded p-3 p-md-4">
+            <article class="sl-viewer-body sl-markdown border rounded p-3 p-md-4" data-md-article>
                 @Html.Raw(Model.MarkdownHtml)
             </article>
+            <nav class="sl-md-chapter-nav d-flex flex-wrap justify-content-between gap-2 mt-2" aria-label="Глави" data-md-chapter-nav hidden>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-md-prev>
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> <span data-md-prev-label>Предишна глава</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-md-next>
+                    <span data-md-next-label>Следваща глава</span> <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </nav>
+            @if (mdSignedIn)
+            {
+                <form id="sl-md-token" class="d-none">@Html.AntiForgeryToken()</form>
+            }
         </div>
     }
     else if (Model.Resource.File.ContentType == "application/epub+zip")
@@ -294,6 +327,10 @@ else
     @if (Model.MarkdownHasDiagrams)
     {
         <script type="module" src="~/js/sl-markdown-diagrams.js" asp-append-version="true"></script>
+    }
+    @if (Model.MarkdownHtml != null)
+    {
+        <script src="~/js/sl-markdown-reader.js" asp-append-version="true"></script>
     }
     @if ((Model.Resource.Kind == ResourceKind.Upload && Model.Resource.File != null) || Model.Resource.IsEmbeddable)
     {
