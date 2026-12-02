@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Extensions;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.ViewModels;
@@ -166,13 +167,16 @@ namespace SchoolLibrary.Controllers
                 return View(vm);
             }
 
-            var result = await _quizzes.StartExamAsync(vm.Code, vm.StudentName, vm.StudentNumber);
+            // An unfinished attempt goes on only in the browser that started it (or after the teacher allows it)
+            var result = await _quizzes.StartExamAsync(vm.Code, vm.StudentName, vm.StudentNumber,
+                ExamDeviceCookie.Read(Request));
             if (!result.Succeeded)
             {
                 ModelState.AddModelError(string.Empty, result.Message!);
                 return View(vm);
             }
 
+            ExamDeviceCookie.Remember(HttpContext, result.Value!.Token);
             return RedirectToAction(nameof(Take), new { token = result.Value!.Token });
         }
 

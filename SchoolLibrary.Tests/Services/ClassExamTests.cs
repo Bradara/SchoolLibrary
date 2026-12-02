@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
@@ -127,10 +128,56 @@ public class ClassExamTests
         using var _ = s.Context;
         var first = (await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван Петров", "5")).Value!;
 
-        var again = await s.Quizzes.StartExamAsync(s.Exam.Code, "  иван   петров ", "5");
+        var again = await s.Quizzes.StartExamAsync(s.Exam.Code, "  иван   петров ", "5", [first.Token]);
 
         Assert.True(again.Succeeded);
         Assert.Equal(first.Token, again.Value!.Token);
+    }
+
+    [Fact]
+    public async Task StartExamAsync_UnfinishedAttemptFromAnotherBrowser_IsRefused()
+    {
+        var s = await ArrangeAsync();
+        using var _ = s.Context;
+        await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5");
+
+        // A classmate who knows the name and number, in a browser that has not started this attempt
+        var other = await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5", [Guid.NewGuid()]);
+
+        Assert.Equal(ServiceError.Forbidden, other.Error);
+        Assert.Equal(QuizService.ResumeElsewhereMessage, other.Message);
+        Assert.Equal(1, await s.Context.QuizAttempts.CountAsync());
+    }
+
+    [Fact]
+    public async Task StartExamAsync_AfterTheTeacherAllowsIt_ResumesOnceFromAnotherBrowser()
+    {
+        var s = await ArrangeAsync();
+        using var _ = s.Context;
+        var first = (await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5")).Value!;
+        var monitor = new ExamMonitorService(s.Context, s.Quizzes);
+
+        var allowed = await monitor.AllowResumeAsync(first.Id, Owner, false);
+        var resumed = await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5");
+        var again = await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5");
+
+        Assert.True(allowed.Succeeded);
+        Assert.Equal(first.Token, resumed.Value!.Token);
+        Assert.Equal(ServiceError.Forbidden, again.Error); // the permission is used up
+    }
+
+    [Fact]
+    public async Task StartExamAsync_SubmittedAttempt_OpensItsResultFromAnyBrowser()
+    {
+        var s = await ArrangeAsync();
+        using var _ = s.Context;
+        var first = (await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5")).Value!;
+        await SubmitAsync(s, first.Token);
+
+        var result = await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5");
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(first.Token, result.Value!.Token);
     }
 
     [Fact]
@@ -169,7 +216,7 @@ public class ClassExamTests
         await s.Exams.SetOpenAsync(s.Exam.Id, false, Owner, false);
 
         var newcomer = await s.Quizzes.StartExamAsync(s.Exam.Code, "Мария", "6");
-        var back = await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5");
+        var back = await s.Quizzes.StartExamAsync(s.Exam.Code, "Иван", "5", [started.Token]);
 
         Assert.Equal(ServiceError.Conflict, newcomer.Error);
         Assert.Equal(started.Token, back.Value!.Token);

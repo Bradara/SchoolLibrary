@@ -49,6 +49,7 @@ public class ExamMonitorService : IExamMonitorService
                 a.LeaveCount,
                 a.Flagged,
                 a.LastSeenOn,
+                a.ResumeAllowed,
                 a.DraftAnswers,
                 Questions = a.Questions.Where(q => q.Question.Type != QuestionType.Description).Select(q => q.QuestionId).ToList()
             })
@@ -59,7 +60,8 @@ public class ExamMonitorService : IExamMonitorService
         var attempts = rows
             .Select(a => new LiveAttempt(a.Id, a.StudentName, a.StudentNumber, a.StartedOn,
                 exam.TimeLimitMinutes is int minutes ? a.StartedOn.AddMinutes(minutes) : null,
-                Answered(a.DraftAnswers, a.Questions), a.Questions.Count, a.LeaveCount, a.Flagged, a.LastSeenOn))
+                Answered(a.DraftAnswers, a.Questions), a.Questions.Count, a.LeaveCount, a.Flagged, a.LastSeenOn,
+                a.ResumeAllowed))
             .ToList();
 
         return ServiceResult<ExamMonitor>.Success(new ExamMonitor(exam, attempts, submitted));
@@ -91,7 +93,7 @@ public class ExamMonitorService : IExamMonitorService
         var counted = questions.Where(q => q.Type != QuestionType.Description).Select(q => q.Id).ToList();
         var progress = new LiveAttempt(attempt.Id, attempt.StudentName, attempt.StudentNumber, attempt.StartedOn,
             ExamTiming.Deadline(attempt), Answered(attempt.DraftAnswers, counted), counted.Count, attempt.LeaveCount,
-            attempt.Flagged, attempt.LastSeenOn);
+            attempt.Flagged, attempt.LastSeenOn, attempt.ResumeAllowed);
 
         return ServiceResult<LiveAttemptView>.Success(new LiveAttemptView(attempt, progress, draft));
     }
@@ -109,6 +111,23 @@ public class ExamMonitorService : IExamMonitorService
         }
 
         return await _quizzes.SubmitDraftAsync(attemptId, AttemptSubmitter.Teacher);
+    }
+
+    public async Task<ServiceResult> AllowResumeAsync(int attemptId, string userId, bool isAdministrator)
+    {
+        var attempt = await _context.QuizAttempts
+            .Include(a => a.ExamAssignment!)
+                .ThenInclude(e => e.SchoolClass)
+            .FirstOrDefaultAsync(a => a.Id == attemptId);
+        var denied = Check(attempt, userId, isAdministrator);
+        if (denied != null)
+        {
+            return ServiceResult.Failure(denied.Value.Error, denied.Value.Message);
+        }
+
+        attempt!.ResumeAllowed = true;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
     }
 
     public async Task<ServiceResult<int>> SubmitAllAsync(int examId, string userId, bool isAdministrator)

@@ -612,6 +612,31 @@ public class ExamsControllerTests
         Assert.Equal("Опитът вече е предаден.", controller.TempData["ErrorMessage"]);
     }
 
+    [Fact]
+    public async Task AllowResume_MarksIt_AndReturnsToTheMonitor()
+    {
+        _monitor.Setup(m => m.AllowResumeAsync(9, "t1", false)).ReturnsAsync(ServiceResult.Success());
+        var controller = Controller();
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.AllowResume(9, 3, _monitor.Object));
+
+        Assert.Equal(nameof(ExamsController.Monitor), redirect.ActionName);
+        Assert.Equal(3, redirect.RouteValues!["id"]);
+        Assert.NotNull(controller.TempData["SuccessMessage"]);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    [InlineData(ServiceError.Invalid, typeof(RedirectToActionResult))]
+    public async Task AllowResume_Failures(ServiceError error, Type expected)
+    {
+        _monitor.Setup(m => m.AllowResumeAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<bool>()))
+            .ReturnsAsync(ServiceResult.Failure(error, "грешка"));
+
+        Assert.IsType(expected, await Controller().AllowResume(9, 3, _monitor.Object));
+    }
+
     [Theory]
     [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
     [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]

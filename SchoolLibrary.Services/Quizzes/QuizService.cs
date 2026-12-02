@@ -515,8 +515,10 @@ public class QuizService : IQuizService
         return ServiceResult<ExamEntry>.Failure(ServiceError.NotFound, "Няма активен изпит с този код.");
     }
 
-    public async Task<ServiceResult<QuizAttempt>> StartExamAsync(string code, string studentName, string? studentNumber)
+    public async Task<ServiceResult<QuizAttempt>> StartExamAsync(string code, string studentName, string? studentNumber,
+        IReadOnlyCollection<Guid>? knownTokens = null)
     {
+        knownTokens ??= Array.Empty<Guid>();
         var normalizedCode = NormalizeCode(code);
         var name = (studentName ?? string.Empty).Trim();
         var number = string.IsNullOrWhiteSpace(studentNumber) ? null : studentNumber.Trim();
@@ -543,7 +545,7 @@ public class QuizService : IQuizService
             .FirstOrDefaultAsync(e => e.Code == normalizedCode);
         if (assignment != null)
         {
-            return await StartClassExamAsync(assignment, name, number);
+            return await StartClassExamAsync(assignment, name, number, knownTokens);
         }
 
         var quiz = await _context.Quizzes
@@ -567,7 +569,7 @@ public class QuizService : IQuizService
         var inProgress = mine.FirstOrDefault(a => a.SubmittedOn == null);
         if (inProgress != null)
         {
-            return ServiceResult<QuizAttempt>.Success(inProgress);
+            return await ResumeAsync(inProgress, knownTokens);
         }
 
         // Resolve the quiz's items into this student's own set of questions (random draws fixed now)
@@ -593,6 +595,28 @@ public class QuizService : IQuizService
         _context.QuizAttempts.Add(attempt);
         await _context.SaveChangesAsync();
 
+        return ServiceResult<QuizAttempt>.Success(attempt);
+    }
+
+    public const string ResumeElsewhereMessage =
+        "Този изпит вече е започнат на друго устройство или в друг браузър. " +
+        "Помоли учителя да разреши продължаването и въведи данните си отново.";
+
+    // An unfinished attempt goes on in the browser that started it, or once after the teacher allowed it
+    private async Task<ServiceResult<QuizAttempt>> ResumeAsync(QuizAttempt attempt, IReadOnlyCollection<Guid> knownTokens)
+    {
+        if (knownTokens.Contains(attempt.Token))
+        {
+            return ServiceResult<QuizAttempt>.Success(attempt);
+        }
+
+        if (!attempt.ResumeAllowed)
+        {
+            return ServiceResult<QuizAttempt>.Failure(ServiceError.Forbidden, ResumeElsewhereMessage);
+        }
+
+        attempt.ResumeAllowed = false;
+        await _context.SaveChangesAsync();
         return ServiceResult<QuizAttempt>.Success(attempt);
     }
 
@@ -896,7 +920,8 @@ public class QuizService : IQuizService
 
     // A class exam: the number in the class identifies the student (one attempt per number). The same
     // number with the same name resumes the attempt or opens its result; with another name it is refused.
-    private async Task<ServiceResult<QuizAttempt>> StartClassExamAsync(ExamAssignment assignment, string name, string? rawNumber)
+    private async Task<ServiceResult<QuizAttempt>> StartClassExamAsync(ExamAssignment assignment, string name, string? rawNumber,
+        IReadOnlyCollection<Guid> knownTokens)
     {
         if (!int.TryParse(rawNumber, out var parsed) || parsed < 1 || parsed > MaxClassNumber)
         {
@@ -915,7 +940,10 @@ public class QuizService : IQuizService
                     $"Номер {number} вече е използван с друго име. Провери номера или се обърни към учителя.");
             }
 
-            return ServiceResult<QuizAttempt>.Success(existing);
+            // A submitted attempt opens its result; an unfinished one is resumed only where it was started
+            return existing.SubmittedOn != null
+                ? ServiceResult<QuizAttempt>.Success(existing)
+                : await ResumeAsync(existing, knownTokens);
         }
 
         if (!assignment.IsOpen)

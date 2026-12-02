@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using SchoolLibrary.Extensions;
+using Microsoft.AspNetCore.Mvc;
 using Moq;
 using SchoolLibrary.Controllers;
 using SchoolLibrary.Data.Enums;
@@ -142,7 +143,7 @@ public class QuizzesControllerTests
         var model = Assert.IsType<ExamEntryViewModel>(view.Model);
         Assert.Equal("ABC123", model.Code); // the normalized code goes into the hidden field
         Assert.Same(entry, model.Exam);
-        _service.Verify(s => s.StartExamAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
+        _service.Verify(s => s.StartExamAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<Guid>?>()), Times.Never);
     }
 
     [Fact]
@@ -150,7 +151,7 @@ public class QuizzesControllerTests
     {
         var token = Guid.NewGuid();
         _service.Setup(s => s.FindExamAsync("ABC123")).ReturnsAsync(ServiceResult<ExamEntry>.Success(Entry()));
-        _service.Setup(s => s.StartExamAsync("ABC123", "Иван", "5"))
+        _service.Setup(s => s.StartExamAsync("ABC123", "Иван", "5", It.IsAny<IReadOnlyCollection<Guid>?>()))
             .ReturnsAsync(ServiceResult<QuizAttempt>.Success(new QuizAttempt { Token = token }));
 
         var result = await Controller().ExamStudent(new ExamEntryViewModel { Code = "ABC123", StudentName = "Иван", StudentNumber = "5" });
@@ -158,6 +159,27 @@ public class QuizzesControllerTests
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal("Take", redirect.ActionName);
         Assert.Equal(token, redirect.RouteValues!["token"]);
+    }
+
+    [Fact]
+    public async Task ExamStudent_Post_PassesTheBrowsersAttempts_AndRemembersTheNewOne()
+    {
+        var known = Guid.NewGuid();
+        var token = Guid.NewGuid();
+        IReadOnlyCollection<Guid>? passed = null;
+        _service.Setup(s => s.FindExamAsync("ABC123")).ReturnsAsync(ServiceResult<ExamEntry>.Success(Entry()));
+        _service.Setup(s => s.StartExamAsync("ABC123", "Иван", "5", It.IsAny<IReadOnlyCollection<Guid>?>()))
+            .Callback<string, string, string?, IReadOnlyCollection<Guid>?>((_, _, _, tokens) => passed = tokens)
+            .ReturnsAsync(ServiceResult<QuizAttempt>.Success(new QuizAttempt { Token = token }));
+        var controller = Controller();
+        controller.HttpContext.Request.Headers.Cookie = $"{ExamDeviceCookie.Name}={known:N}";
+
+        await controller.ExamStudent(new ExamEntryViewModel { Code = "ABC123", StudentName = "Иван", StudentNumber = "5" });
+
+        Assert.Equal(new[] { known }, passed);
+        var cookie = controller.HttpContext.Response.Headers.SetCookie.ToString();
+        Assert.Contains($"{ExamDeviceCookie.Name}={token:N}.{known:N}", cookie);
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -172,7 +194,7 @@ public class QuizzesControllerTests
 
         var model = Assert.IsType<ExamEntryViewModel>(Assert.IsType<ViewResult>(result).Model);
         Assert.Same(entry, model.Exam);
-        _service.Verify(s => s.StartExamAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
+        _service.Verify(s => s.StartExamAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<Guid>?>()), Times.Never);
     }
 
     [Theory]
@@ -181,7 +203,7 @@ public class QuizzesControllerTests
     public async Task ExamStudent_Post_WhenStartFails_RedisplaysTheFormWithTheMessage(ServiceError error)
     {
         _service.Setup(s => s.FindExamAsync("ABC123")).ReturnsAsync(ServiceResult<ExamEntry>.Success(Entry()));
-        _service.Setup(s => s.StartExamAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>()))
+        _service.Setup(s => s.StartExamAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<IReadOnlyCollection<Guid>?>()))
             .ReturnsAsync(ServiceResult<QuizAttempt>.Failure(error, "грешка"));
 
         var controller = Controller();

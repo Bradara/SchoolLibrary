@@ -25,4 +25,10 @@ public interface IExamMonitorService
 
     /// <summary>Hands in every unfinished attempt of the exam with its saved answers. Returns how many.</summary>
     Task<ServiceResult<int>> SubmitAllAsync(int examId, string userId, bool isAdministrator);
+
+    /// <summary>
+    /// Lets an unfinished attempt be resumed once from another browser or device (the student enters the
+    /// code, name and number again there). Invalid when it is already submitted.
+    /// </summary>
+    Task<ServiceResult> AllowResumeAsync(int attemptId, string userId, bool isAdministrator);
 }

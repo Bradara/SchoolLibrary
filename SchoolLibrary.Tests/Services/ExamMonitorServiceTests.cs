@@ -224,6 +224,42 @@ public class ExamMonitorServiceTests
         Assert.True((await s.Monitor.SubmitAttemptAsync(s.Attempt.Id, OtherTeacher, true)).Succeeded);
     }
 
+    // ---------- AllowResumeAsync ----------
+
+    [Fact]
+    public async Task AllowResumeAsync_MarksTheAttempt_AndTheMonitorShowsIt()
+    {
+        var s = await ArrangeAsync();
+        using var _ = s.Context;
+
+        var result = await s.Monitor.AllowResumeAsync(s.Attempt.Id, Owner, false);
+
+        Assert.True(result.Succeeded);
+        Assert.True((await ReloadAsync(s)).ResumeAllowed);
+        Assert.True(Assert.Single((await s.Monitor.GetMonitorAsync(s.Exam.Id, Owner, false)).Value!.Attempts).ResumeAllowed);
+    }
+
+    [Fact]
+    public async Task AllowResumeAsync_AnotherTeacher_IsForbidden()
+    {
+        var s = await ArrangeAsync();
+        using var _ = s.Context;
+
+        Assert.Equal(ServiceError.Forbidden, (await s.Monitor.AllowResumeAsync(s.Attempt.Id, OtherTeacher, false)).Error);
+        Assert.False((await ReloadAsync(s)).ResumeAllowed);
+    }
+
+    [Fact]
+    public async Task AllowResumeAsync_SubmittedOrUnknownAttempt_IsRefused()
+    {
+        var s = await ArrangeAsync();
+        using var _ = s.Context;
+        await s.Quizzes.SubmitExamAsync(s.Attempt.Token, Right(s.First));
+
+        Assert.Equal(ServiceError.Invalid, (await s.Monitor.AllowResumeAsync(s.Attempt.Id, Owner, false)).Error);
+        Assert.Equal(ServiceError.NotFound, (await s.Monitor.AllowResumeAsync(9999, Owner, false)).Error);
+    }
+
     // ---------- SubmitAllAsync ----------
 
     [Fact]

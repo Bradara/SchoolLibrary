@@ -435,6 +435,28 @@ namespace SchoolLibrary.Controllers
             return RedirectToAction(nameof(Monitor), new { id = examId });
         }
 
+        // POST: Exams/AllowResume/5 — let a student go on with an unfinished attempt from another browser or device
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AllowResume(int id, int examId, [FromServices] IExamMonitorService monitor)
+        {
+            var result = await monitor.AllowResumeAsync(id, CurrentUserId, IsAdministrator);
+            if (result.Error is ServiceError.NotFound)
+            {
+                return NotFound();
+            }
+
+            if (result.Error is ServiceError.Forbidden)
+            {
+                return Forbid();
+            }
+
+            TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded
+                ? "Ученикът може да продължи опита от друго устройство: да въведе кода, името и номера си отново."
+                : result.Message;
+            return RedirectToAction(nameof(Monitor), new { id = examId });
+        }
+
         // POST: Exams/SubmitAll/5 — hand in every unfinished attempt (e.g. when the lesson is over)
         [HttpPost]
         [ValidateAntiForgeryToken]

@@ -102,9 +102,23 @@ public class QuizExamTests
         var exam = await PublishedExamAsync(service);
 
         var first = (await service.StartExamAsync(exam.Code!, "Мария", null)).Value!;
-        var second = (await service.StartExamAsync(exam.Code!, "мария", null)).Value!;
+        var second = (await service.StartExamAsync(exam.Code!, "мария", null, [first.Token])).Value!;
 
         Assert.Equal(first.Token, second.Token);
+        Assert.Equal(1, await context.QuizAttempts.CountAsync());
+    }
+
+    [Fact]
+    public async Task StartExamAsync_UnfinishedAttemptFromAnotherBrowser_IsRefused()
+    {
+        using var context = TestDbContextFactory.Create();
+        var service = new QuizService(context, new QuizItemService(context));
+        var exam = await PublishedExamAsync(service);
+        await service.StartExamAsync(exam.Code!, "Мария", null);
+
+        var other = await service.StartExamAsync(exam.Code!, "Мария", null);
+
+        Assert.Equal(ServiceError.Forbidden, other.Error);
         Assert.Equal(1, await context.QuizAttempts.CountAsync());
     }
 

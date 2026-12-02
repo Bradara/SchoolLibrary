@@ -38,7 +38,7 @@ public record ExamAttemptReview(QuizAttempt Attempt, QuizResult Result);
 /// is the last sign of life from the student's page (null before the first save).
 /// </summary>
 public record LiveAttempt(int Id, string StudentName, string? StudentNumber, DateTime StartedOn, DateTime? Deadline,
-    int Answered, int QuestionCount, int LeaveCount, bool Flagged, DateTime? LastSeenOn);
+    int Answered, int QuestionCount, int LeaveCount, bool Flagged, DateTime? LastSeenOn, bool ResumeAllowed = false);
 
 /// <summary>A class exam with its unfinished attempts (by class number) and how many are already submitted.</summary>
 public record ExamMonitor(ExamAssignment Exam, IReadOnlyList<LiveAttempt> Attempts, int SubmittedCount);

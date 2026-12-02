@@ -70,8 +70,13 @@ public interface IQuizService
     /// number with another name is refused; a closed exam accepts no new attempts.
     /// For an exam-mode quiz, a student who already submitted is blocked and an unfinished attempt for
     /// the same name and number is resumed. Fails when the code is unknown or the name is missing.
+    /// An unfinished attempt is resumed only from the browser it was started in (its token is among
+    /// <paramref name="knownTokens"/>, the attempts this browser has started) or once after the teacher
+    /// allowed it (<see cref="QuizAttempt.ResumeAllowed"/>); otherwise a classmate who knows the name and
+    /// number could take it over. Without <paramref name="knownTokens"/> the browser knows no attempts.
     /// </summary>
-    Task<ServiceResult<QuizAttempt>> StartExamAsync(string code, string studentName, string? studentNumber);
+    Task<ServiceResult<QuizAttempt>> StartExamAsync(string code, string studentName, string? studentNumber,
+        IReadOnlyCollection<Guid>? knownTokens = null);
 
     /// <summary>An exam attempt with its quiz, questions and options, found by its token, or null.</summary>
     Task<QuizAttempt?> GetExamAttemptAsync(Guid token);

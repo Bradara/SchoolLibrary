@@ -89,6 +89,21 @@ else
                             <a asp-action="Live" asp-route-id="@attempt.Id" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-eye"></i> Отговори
                             </a>
+                            @* Started in another browser: the student cannot go on elsewhere until the teacher allows it once *@
+                            @if (attempt.ResumeAllowed)
+                            {
+                                <span class="badge text-bg-info" title="Ученикът може да въведе кода, името и номера си на друго устройство">може да продължи другаде</span>
+                            }
+                            else
+                            {
+                                <form method="post" asp-action="AllowResume" asp-route-id="@attempt.Id" class="d-inline">
+                                    <input type="hidden" name="examId" value="@exam.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Ученикът да продължи от друго устройство или браузър"
+                                            aria-label="Разреши на @attempt.StudentName да продължи от друго устройство">
+                                        <i class="bi bi-unlock" aria-hidden="true"></i> Друго устройство
+                                    </button>
+                                </form>
+                            }
                             <form method="post" asp-action="SubmitAttempt" asp-route-id="@attempt.Id" class="d-inline"
                                   onsubmit="return confirm('Да предам ли опита със запазените до момента отговори?');">
                                 <input type="hidden" name="examId" value="@exam.Id" />
