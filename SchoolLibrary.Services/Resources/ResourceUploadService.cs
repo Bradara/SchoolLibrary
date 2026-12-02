@@ -31,22 +31,104 @@ public class ResourceUploadService : IResourceUploadService
     public async Task<ServiceResult<Resource>> CreateDocumentAsync(
         ResourceInput input, string? markdown, string? ownerId, CancellationToken cancellationToken = default)
     {
+        var (bytes, error) = DocumentBytes(markdown);
+        if (error != null)
+        {
+            return Invalid(error);
+        }
+
+        await using var content = new MemoryStream(bytes!, writable: false);
+        var file = new UploadedFile(MarkdownDocument.FileNameFor(input.Title), "text/markdown", bytes!.Length, content);
+
+        return await UploadAsync(input, file, ownerId, cancellationToken: cancellationToken);
+    }
+
+    public async Task<ServiceResult<DocumentText>> GetDocumentTextAsync(
+        int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
+    {
+        var (resource, failure) = await LoadDocumentAsync(resourceId, userId, isAdministrator, cancellationToken);
+        if (failure != null)
+        {
+            return ServiceResult<DocumentText>.Failure(failure.Value.Error, failure.Value.Message);
+        }
+
+        await using var stream = await _storage.OpenReadAsync(resource!.File!.StorageKey, cancellationToken);
+        if (stream == null)
+        {
+            return ServiceResult<DocumentText>.Failure(ServiceError.NotFound, "Файлът на документа липсва.");
+        }
+
+        // An uploaded file may start with a byte order mark; the reader drops it
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        var text = MarkdownDocument.Normalize(await reader.ReadToEndAsync(cancellationToken));
+        return ServiceResult<DocumentText>.Success(new DocumentText(resource.Id, resource.Title, text));
+    }
+
+    public async Task<ServiceResult<Resource>> UpdateDocumentAsync(
+        int resourceId, string? markdown, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
+    {
+        var (resource, failure) = await LoadDocumentAsync(resourceId, userId, isAdministrator, cancellationToken);
+        if (failure != null)
+        {
+            return ServiceResult<Resource>.Failure(failure.Value.Error, failure.Value.Message);
+        }
+
+        var (bytes, error) = DocumentBytes(markdown);
+        if (error != null)
+        {
+            return Invalid(error);
+        }
+
+        // Nothing changed: no new version of the file
+        if (HashOf(bytes!) == resource!.File!.Sha256)
+        {
+            return ServiceResult<Resource>.Success(resource);
+        }
+
+        await using var content = new MemoryStream(bytes!, writable: false);
+        var file = new UploadedFile(resource.File.FileName, "text/markdown", bytes!.Length, content);
+        return await ReplaceFileAsync(resourceId, file, userId, isAdministrator, cancellationToken: cancellationToken);
+    }
+
+    // The text of a document as the bytes of its file: LF line endings, UTF-8 without a byte order mark
+    private static (byte[]? Bytes, string? Error) DocumentBytes(string? markdown)
+    {
         var text = MarkdownDocument.Normalize(markdown);
         if (string.IsNullOrWhiteSpace(text))
         {
-            return Invalid("Документът е празен.");
+            return (null, "Документът е празен.");
         }
 
         if (text.Length > MarkdownDocument.MaxLength)
         {
-            return Invalid("Документът е по-дълъг от 200 000 знака.");
+            return (null, "Документът е по-дълъг от 200 000 знака.");
         }
 
-        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text);
-        await using var content = new MemoryStream(bytes, writable: false);
-        var file = new UploadedFile(MarkdownDocument.FileNameFor(input.Title), "text/markdown", bytes.Length, content);
+        return (new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text), null);
+    }
 
-        return await UploadAsync(input, file, ownerId, cancellationToken: cancellationToken);
+    // An uploaded Markdown file the user may edit
+    private async Task<(Resource? Resource, (ServiceError Error, string Message)? Failure)> LoadDocumentAsync(
+        int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken)
+    {
+        var resource = await _context.Resources
+            .Include(r => r.File)
+            .FirstOrDefaultAsync(r => r.Id == resourceId, cancellationToken);
+
+        if (resource == null
+            || resource.Kind != ResourceKind.Upload
+            || resource.File == null
+            || !resource.File.ContentType.StartsWith("text/markdown", StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, (ServiceError.NotFound, "Документът не е намерен."));
+        }
+
+        if (!ResourcePermissions.CanEdit(resource, userId, isAdministrator))
+        {
+            return (null, (ServiceError.Forbidden, "Нямате право да променяте този документ."));
+        }
+
+        return (resource, null);
     }
 
     public async Task<ServiceResult<Resource>> UploadAsync(

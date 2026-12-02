@@ -694,6 +694,142 @@ public class ResourceUploadServiceTests
         Assert.Empty(_storage.Files);
     }
 
+    // ---------- editing a document's text ----------
+
+    private async Task<Resource> DocumentAsync(string text = "# Урок\n\nТекст", string title = "Урок")
+    {
+        var input = Input();
+        input.Title = title;
+        return (await _service.CreateDocumentAsync(input, text, "teacher-1")).Value!;
+    }
+
+    [Fact]
+    public async Task GetDocumentTextAsync_Owner_GetsTheText()
+    {
+        var document = await DocumentAsync("# Урок\n\n$x^2$");
+
+        var result = await _service.GetDocumentTextAsync(document.Id, "teacher-1", isAdministrator: false);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(new DocumentText(document.Id, "Урок", "# Урок\n\n$x^2$"), result.Value);
+    }
+
+    [Fact]
+    public async Task GetDocumentTextAsync_Administrator_MayNotEditAnotherTeachersText()
+    {
+        // As for every resource: the administrator may delete another teacher's document, not change it
+        var document = await DocumentAsync();
+
+        var result = await _service.GetDocumentTextAsync(document.Id, "admin-1", isAdministrator: true);
+
+        Assert.Equal(ServiceError.Forbidden, result.Error);
+    }
+
+    [Fact]
+    public async Task GetDocumentTextAsync_AnotherTeacher_IsForbidden()
+    {
+        var document = await DocumentAsync();
+
+        var result = await _service.GetDocumentTextAsync(document.Id, "teacher-2", isAdministrator: false);
+
+        Assert.Equal(ServiceError.Forbidden, result.Error);
+    }
+
+    [Fact]
+    public async Task GetDocumentTextAsync_UploadedFileWithAByteOrderMarkAndCrLf_IsCleanText()
+    {
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes("# Заглавие\r\n\r\nТекст")).ToArray();
+        var uploaded = (await UploadAsync("урок.md", bytes)).Value!;
+
+        var result = await _service.GetDocumentTextAsync(uploaded.Id, "teacher-1", false);
+
+        Assert.Equal("# Заглавие\n\nТекст", result.Value!.Text);
+    }
+
+    [Fact]
+    public async Task GetDocumentTextAsync_NotMarkdownOrUnknownOrMissingFile_IsNotFound()
+    {
+        var pdf = (await UploadAsync("урок.pdf", Pdf())).Value!;
+        var document = await DocumentAsync();
+        _storage.Files.Remove(document.File!.StorageKey);
+
+        Assert.Equal(ServiceError.NotFound, (await _service.GetDocumentTextAsync(pdf.Id, "teacher-1", false)).Error);
+        Assert.Equal(ServiceError.NotFound, (await _service.GetDocumentTextAsync(9999, "teacher-1", false)).Error);
+        Assert.Equal(ServiceError.NotFound, (await _service.GetDocumentTextAsync(document.Id, "teacher-1", false)).Error);
+    }
+
+    [Fact]
+    public async Task UpdateDocumentAsync_NewText_ReplacesTheFileAndKeepsItsName()
+    {
+        var document = await DocumentAsync(title: "Дроби");
+        var oldKey = document.File!.StorageKey;
+
+        var result = await _service.UpdateDocumentAsync(document.Id, "# Дроби\r\n\r\nНов текст", "teacher-1", false);
+
+        Assert.True(result.Succeeded);
+        var file = result.Value!.File!;
+        Assert.NotEqual(oldKey, file.StorageKey);
+        Assert.Equal("Дроби.md", file.FileName);
+        Assert.Equal("# Дроби\n\nНов текст", Encoding.UTF8.GetString(_storage.Files[file.StorageKey]));
+        Assert.False(_storage.Files.ContainsKey(oldKey));
+    }
+
+    [Fact]
+    public async Task UpdateDocumentAsync_SameText_ChangesNothing()
+    {
+        var document = await DocumentAsync("# Урок\n\nТекст");
+        var key = document.File!.StorageKey;
+
+        // Only the line endings differ: it is the same text
+        var result = await _service.UpdateDocumentAsync(document.Id, "# Урок\r\n\r\nТекст", "teacher-1", false);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(key, result.Value!.File!.StorageKey);
+        Assert.Single(_storage.Files);
+    }
+
+    [Fact]
+    public async Task UpdateDocumentAsync_EmptyText_IsRefused()
+    {
+        var document = await DocumentAsync();
+
+        var result = await _service.UpdateDocumentAsync(document.Id, "   ", "teacher-1", false);
+
+        Assert.Equal(ServiceError.Invalid, result.Error);
+        Assert.Equal("Документът е празен.", result.Message);
+    }
+
+    [Fact]
+    public async Task UpdateDocumentAsync_AnotherTeacher_IsForbiddenAndTheFileStays()
+    {
+        var document = await DocumentAsync();
+        var key = document.File!.StorageKey;
+
+        var result = await _service.UpdateDocumentAsync(document.Id, "# Чужд текст", "teacher-2", false);
+
+        Assert.Equal(ServiceError.Forbidden, result.Error);
+        Assert.Equal(new[] { key }, _storage.Files.Keys);
+    }
+
+    [Fact]
+    public async Task UpdateDocumentAsync_TextOfAnotherDocument_IsADuplicate()
+    {
+        await DocumentAsync("# Първи", "Първи");
+        var second = await DocumentAsync("# Втори", "Втори");
+
+        var result = await _service.UpdateDocumentAsync(second.Id, "# Първи", "teacher-1", false);
+
+        Assert.Equal(ServiceError.Conflict, result.Error);
+    }
+
+    [Fact]
+    public async Task UpdateDocumentAsync_OfAPdf_IsNotFound()
+    {
+        var pdf = (await UploadAsync("урок.pdf", Pdf())).Value!;
+
+        Assert.Equal(ServiceError.NotFound, (await _service.UpdateDocumentAsync(pdf.Id, "# Текст", "teacher-1", false)).Error);
+    }
+
     [Theory]
     [InlineData("Урок 1", "Урок 1.md")]
     [InlineData("  a/b\\c:d*e?f\"g<h>i|j  ", "a b c d e f g h i j.md")]
