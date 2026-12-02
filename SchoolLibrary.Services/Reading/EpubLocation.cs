@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using SchoolLibrary.Data;
 using SchoolLibrary.Data.Models;
 
 namespace SchoolLibrary.Services.Reading;
@@ -21,8 +19,4 @@ public static class EpubLocation
         && cfi.StartsWith(CfiPrefix, StringComparison.Ordinal)
         && cfi.EndsWith(')')
         && !cfi.Any(char.IsControl);
-
-    /// <summary>Whether the resource is an uploaded EPUB book.</summary>
-    public static Task<bool> IsBookAsync(ApplicationDbContext context, int resourceId) =>
-        context.ResourceFiles.AnyAsync(f => f.ResourceId == resourceId && f.ContentType == EpubContentType);
 }

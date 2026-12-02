@@ -36,10 +36,25 @@ public class HighlightService : IHighlightService
 
     public async Task<ServiceResult<HighlightInfo>> AddAsync(string userId, int resourceId, HighlightInput input)
     {
-        var cfi = input.Cfi?.Trim();
-        if (!EpubLocation.IsValidCfi(cfi))
+        // A CFI in a book; a quote ("mdtext(…)") in a Markdown document, kept as written: its context may
+        // start or end with a space
+        var contentType = await _context.ResourceFiles
+            .Where(f => f.ResourceId == resourceId)
+            .Select(f => f.ContentType)
+            .FirstOrDefaultAsync();
+        var isBook = contentType == EpubLocation.EpubContentType;
+        var isDocument = MarkdownLocation.IsMarkdown(contentType);
+
+        if (!isBook && !isDocument)
         {
-            return ServiceResult<HighlightInfo>.Failure(ServiceError.Invalid, "Невалидна позиция в книгата.");
+            return ServiceResult<HighlightInfo>.Failure(ServiceError.NotFound, "Книгата не е намерена.");
+        }
+
+        var cfi = isBook ? input.Cfi?.Trim() : input.Cfi;
+        if (isBook ? !EpubLocation.IsValidCfi(cfi) : !MarkdownLocation.IsValidQuote(cfi))
+        {
+            return ServiceResult<HighlightInfo>.Failure(ServiceError.Invalid,
+                isBook ? "Невалидна позиция в книгата." : "Невалидна позиция в документа.");
         }
 
         var text = ReaderText.OneLine(input.Text, Highlight.TextMaxLength);
@@ -51,11 +66,6 @@ public class HighlightService : IHighlightService
         if (!TryCleanNote(input.Note, out var note, out var noteError))
         {
             return ServiceResult<HighlightInfo>.Failure(ServiceError.Invalid, noteError);
-        }
-
-        if (!await EpubLocation.IsBookAsync(_context, resourceId))
-        {
-            return ServiceResult<HighlightInfo>.Failure(ServiceError.NotFound, "Книгата не е намерена.");
         }
 
         var mine = _context.Highlights.Where(h => h.UserId == userId && h.ResourceId == resourceId);

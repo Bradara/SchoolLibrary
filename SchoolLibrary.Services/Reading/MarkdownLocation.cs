@@ -36,4 +36,37 @@ public static partial class MarkdownLocation
     }
 
     public static bool IsValid(string? location) => BlockOf(location) != null;
+
+    /// <summary>The longest text kept before and after a highlighted passage.</summary>
+    public const int MaxContextLength = 64;
+
+    private const string QuotePrefix = "mdtext(";
+
+    /// <summary>
+    /// The place of a highlighted passage: "mdtext(12|text before|text after)" — the block it was in (a hint)
+    /// and up to <see cref="MaxContextLength"/> characters around the passage, which itself is kept as the
+    /// highlight's text. The reader finds the passage again by this quote, also after the document was
+    /// edited. The context is one line without "|" (the reader writes it so).
+    /// </summary>
+    public static bool IsValidQuote(string? location)
+    {
+        if (location == null
+            || location.Length > Data.Models.ReadingPosition.CfiMaxLength
+            || !location.StartsWith(QuotePrefix, StringComparison.Ordinal)
+            || !location.EndsWith(')'))
+        {
+            return false;
+        }
+
+        var parts = location[QuotePrefix.Length..^1].Split('|');
+        return parts.Length == 3
+            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var block)
+            && block <= MaxBlock
+            && parts[0] == block.ToString(CultureInfo.InvariantCulture)
+            && IsContext(parts[1])
+            && IsContext(parts[2]);
+    }
+
+    private static bool IsContext(string text) =>
+        text.Length <= MaxContextLength && !text.Any(char.IsControl);
 }

@@ -153,6 +153,73 @@ public class HighlightServiceTests
         Assert.Equal(ServiceError.NotFound, (await _service.AddAsync("ivan", 999, Input())).Error);
     }
 
+    // ---------- Markdown documents ----------
+
+    private const string Quote = "mdtext(12|нещо преди |, нещо след)";
+
+    [Fact]
+    public async Task AddAsync_InAMarkdownDocument_KeepsTheQuoteAsWritten()
+    {
+        var document = await AddUploadAsync("A", "text/markdown; charset=utf-8");
+
+        // The context starts and ends with spaces: they are part of the quote and stay
+        var result = await _service.AddAsync("ivan", document.Id, Input(cfi: Quote, text: "подчертан текст"));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(Quote, result.Value!.Cfi);
+        Assert.Equal("подчертан текст", result.Value.Text);
+    }
+
+    [Theory]
+    [InlineData(Cfi)]
+    [InlineData("mdblock(3)")]
+    [InlineData("mdtext(3|a)")]
+    [InlineData("mdtext(3|a|b|c)")]
+    [InlineData("mdtext(x|a|b)")]
+    [InlineData("mdtext(03|a|b)")]
+    [InlineData("mdtext(100000|a|b)")]
+    [InlineData("mdtext(3|ред\nнов|b)")]
+    [InlineData(null)]
+    public async Task AddAsync_InAMarkdownDocument_RefusesAnotherKindOfPlace(string? cfi)
+    {
+        var document = await AddUploadAsync("A", "text/markdown; charset=utf-8");
+
+        var result = await _service.AddAsync("ivan", document.Id, Input(cfi: cfi));
+
+        Assert.Equal(ServiceError.Invalid, result.Error);
+        Assert.Equal("Невалидна позиция в документа.", result.Message);
+        Assert.Empty(_context.Highlights);
+    }
+
+    [Fact]
+    public async Task AddAsync_InAMarkdownDocument_RefusesTooLongContext()
+    {
+        var document = await AddUploadAsync("A", "text/markdown; charset=utf-8");
+        var context = new string('а', MarkdownLocation.MaxContextLength + 1);
+
+        var result = await _service.AddAsync("ivan", document.Id, Input(cfi: $"mdtext(1|{context}|)"));
+
+        Assert.Equal(ServiceError.Invalid, result.Error);
+    }
+
+    [Fact]
+    public async Task AddAsync_InABook_RefusesAQuoteOfADocument()
+    {
+        var book = await AddUploadAsync("A");
+
+        Assert.Equal(ServiceError.Invalid, (await _service.AddAsync("ivan", book.Id, Input(cfi: Quote))).Error);
+    }
+
+    [Theory]
+    [InlineData("mdtext(0||)", true)]
+    [InlineData("mdtext(99999|) и ( в текста|край)", true)]
+    [InlineData("mdtext(1|a|b) ", false)]
+    [InlineData("MDTEXT(1|a|b)", false)]
+    public void IsValidQuote(string location, bool expected)
+    {
+        Assert.Equal(expected, MarkdownLocation.IsValidQuote(location));
+    }
+
     [Fact]
     public async Task AddAsync_SamePassageAgain_ReturnsExistingHighlight()
     {
