@@ -1,0 +1,41 @@
+@* The editor's toolbar (sl-markdown-tools.js). Hidden until the editor is ready; without JavaScript the
+   plain textarea and the cheat sheet under it still work. *@
+<div class="sl-md-toolbar btn-toolbar gap-1 mb-1" role="toolbar" aria-label="Оформяне на текста" data-markdown-toolbar hidden>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Текст">
+        <button type="button" class="btn btn-outline-secondary" data-md-action="heading" title="Заглавие (##)" aria-label="Заглавие"><i class="bi bi-type-h2" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-md-action="bold" title="Удебелен (Ctrl+B)" aria-label="Удебелен"><i class="bi bi-type-bold" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-md-action="italic" title="Курсив (Ctrl+I)" aria-label="Курсив"><i class="bi bi-type-italic" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-md-action="quote" title="Цитат" aria-label="Цитат"><i class="bi bi-quote" aria-hidden="true"></i></button>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Списъци">
+        <button type="button" class="btn btn-outline-secondary" data-md-action="bullets" title="Списък" aria-label="Списък"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-md-action="numbers" title="Номериран списък" aria-label="Номериран списък"><i class="bi bi-list-ol" aria-hidden="true"></i></button>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Вмъкване">
+        <button type="button" class="btn btn-outline-secondary" data-md-action="link" title="Връзка (Ctrl+K)" aria-label="Връзка"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-md-action="table" title="Таблица" aria-label="Таблица"><i class="bi bi-table" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-md-action="code" title="Код" aria-label="Код"><i class="bi bi-code-slash" aria-hidden="true"></i></button>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Математика и схеми">
+        <button type="button" class="btn btn-outline-primary" data-md-action="formula" title="Формула" aria-label="Формула">
+            <span class="sl-md-tool-label" aria-hidden="true">∑</span> <span class="d-none d-xl-inline">Формула</span>
+        </button>
+        <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Диаграма" aria-label="Диаграма">
+                <i class="bi bi-diagram-3" aria-hidden="true"></i> <span class="d-none d-xl-inline">Диаграма</span>
+            </button>
+            <ul class="dropdown-menu">
+                <li><button type="button" class="dropdown-item" data-md-diagram="flowchart"><i class="bi bi-diagram-2" aria-hidden="true"></i> Блок-схема</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="pie"><i class="bi bi-pie-chart" aria-hidden="true"></i> Кръгова диаграма</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="bar"><i class="bi bi-bar-chart" aria-hidden="true"></i> Стълбова диаграма</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="line"><i class="bi bi-graph-up" aria-hidden="true"></i> Линейна диаграма</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="timeline"><i class="bi bi-calendar3-range" aria-hidden="true"></i> Времева линия</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="mindmap"><i class="bi bi-share" aria-hidden="true"></i> Мисловна карта</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="sequence"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Последователност</button></li>
+            </ul>
+        </div>
+        <button type="button" class="btn btn-outline-primary" data-md-action="graph" title="Графика на функция" aria-label="Графика на функция">
+            <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> <span class="d-none d-xl-inline">Графика</span>
+        </button>
+    </div>
+</div>

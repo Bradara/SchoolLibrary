@@ -1,0 +1,124 @@
+@* The editor's dialogs (sl-markdown-tools.js): formula and graph. They sit outside the form and their
+   fields have no names, so nothing of them is sent with the document. *@
+
+<div class="modal fade" id="md-formula-dialog" tabindex="-1" aria-labelledby="md-formula-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="md-formula-title">Формула</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Затвори"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs nav-sm mb-2" role="tablist" data-formula-groups></ul>
+                <div class="sl-formula-buttons mb-3" data-formula-buttons role="group" aria-label="Елементи на формулата"></div>
+
+                <label for="md-formula-source" class="form-label">Запис <span class="text-body-secondary small">(□ е празно място — Tab отива на следващото)</span></label>
+                <textarea id="md-formula-source" class="form-control font-monospace" rows="2" spellcheck="false"
+                          autocomplete="off" maxlength="2000" data-formula-source></textarea>
+
+                <div class="form-label mt-3 mb-1">Преглед</div>
+                <div class="sl-formula-preview border rounded p-3" data-formula-preview aria-live="polite"></div>
+                <div class="small text-danger mt-1" data-formula-error aria-live="polite"></div>
+
+                <div class="mt-3">
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="md-formula-mode" id="md-formula-inline" value="inline" data-formula-mode checked />
+                        <label class="form-check-label" for="md-formula-inline">в реда на текста</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="md-formula-mode" id="md-formula-display" value="display" data-formula-mode />
+                        <label class="form-check-label" for="md-formula-display">на отделен ред</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отказ</button>
+                <button type="button" class="btn btn-primary" data-formula-insert>Вмъкни</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="md-graph-dialog" tabindex="-1" aria-labelledby="md-graph-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="md-graph-title">Графика на функция</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Затвори"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-4">
+                    <div class="col-lg-5">
+                        <label for="md-graph-caption" class="form-label">Заглавие <span class="text-body-secondary small">(по желание)</span></label>
+                        <input id="md-graph-caption" class="form-control mb-3" maxlength="100" data-graph-caption />
+
+                        <fieldset class="mb-3">
+                            <legend class="form-label fs-6 mb-1">Функции</legend>
+                            <div class="form-text mt-0 mb-2">Пишете като в тетрадка: <code>2x + 1</code>, <code>x^2 - 4</code>, <code>√x</code>, <code>|x - 2|</code>, <code>sin(x)</code>.</div>
+                            <div data-graph-functions></div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-graph-add-function>
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Добави функция
+                            </button>
+                        </fieldset>
+
+                        <fieldset class="mb-3">
+                            <legend class="form-label fs-6 mb-1">Интервал</legend>
+                            <div class="row g-2 align-items-center">
+                                <div class="col-auto"><label for="md-graph-xmin" class="col-form-label">x от</label></div>
+                                <div class="col"><input id="md-graph-xmin" class="form-control" value="-10" inputmode="decimal" data-graph-xmin /></div>
+                                <div class="col-auto"><label for="md-graph-xmax" class="col-form-label">до</label></div>
+                                <div class="col"><input id="md-graph-xmax" class="form-control" value="10" inputmode="decimal" data-graph-xmax /></div>
+                            </div>
+                            <div class="row g-2 align-items-center mt-1">
+                                <div class="col-auto"><label for="md-graph-ymin" class="col-form-label">y от</label></div>
+                                <div class="col"><input id="md-graph-ymin" class="form-control" placeholder="сам" inputmode="decimal" data-graph-ymin /></div>
+                                <div class="col-auto"><label for="md-graph-ymax" class="col-form-label">до</label></div>
+                                <div class="col"><input id="md-graph-ymax" class="form-control" placeholder="сам" inputmode="decimal" data-graph-ymax /></div>
+                            </div>
+                            <div class="form-text">Може и с <code>pi</code>: от <code>-2pi</code> до <code>2pi</code>. Празно „y“ — височината се избира сама.</div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend class="form-label fs-6 mb-1">Точки <span class="text-body-secondary small">(по желание)</span></legend>
+                            <div data-graph-points></div>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-graph-add-point>
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Добави точка
+                            </button>
+                        </fieldset>
+                    </div>
+                    <div class="col-lg-7">
+                        <div class="form-label mb-1">Преглед</div>
+                        <div class="sl-markdown sl-graph-preview border rounded p-3" data-graph-preview aria-live="polite">
+                            <p class="text-body-secondary mb-0">Напишете функция — графиката ще се появи тук.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отказ</button>
+                <button type="button" class="btn btn-primary" data-graph-insert>Вмъкни</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Row templates for the graph dialog *@
+<template id="md-graph-function-row">
+    <div class="input-group input-group-sm mb-2" data-graph-function>
+        <span class="input-group-text font-monospace" data-graph-name>y =</span>
+        <input class="form-control font-monospace" maxlength="200" spellcheck="false" autocomplete="off" aria-label="Функция" />
+        <button type="button" class="btn btn-outline-secondary" data-graph-remove aria-label="Премахни функцията"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+</template>
+
+<template id="md-graph-point-row">
+    <div class="input-group input-group-sm mb-2" data-graph-point>
+        <span class="input-group-text">(</span>
+        <input class="form-control" inputmode="decimal" aria-label="x на точката" data-graph-px />
+        <span class="input-group-text">;</span>
+        <input class="form-control" inputmode="decimal" aria-label="y на точката" data-graph-py />
+        <span class="input-group-text">)</span>
+        <input class="form-control" maxlength="20" placeholder="име" aria-label="Име на точката" data-graph-plabel />
+        <button type="button" class="btn btn-outline-secondary" data-graph-remove aria-label="Премахни точката"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+</template>

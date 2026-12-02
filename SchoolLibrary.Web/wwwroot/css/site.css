@@ -616,6 +616,54 @@ body.sl-maximized-open {
   background: var(--bs-body-bg);
 }
 
+/* The toolbar takes a line above the text; the preview keeps level with it on a wide screen */
+.sl-md-toolbar-spacer {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .sl-md-pane:has([data-markdown-toolbar]:not([hidden])) + .sl-md-pane .sl-md-toolbar-spacer {
+    display: block;
+    height: calc(1.5em + .5rem + 2px + .25rem);
+  }
+}
+
+.sl-md-tool-label {
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Formula dialog: buttons that show the formula they insert */
+.sl-formula-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.sl-formula-button {
+  min-width: 2.75rem;
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sl-formula-button .katex {
+  font-size: 1.05em;
+}
+
+.sl-formula-preview {
+  min-height: 4.5rem;
+  overflow-x: auto;
+  font-size: 1.2rem;
+  text-align: center;
+}
+
+.sl-graph-preview {
+  min-height: 20rem;
+  max-width: none;
+}
+
 @media (max-width: 991.98px) {
   .sl-md-editor textarea[data-markdown-editor],
   .sl-md-editor .sl-md-codemirror,

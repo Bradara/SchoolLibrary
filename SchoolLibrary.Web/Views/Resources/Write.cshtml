@@ -34,12 +34,15 @@
     <div class="sl-md-editor mb-2">
         <div class="sl-md-pane">
             <label asp-for="Content" class="form-label fw-semibold mb-1"></label>
+            <partial name="_MarkdownToolbar" />
             <textarea asp-for="Content" class="form-control font-monospace" rows="20"
                       maxlength="@MarkdownDocument.MaxLength" spellcheck="true"
                       data-markdown-editor></textarea>
         </div>
         <div class="sl-md-pane">
             <div class="form-label fw-semibold mb-1" id="markdown-preview-label">Преглед</div>
+            @* Keeps the preview level with the text below the toolbar *@
+            <div class="sl-md-toolbar-spacer" aria-hidden="true"></div>
             <article class="sl-markdown sl-md-preview border rounded p-3" data-markdown-preview
                      aria-labelledby="markdown-preview-label" aria-live="polite">
                 <p class="text-body-secondary mb-0" data-markdown-placeholder>Прегледът ще се появи тук, докато пишете.</p>
@@ -95,6 +98,8 @@
     </div>
 </form>
 
+<partial name="_MarkdownDialogs" />
+
 @section Scripts {
     @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
     <link rel="stylesheet" href="~/lib/katex/katex.min.css" />
@@ -103,4 +108,5 @@
     <script src="~/js/sl-markdown-math.js" asp-append-version="true"></script>
     <script type="module" src="~/js/sl-markdown-diagrams.js" asp-append-version="true"></script>
     <script src="~/js/sl-markdown-editor.js" asp-append-version="true"></script>
+    <script src="~/js/sl-markdown-tools.js" asp-append-version="true"></script>
 }
