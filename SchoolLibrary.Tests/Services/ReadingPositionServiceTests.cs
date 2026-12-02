@@ -164,14 +164,63 @@ public class ReadingPositionServiceTests
     }
 
     [Fact]
-    public async Task SaveAsync_RefusesUploadThatIsNotABookOrPdf()
+    public async Task SaveAsync_RefusesUploadWithoutAReader()
     {
-        var markdown = await AddUploadAsync("A", "text/markdown");
+        var other = await AddUploadAsync("A", "text/plain");
 
-        var result = await _service.SaveAsync("ivan", markdown.Id, Cfi, 10);
+        var result = await _service.SaveAsync("ivan", other.Id, Cfi, 10);
 
         Assert.Equal(ServiceError.NotFound, result.Error);
         Assert.Empty(_context.ReadingPositions);
+    }
+
+    // ---------- Markdown ----------
+
+    [Fact]
+    public async Task SaveAsync_StoresBlockOfMarkdown()
+    {
+        var document = await AddUploadAsync("A", "text/markdown; charset=utf-8");
+
+        var result = await _service.SaveAsync("ivan", document.Id, "mdblock(12)", 40);
+
+        Assert.True(result.Succeeded);
+        var saved = Assert.Single(_context.ReadingPositions);
+        Assert.Equal("mdblock(12)", saved.Cfi);
+        Assert.Equal(40, saved.Percent);
+    }
+
+    [Theory]
+    [InlineData(Cfi)]
+    [InlineData("pdfpage(3)")]
+    [InlineData("mdblock(-1)")]
+    [InlineData("mdblock(007)")]
+    [InlineData("mdblock(100000)")]
+    [InlineData(null)]
+    public async Task SaveAsync_RefusesInvalidBlockOfMarkdown(string? location)
+    {
+        var document = await AddUploadAsync("A", "text/markdown; charset=utf-8");
+
+        var result = await _service.SaveAsync("ivan", document.Id, location, 10);
+
+        Assert.Equal(ServiceError.Invalid, result.Error);
+        Assert.Equal("Невалидна позиция в документа.", result.Message);
+        Assert.Empty(_context.ReadingPositions);
+    }
+
+    [Theory]
+    [InlineData("mdblock(0)", 0)]
+    [InlineData("mdblock(99999)", 99999)]
+    [InlineData("mdblock(12) ", null)]
+    [InlineData("MDBLOCK(1)", null)]
+    public void MarkdownLocation_BlockOf(string location, int? expected)
+    {
+        Assert.Equal(expected, MarkdownLocation.BlockOf(location));
+    }
+
+    [Fact]
+    public void MarkdownLocation_Format_IsReadBack()
+    {
+        Assert.Equal(7, MarkdownLocation.BlockOf(MarkdownLocation.Format(7)));
     }
 
     // ---------- PDF ----------
@@ -244,9 +293,10 @@ public class ReadingPositionServiceTests
     [Theory]
     [InlineData("application/epub+zip", true)]
     [InlineData("application/pdf", true)]
-    [InlineData("text/markdown", false)]
+    [InlineData("text/markdown; charset=utf-8", true)]
+    [InlineData("text/plain", false)]
     [InlineData(null, false)]
-    public void KeepsPosition_OnlyForBooksAndPdf(string? contentType, bool expected)
+    public void KeepsPosition_ForBooksPdfAndMarkdown(string? contentType, bool expected)
     {
         Assert.Equal(expected, ReadingPositionService.KeepsPosition(contentType));
     }

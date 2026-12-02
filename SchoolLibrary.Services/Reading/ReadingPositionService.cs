@@ -16,7 +16,7 @@ public class ReadingPositionService : IReadingPositionService
 
     /// <summary>Whether the reader of this file type keeps the place where the user stopped.</summary>
     public static bool KeepsPosition(string? contentType) =>
-        contentType is EpubContentType or PdfContentType;
+        contentType is EpubContentType or PdfContentType || MarkdownLocation.IsMarkdown(contentType);
 
     private readonly ApplicationDbContext _context;
 
@@ -47,6 +47,7 @@ public class ReadingPositionService : IReadingPositionService
         {
             EpubContentType => EpubLocation.IsValidCfi(location),
             PdfContentType => PdfLocation.IsValid(location),
+            _ when MarkdownLocation.IsMarkdown(contentType) => MarkdownLocation.IsValid(location),
             _ => (bool?)null
         };
 
@@ -58,7 +59,12 @@ public class ReadingPositionService : IReadingPositionService
         if (valid == false)
         {
             return ServiceResult.Failure(ServiceError.Invalid,
-                contentType == PdfContentType ? "Невалидна страница в документа." : "Невалидна позиция в книгата.");
+                contentType switch
+                {
+                    EpubContentType => "Невалидна позиция в книгата.",
+                    PdfContentType => "Невалидна страница в документа.",
+                    _ => "Невалидна позиция в документа."
+                });
         }
 
         var position = await _context.ReadingPositions
