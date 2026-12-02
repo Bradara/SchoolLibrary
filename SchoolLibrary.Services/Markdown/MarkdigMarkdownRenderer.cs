@@ -1,5 +1,6 @@
 using Ganss.Xss;
 using Markdig;
+using SchoolLibrary.Services.Markdown.Graphs;
 
 namespace SchoolLibrary.Services.Markdown;
 
@@ -39,12 +40,14 @@ public class MarkdigMarkdownRenderer : IMarkdownRenderer
             }
         };
 
-        // Markdig marks formulas with class="math" (drawn with KaTeX) and ```mermaid blocks with
-        // class="mermaid" (drawn with Mermaid). "class" is allowed only with these values, so a
-        // document cannot borrow the site's own CSS classes.
+        // Markdig marks formulas with class="math" (drawn with KaTeX), ```mermaid blocks with
+        // class="mermaid" (drawn with Mermaid) and ```graph blocks with class="language-graph" (drawn
+        // here, after sanitizing). "class" is allowed only with these values, so a document cannot
+        // borrow the site's own CSS classes.
         _sanitizer.AllowedAttributes.Add("class");
         _sanitizer.AllowedClasses.Add(MarkdownFeatures.MathClass);
         _sanitizer.AllowedClasses.Add(MarkdownFeatures.DiagramClass);
+        _sanitizer.AllowedClasses.Add(MarkdownGraphs.BlockClass);
     }
 
     public string RenderToHtml(string markdown)
@@ -55,6 +58,7 @@ public class MarkdigMarkdownRenderer : IMarkdownRenderer
         }
 
         var html = Markdig.Markdown.ToHtml(markdown, _pipeline);
-        return _sanitizer.Sanitize(html);
+        // The graphs are drawn after the sanitizer: their SVG is written by our own code
+        return MarkdownGraphs.ReplaceBlocks(_sanitizer.Sanitize(html));
     }
 }

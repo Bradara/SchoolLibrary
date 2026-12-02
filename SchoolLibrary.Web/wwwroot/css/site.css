@@ -574,6 +574,114 @@ body.sl-maximized-open {
   margin: 0;
 }
 
+/* Graphs of functions (drawn on the server as SVG; colors come from here, so they follow the theme) */
+.sl-graph {
+  margin: 1rem 0;
+  max-width: 600px;
+}
+
+.sl-graph .s1 { --graph-color: #2563eb; }
+.sl-graph .s2 { --graph-color: #dc2626; }
+.sl-graph .s3 { --graph-color: #15803d; }
+.sl-graph .s4 { --graph-color: #c2410c; }
+.sl-graph .s5 { --graph-color: #9333ea; }
+.sl-graph .s6 { --graph-color: #0f766e; }
+
+[data-bs-theme="dark"] .sl-graph .s1 { --graph-color: #60a5fa; }
+[data-bs-theme="dark"] .sl-graph .s2 { --graph-color: #f87171; }
+[data-bs-theme="dark"] .sl-graph .s3 { --graph-color: #4ade80; }
+[data-bs-theme="dark"] .sl-graph .s4 { --graph-color: #fb923c; }
+[data-bs-theme="dark"] .sl-graph .s5 { --graph-color: #c084fc; }
+[data-bs-theme="dark"] .sl-graph .s6 { --graph-color: #2dd4bf; }
+
+.sl-graph-title {
+  font-weight: 600;
+  margin-bottom: .25rem;
+}
+
+.sl-graph-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-size: 12px;
+}
+
+.sl-graph-svg .grid line {
+  stroke: var(--bs-border-color);
+  stroke-width: 1;
+}
+
+.sl-graph-svg .axes line {
+  stroke: var(--bs-secondary-color);
+  stroke-width: 1.5;
+}
+
+.sl-graph-svg .axes .frame {
+  fill: none;
+  stroke: var(--bs-border-color);
+}
+
+.sl-graph-svg .ticks text,
+.sl-graph-svg .point-label {
+  fill: var(--bs-body-color);
+}
+
+.sl-graph-svg .point-label {
+  font-weight: 600;
+}
+
+.sl-graph-svg .curve {
+  fill: none;
+  stroke: var(--graph-color);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sl-graph-svg line.curve {
+  stroke-dasharray: 6 4;
+}
+
+.sl-graph-svg .point {
+  fill: var(--bs-body-color);
+}
+
+.sl-graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin: .25rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .9rem;
+}
+
+.sl-graph-legend .swatch {
+  display: inline-block;
+  width: 1.25rem;
+  height: .25rem;
+  margin-right: .35rem;
+  vertical-align: middle;
+  border-radius: 1px;
+  background: var(--graph-color);
+}
+
+.sl-markdown .sl-graph-error {
+  border: 1px solid var(--bs-danger-border-subtle);
+  border-radius: .5rem;
+  padding: .5rem .75rem;
+  margin: 1rem 0;
+}
+
+.sl-markdown .sl-graph-message {
+  margin-bottom: .5rem;
+  color: var(--bs-danger-text-emphasis);
+}
+
+.sl-markdown .sl-graph-error pre {
+  margin: 0;
+}
+
 /* Home page feature tiles: large emoji icons on a soft round background */
 .sl-feature {
   height: 100%;
