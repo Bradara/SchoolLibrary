@@ -50,6 +50,9 @@ public class ResourceDetailsViewModel
     /// <summary>True when the Markdown has formulas, so the page loads KaTeX.</summary>
     public bool MarkdownHasMath => MarkdownFeatures.HasMath(MarkdownHtml);
 
+    /// <summary>True when the Markdown has Mermaid diagrams, so the page loads Mermaid.</summary>
+    public bool MarkdownHasDiagrams => MarkdownFeatures.HasDiagrams(MarkdownHtml);
+
     // The comments under the resource (one page, newest first)
     public IReadOnlyList<Comment> Comments { get; set; } = new List<Comment>();
     public int CommentPage { get; set; } = 1;

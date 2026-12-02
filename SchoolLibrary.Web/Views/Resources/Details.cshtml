@@ -284,6 +284,10 @@ else
         <script src="~/lib/katex/contrib/mhchem.min.js"></script>
         <script src="~/js/sl-markdown-math.js" asp-append-version="true"></script>
     }
+    @if (Model.MarkdownHasDiagrams)
+    {
+        <script type="module" src="~/js/sl-markdown-diagrams.js" asp-append-version="true"></script>
+    }
     @if ((Model.Resource.Kind == ResourceKind.Upload && Model.Resource.File != null) || Model.Resource.IsEmbeddable)
     {
         <script src="~/js/sl-maximize.js" asp-append-version="true"></script>

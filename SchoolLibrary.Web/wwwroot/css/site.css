@@ -541,6 +541,39 @@ body.sl-maximized-open {
   padding: .5rem .75rem;
 }
 
+/* Diagrams (Mermaid): centered, a wide one scrolls on its own */
+.sl-markdown .sl-diagram {
+  margin: 1rem 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.sl-markdown .sl-diagram svg {
+  height: auto;
+}
+
+/* Until the module draws it, the source stays readable as code */
+.sl-markdown pre.mermaid {
+  white-space: pre-wrap;
+}
+
+.sl-markdown .sl-diagram-error {
+  text-align: start;
+  border: 1px solid var(--bs-danger-border-subtle);
+  border-radius: .5rem;
+  padding: .5rem .75rem;
+  cursor: help;
+}
+
+.sl-markdown .sl-diagram-message {
+  margin-bottom: .5rem;
+  color: var(--bs-danger-text-emphasis);
+}
+
+.sl-markdown .sl-diagram-error pre {
+  margin: 0;
+}
+
 /* Home page feature tiles: large emoji icons on a soft round background */
 .sl-feature {
   height: 100%;
