@@ -38,6 +38,17 @@
         <button type="button" class="btn btn-outline-primary" data-md-action="graph" title="Графика на функция" aria-label="Графика на функция">
             <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> <span class="d-none d-xl-inline">Графика</span>
         </button>
+        <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Геометричен чертеж" aria-label="Геометричен чертеж">
+                <i class="bi bi-triangle" aria-hidden="true"></i> <span class="d-none d-xl-inline">Чертеж</span>
+            </button>
+            <ul class="dropdown-menu">
+                <li><button type="button" class="dropdown-item" data-md-diagram="geoTriangle"><i class="bi bi-triangle" aria-hidden="true"></i> Триъгълник с височина</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="geoCircle"><i class="bi bi-circle" aria-hidden="true"></i> Окръжност и вписан триъгълник</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="geoQuadrilateral"><i class="bi bi-diamond" aria-hidden="true"></i> Успоредник с диагонали</button></li>
+                <li><button type="button" class="dropdown-item" data-md-diagram="geoAxes"><i class="bi bi-grid-3x3" aria-hidden="true"></i> В координатна система</button></li>
+            </ul>
+        </div>
     </div>
     @* The picture chosen with the button; it has no name, so it is never sent with the form *@
     <input type="file" class="d-none" accept="@SchoolLibrary.Services.Quizzes.QuestionImageFiles.AcceptAttribute" tabindex="-1" aria-hidden="true" data-md-image-input />

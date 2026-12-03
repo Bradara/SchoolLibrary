@@ -258,7 +258,12 @@
             line: '```mermaid\nxychart-beta\n  title "Заглавие"\n  x-axis ["Септ", "Окт", "Ноем", "Дек"]\n  y-axis "Стойност" 0 --> 10\n  line [3, 5, 4, 8]\n```',
             timeline: '```mermaid\ntimeline\n  title Заглавие\n  681 : Създаване на българската държава\n  864 : Покръстване\n  1185 : Въстание на Асен и Петър\n```',
             mindmap: '```mermaid\nmindmap\n  root((Тема))\n    Идея 1\n      Подробност\n    Идея 2\n    Идея 3\n```',
-            sequence: '```mermaid\nsequenceDiagram\n  Ученик->>Учител: Въпрос\n  Учител-->>Ученик: Отговор\n```'
+            sequence: '```mermaid\nsequenceDiagram\n  Ученик->>Учител: Въпрос\n  Учител-->>Ученик: Отговор\n```',
+            // Geometric drawings (```geometry, drawn on the server like the graphs)
+            geoTriangle: '```geometry\nзаглавие: Триъгълник ABC\nA = (0; 0)\nB = (6; 0)\nC = (2; 4)\nH = (2; 0)\nтриъгълник: ABC\nотсечка: CH h\nъгъл: BAC α\nъгъл: CHB\n```',
+            geoCircle: '```geometry\nзаглавие: Вписан триъгълник\nO = (0; 0)\nA = (-3; 0)\nB = (3; 0)\nC = (1,8; 2,4)\nокръжност: O A\nтриъгълник: ABC\nотсечка: OC r\nъгъл: ACB\n```',
+            geoQuadrilateral: '```geometry\nзаглавие: Успоредник ABCD\nA = (0; 0)\nB = (5; 0)\nC = (7; 3)\nD = (2; 3)\nчетириъгълник: ABCD\nотсечка: AC\nотсечка: BD\nъгъл: DAB α\n```',
+            geoAxes: '```geometry\nзаглавие: Права през две точки\nA = (1; 1)\nB = (4; 3)\nправа: AB\nоси: да\n```'
         };
 
         // ---------- formula dialog ----------

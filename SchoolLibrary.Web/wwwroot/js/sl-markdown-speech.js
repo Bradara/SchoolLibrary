@@ -278,6 +278,9 @@
     function graphTitle(figure) {
         var caption = figure.querySelector('figcaption');
         var title = caption ? caption.textContent.replace(/\s+/g, ' ').trim() : '';
+        if (figure.classList.contains('sl-geometry')) {
+            return title ? say('Чертеж: ', 'Drawing: ') + title + '.' : say('Чертеж.', 'Drawing.');
+        }
         return title ? say('Графика: ', 'Graph: ') + title + '.' : say('Графика.', 'Graph.');
     }
 
