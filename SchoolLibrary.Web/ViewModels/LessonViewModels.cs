@@ -63,4 +63,21 @@ namespace SchoolLibrary.ViewModels
             return result;
         }
     }
+
+    /// <summary>The "lesson path" bar: the lesson's stops with the current one marked, and the previous and next.</summary>
+    /// <param name="Current">Number of the stop being shown: 1 is the lesson itself.</param>
+    public sealed record LessonPathBarModel(LessonPath Path, int Current)
+    {
+        /// <summary>The step being shown, or null on the lesson itself.</summary>
+        public LessonStep? CurrentStep => Path.Steps.FirstOrDefault(s => s.Number == Current);
+
+        /// <summary>Whether the stop before the current one is the lesson itself.</summary>
+        public bool PreviousIsLesson => Current > 1 && Previous == null;
+
+        /// <summary>The nearest step before the current one that can be opened (null when it is the lesson or there is none).</summary>
+        public LessonStep? Previous => Path.Steps.LastOrDefault(s => s.Number < Current && s.IsAvailable);
+
+        /// <summary>The nearest step after the current one that can be opened.</summary>
+        public LessonStep? Next => Path.Steps.FirstOrDefault(s => s.Number > Current && s.IsAvailable);
+    }
 }

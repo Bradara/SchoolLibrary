@@ -39,6 +39,9 @@ public class ResourceDetailsViewModel
 {
     public Resource Resource { get; set; } = null!;
 
+    /// <summary>The path bar of a lesson (its steps); null for other resources and for lessons without steps.</summary>
+    public LessonPathBarModel? LessonPath { get; set; }
+
     public bool IsFavorite { get; set; }
 
     /// <summary>How many users saved the resource.</summary>

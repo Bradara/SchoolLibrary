@@ -9,6 +9,7 @@ using SchoolLibrary.Services.Comments;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Favorites;
 using SchoolLibrary.Services.GradeLevels;
+using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Licenses;
 using SchoolLibrary.Services.Markdown;
 using SchoolLibrary.Services.Reading;
@@ -324,6 +325,53 @@ public class ResourcesControllerTests
 
         Assert.False(Assert.IsType<ResourceDetailsViewModel>(Assert.IsType<ViewResult>(result).Model).IsFavorite);
         _favorites.Verify(f => f.IsFavoriteAsync(It.IsAny<string>(), It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Details_OfALesson_ShowsItsPathOnlyWhenThereIsSomethingToShow()
+    {
+        var lessons = new Mock<ILessonService>();
+        var step = new LessonStep(1, 2, LessonStepKind.Quiz, 9, "Упражнение", "bi-x", "Упражнение", null);
+        _resources.Setup(r => r.GetDetailsAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync(new Resource { Id = 5, Title = "Урок", Kind = ResourceKind.Lesson });
+        _resources.Setup(r => r.GetDetailsAsync(6, It.IsAny<ResourceViewer>())).ReturnsAsync(new Resource { Id = 6, Title = "Празен", Kind = ResourceKind.Lesson });
+        _resources.Setup(r => r.GetDetailsAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(new Resource { Id = 7, Title = "Видео", Kind = ResourceKind.External });
+        lessons.Setup(l => l.GetPathAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync(new LessonPath(5, "Урок", "bi-x", false, new[] { step }));
+        lessons.Setup(l => l.GetPathAsync(6, It.IsAny<ResourceViewer>())).ReturnsAsync(new LessonPath(6, "Празен", "bi-x", false, Array.Empty<LessonStep>()));
+
+        LessonPathBarModel? PathOf(IActionResult r) => Assert.IsType<ResourceDetailsViewModel>(Assert.IsType<ViewResult>(r).Model).LessonPath;
+
+        var withSteps = PathOf(await Controller().Details(5, lessons: lessons.Object));
+        Assert.NotNull(withSteps);
+        Assert.Equal(1, withSteps.Current);
+        Assert.Same(step, withSteps.Next);
+        Assert.Null(PathOf(await Controller().Details(6, lessons: lessons.Object)));   // empty, and the student cannot add
+        Assert.Null(PathOf(await Controller().Details(7, lessons: lessons.Object)));   // not a lesson
+        lessons.Verify(l => l.GetPathAsync(7, It.IsAny<ResourceViewer>()), Times.Never);
+    }
+
+    [Fact]
+    public void LessonPathBar_PreviousAndNextSkipUnavailableSteps()
+    {
+        var steps = new[]
+        {
+            new LessonStep(1, 2, LessonStepKind.Resource, 10, "А", "i", "l", null),
+            new LessonStep(2, 3, LessonStepKind.Resource, 11, "Б", "i", "l", null, IsAvailable: false),
+            new LessonStep(3, 4, LessonStepKind.Quiz, 12, "В", "i", "l", "Реши до края")
+        };
+        var path = new LessonPath(5, "Урок", "i", true, steps);
+
+        var onLesson = new LessonPathBarModel(path, 1);
+        var onFirst = new LessonPathBarModel(path, 2);
+        var onLast = new LessonPathBarModel(path, 4);
+
+        Assert.Null(onLesson.CurrentStep);
+        Assert.False(onLesson.PreviousIsLesson);
+        Assert.Equal("А", onLesson.Next!.Title);
+        Assert.True(onFirst.PreviousIsLesson);
+        Assert.Equal("В", onFirst.Next!.Title);
+        Assert.Equal("А", onLast.Previous!.Title);
+        Assert.Null(onLast.Next);
+        Assert.Equal("Реши до края", onLast.CurrentStep!.Note);
     }
 
     [Fact]

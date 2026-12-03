@@ -1869,3 +1869,131 @@ a.subject-tile:focus-visible {
     max-height: 6rem;
     width: auto;
 }
+
+/* ---------- Lesson path: the stops of a lesson, shown on the lesson and on each of its steps ---------- */
+.lesson-path {
+  margin-bottom: 1rem;
+  padding: .6rem .75rem .7rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+  background: var(--bs-tertiary-bg);
+}
+
+.lesson-path-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.lesson-path-title {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 600;
+  color: var(--bs-body-color);
+  text-decoration: none;
+}
+
+.lesson-path-title:hover {
+  color: var(--bs-link-color);
+}
+
+.lesson-path-count {
+  font-size: .8rem;
+  color: var(--bs-secondary-color);
+  white-space: nowrap;
+}
+
+/* One row of stops; on a narrow screen it scrolls sideways */
+.lesson-path-steps {
+  display: flex;
+  gap: .4rem;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  /* Room for the focus outline, which the scrolling row would clip */
+  margin: .5rem -.2rem .25rem;
+  padding: .2rem;
+}
+
+.lesson-step {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  max-width: 15rem;
+  padding: .25rem .75rem .25rem .25rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 2rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  font-size: .875rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.lesson-step .num {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--bs-secondary-bg);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.lesson-step .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+a.lesson-step:hover {
+  border-color: var(--sl-primary);
+  color: var(--bs-link-color);
+}
+
+.lesson-step[aria-current] {
+  background: var(--sl-primary);
+  border-color: var(--sl-primary);
+  color: var(--sl-on-primary);
+  font-weight: 600;
+}
+
+a.lesson-step[aria-current]:hover {
+  color: var(--sl-on-primary);
+}
+
+.lesson-step[aria-current] .num {
+  background: var(--sl-on-primary);
+  color: var(--sl-primary);
+}
+
+/* Hidden from students, a closed exam or no longer available (seen by the teacher) */
+.lesson-step.is-muted:not([aria-current]) {
+  border-style: dashed;
+  color: var(--bs-secondary-color);
+}
+
+a.lesson-step:focus-visible {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: 1px;
+}
+
+.lesson-path-note {
+  margin: .25rem 0 .5rem;
+  font-size: .9rem;
+}
+
+.lesson-path-nav {
+  display: flex;
+  gap: .5rem;
+}
+
+.lesson-path-nav .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-width: 0;
+  max-width: 48%;
+}

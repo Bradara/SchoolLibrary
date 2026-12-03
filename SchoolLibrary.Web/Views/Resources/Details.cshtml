@@ -30,6 +30,11 @@
     }
 </div>
 
+@if (Model.LessonPath != null)
+{
+    <partial name="_LessonPath" model="Model.LessonPath" />
+}
+
 @if (!string.IsNullOrEmpty(Model.Resource.Description))
 {
     <p class="lead">@Model.Resource.Description</p>
@@ -351,12 +356,6 @@ else
 {
     <div class="mt-4">
         <a asp-action="Edit" asp-route-id="@Model.Resource.Id" class="btn btn-outline-primary">Редактирай</a>
-        @if (Model.Resource.Kind == ResourceKind.Lesson && (User.IsInRole(Roles.Teacher) || isAdministrator))
-        {
-            <a asp-controller="Lessons" asp-action="Steps" asp-route-id="@Model.Resource.Id" class="btn btn-outline-primary">
-                <i class="bi bi-signpost-split" aria-hidden="true"></i> Стъпки на урока
-            </a>
-        }
         @if (Model.Resource.Kind == ResourceKind.Upload
              && Model.Resource.File?.ContentType.StartsWith("text/markdown", StringComparison.OrdinalIgnoreCase) == true)
         {

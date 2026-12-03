@@ -1,0 +1,124 @@
+@using SchoolLibrary.Services.Lessons
+@using SchoolLibrary.ViewModels
+@model LessonPathBarModel
+
+@{
+    var path = Model.Path;
+    var lessonUrl = Url.Action("Details", "Resources", new { id = path.LessonId });
+
+    // Where a step leads. An exam never shows its code: the student enters it on the exam page,
+    // the teacher goes to the exam's management page
+    string? StepUrl(LessonStep step) => !step.IsAvailable ? null : step.Kind switch
+    {
+        LessonStepKind.Quiz => Url.Action("Solve", "Quizzes", new { id = step.TargetId, lesson = path.LessonId }),
+        LessonStepKind.Exam => path.CanEdit
+            ? Url.Action("Details", "Exams", new { id = step.TargetId })
+            : Url.Action("Exam", "Quizzes", new { lesson = path.LessonId }),
+        _ => Url.Action("Details", "Resources", new { id = step.TargetId, lesson = path.LessonId })
+    };
+
+    var current = Model.CurrentStep;
+    var previous = Model.Previous;
+    var next = Model.Next;
+}
+
+<nav class="lesson-path" aria-label="Път на урока" data-lesson-path="@path.LessonId" data-lesson-current="@Model.Current">
+    <div class="lesson-path-head">
+        <a href="@lessonUrl" class="lesson-path-title text-truncate">
+            <i class="bi @LessonStepLooks.LessonIcon" aria-hidden="true"></i> @path.LessonTitle
+        </a>
+        <span class="lesson-path-count">@Model.Current / @path.Count</span>
+        @if (path.CanEdit)
+        {
+            <a asp-controller="Lessons" asp-action="Steps" asp-route-id="@path.LessonId" class="btn btn-sm btn-outline-primary ms-auto">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Добави към урока
+            </a>
+        }
+    </div>
+
+    @if (path.Steps.Count == 0)
+    {
+        <p class="small text-body-secondary mb-0 mt-2">
+            Добавете към урока видео, работен лист, упражнение или изпит — учениците ще минават по тях стъпка по стъпка.
+        </p>
+    }
+    else
+    {
+        <ol class="lesson-path-steps">
+            <li>
+                <a href="@lessonUrl" class="lesson-step" aria-current="@(Model.Current == 1 ? "step" : null)" data-lesson-step="1">
+                    <span class="num">1</span>
+                    <i class="bi @LessonStepLooks.LessonIcon" aria-hidden="true"></i>
+                    <span class="title">Урокът</span>
+                </a>
+            </li>
+            @foreach (var step in path.Steps)
+            {
+                var url = StepUrl(step);
+                var isCurrent = step.Number == Model.Current;
+                var muted = step.HiddenFromStudents || step.IsClosed || !step.IsAvailable;
+                var hint = step.Label
+                    + (step.ClassName != null ? " · " + step.ClassName : "")
+                    + (step.IsClosed ? " · приключил" : "")
+                    + (step.HiddenFromStudents ? " · скрито за учениците" : "")
+                    + ": " + step.Title;
+                <li>
+                    @if (url == null)
+                    {
+                        <span class="lesson-step is-muted" title="Вече не е достъпен: @step.Title">
+                            <span class="num">@step.Number</span>
+                            <i class="bi @step.Icon" aria-hidden="true"></i>
+                            <span class="title">@step.Title</span>
+                        </span>
+                    }
+                    else
+                    {
+                        <a href="@url" class="lesson-step @(muted ? "is-muted" : "")" title="@hint"
+                           aria-current="@(isCurrent ? "step" : null)" data-lesson-step="@step.Number">
+                            <span class="num">@step.Number</span>
+                            <i class="bi @step.Icon" aria-hidden="true"></i>
+                            <span class="title">@step.Title</span>
+                            @if (step.Kind == LessonStepKind.Exam && !path.CanEdit)
+                            {
+                                <i class="bi bi-lock" aria-label="вход с код"></i>
+                            }
+                        </a>
+                    }
+                </li>
+            }
+        </ol>
+
+        @if (current?.Note != null)
+        {
+            <p class="lesson-path-note"><i class="bi bi-info-circle" aria-hidden="true"></i> @current.Note</p>
+        }
+
+        <div class="lesson-path-nav">
+            @if (Model.PreviousIsLesson)
+            {
+                <a href="@lessonUrl" class="btn btn-sm btn-outline-secondary" rel="prev">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="text-nowrap">Назад:</span> <span class="text-truncate">Урокът</span>
+                </a>
+            }
+            else if (previous != null)
+            {
+                <a href="@StepUrl(previous)" class="btn btn-sm btn-outline-secondary" rel="prev">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="text-nowrap">Назад:</span> <span class="text-truncate">@previous.Title</span>
+                </a>
+            }
+            @if (next != null)
+            {
+                <a href="@StepUrl(next)" class="btn btn-sm btn-primary ms-auto" rel="next">
+                    <span class="text-nowrap">Напред:</span> <span class="text-truncate">@next.Title</span>
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </a>
+            }
+            else if (Model.Current > 1)
+            {
+                <a href="@lessonUrl" class="btn btn-sm btn-outline-primary ms-auto">
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i> Край на урока — обратно в началото
+                </a>
+            }
+        </div>
+    }
+</nav>

@@ -8,6 +8,7 @@ using SchoolLibrary.Services.Comments;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Favorites;
 using SchoolLibrary.Services.GradeLevels;
+using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Licenses;
 using SchoolLibrary.Services.Markdown;
 using SchoolLibrary.Services.Reading;
@@ -152,7 +153,7 @@ namespace SchoolLibrary.Controllers
 
         // GET: Resources/Details
         [AllowAnonymous]
-        public async Task<IActionResult> Details(int? id, int commentPage = 1)
+        public async Task<IActionResult> Details(int? id, int commentPage = 1, [FromServices] ILessonService? lessons = null)
         {
             if (id == null)
             {
@@ -186,8 +187,21 @@ namespace SchoolLibrary.Controllers
                 CommentError = TempData["CommentError"] as string,
                 CommentDraft = TempData["CommentDraft"] as string,
                 ReadingPosition = readingPosition,
+                LessonPath = await LessonPathAsync(resource, lessons),
                 CanChangeAudience = IsSignedIn && ResourcePermissions.CanEdit(resource, CurrentUserId, IsAdministrator)
             });
+        }
+
+        // The path of a lesson, shown at its top: to students only when it has steps, to its teacher always
+        private async Task<LessonPathBarModel?> LessonPathAsync(Data.Models.Resource resource, ILessonService? lessons)
+        {
+            if (lessons == null || resource.Kind != ResourceKind.Lesson)
+            {
+                return null;
+            }
+
+            var path = await lessons.GetPathAsync(resource.Id, Viewer);
+            return path != null && (path.Steps.Count > 0 || path.CanEdit) ? new LessonPathBarModel(path, 1) : null;
         }
 
         // POST: Resources/SetAudience/5 — the owner changes who may see the resource (from the details page)
