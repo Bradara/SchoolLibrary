@@ -28,7 +28,7 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core, PostgreSQL and ASP
 
 Teachers keep good learning material scattered across bookmarks, chats and drives. SchoolLibrary puts it in one catalog:
 
-- **Lessons** are materials a teacher adds and owns.
+- **Lessons** are materials a teacher adds and owns. A lesson can lead the students through steps: other resources, uploaded files, practice quizzes and class exams.
 - **External resources** are freely licensed materials from the web (Wikisource, PhET, project Gutenberg, public videos), usually imported in bulk by an administrator from a CSV file.
 - **Uploaded materials** are files a teacher uploads to the platform (PDF, EPUB or Markdown), previewed in the browser.
 
@@ -55,6 +55,7 @@ Teachers also build **quizzes** from their own **question bank**: open practice 
 - **Favorites** with a personal paged list.
 - **Comments** under a resource (up to 500 characters, newest first, paged).
 - **Online libraries**: a page of cards linking to external digital libraries, managed by administrators. Each site's icon is downloaded once by the server and served from the platform, so visitors' browsers never contact the other site.
+- **Lesson path**: a teacher adds to a lesson any resource or uploaded file they can see, and their own practice quizzes and class exams, picked from four tabs with search and a "same subject" filter (at most 30 steps, each with an optional short note). The steps are shown as a row of numbered stops at the top of the lesson and of every page it leads to, with "Back" and "Next" above and under the content, so students go through the lesson in order without hunting for links. A page opened with `?lesson=` shows the path only when it really is a step of a lesson the viewer may see. The stops already opened get a tick, kept only in the browser. An exam step leads students to the code entry page and never shows the code (the teacher gives it in class); teachers land on the exam's results and monitoring. Steps hidden from students are left out of their path (the teacher sees them marked), and a closed exam is shown faded.
 - **Question bank**: teachers keep questions in a tree of sections (topics and subtopics), move questions between sections and reuse them in any number of quizzes.
 - **Eight question types**:
 
@@ -71,7 +72,7 @@ Teachers also build **quizzes** from their own **question bank**: open practice 
 
   Every question has its own points (1–100), and its text can hold pictures (PNG, JPEG, GIF or WebP up to 2 MB, placed with a `[[img:N]]` marker). The score is the sum of the earned points, partial credit included.
 - **Code questions**: the student writes in a code editor (CodeMirror: line numbers, highlighting, auto-indent, hints) and may press "Check" before submitting; the teacher can take a percentage of the points for every failed check. Example tests are shown, hidden tests report only passed or failed, and "Show differences" marks where the output differs from the expected one. The application never runs code itself: programs go to a separate [Jobe](https://github.com/trampgeek/jobe) sandbox server. Practice is checked at once; exam programs are checked by a background worker, so a submission does not wait for the sandbox. Questions are imported from and exported to Moodle's CodeRunner format.
-- **Quizzes**: a quiz is put together from pinned bank questions and "draw N random questions from a section" items, with optional shuffling of questions and options, and all questions on one page or one question per screen with a navigator. *Practice* quizzes are open to everyone, with instant feedback and unlimited retries, and can be linked to a lesson.
+- **Quizzes**: a quiz is put together from pinned bank questions and "draw N random questions from a section" items, with optional shuffling of questions and options, and all questions on one page or one question per screen with a navigator. *Practice* quizzes are open to everyone, with instant feedback and unlimited retries, and can be a step of a lesson.
 - **Class exams**: a teacher keeps a list of classes and assigns a practice quiz to a class as an exam with its own code, time limit and proctoring limit. Students enter the code, then their name and class number (no account needed); each class number gets one attempt. The time limit is checked on the server as well, and a late submission is accepted but marked with how late it was. The teacher opens and closes the exam and decides when the results are released; after that a student sees the points, the grade and the answers. Light proctoring: a fullscreen button, counting how many times the student leaves the tab or window, and auto-submit once the limit is passed. Teachers review the attempts (score, grade, time, leave count) with pagination.
 - **Grading**: the grade uses the Bulgarian 2–6 scale. An exam is graded by one of three methods: a teacher's own *grade scale* (percent thresholds for 3, 4, 5 and 6; the default is 30/50/70/85), *points ÷ maximum × 6*, or *2 + 4 × points ÷ maximum*. With a formula the grade has two decimals and anything below 3.00 is 2. An exam points to its scale, so editing the scale regrades its exams. The teacher can override the points of any answer and leave a comment the student sees, also after the results are released; "restore automatic points" undoes it.
 - **Question import and export**: questions are imported into a section from Aiken text or Moodle XML (every type above, with points and answer shares; unsupported types are skipped with a reason). A section (with its subsections as Moodle categories) or a quiz can be downloaded as Moodle XML and imported into Moodle or back into the platform.
@@ -217,7 +218,7 @@ Every registered user has the base role `User` plus one more role.
 | Role | Can do |
 |---|---|
 | `Student`, `Parent` | Browse, favorites, comments, reports |
-| `Teacher` | Everything above, plus create, edit and delete **own** resources; find resources; own question bank, quizzes, classes, exams and grade scales; review and correct the attempts of own exams |
+| `Teacher` | Everything above, plus create, edit and delete **own** resources; find resources; the steps of own lessons; own question bank, quizzes, classes, exams and grade scales; review and correct the attempts of own exams |
 | `Administrator` | Manage subjects, licenses, online libraries, users, reports and imports; delete any resource (but not edit someone else's); see and manage every teacher's quizzes and question bank |
 
 Registration lets a user choose student, parent or teacher. Students and parents get the role at once. A teacher request waits for an administrator's approval and until then works as a student. The first registered user becomes the administrator.
@@ -262,7 +263,8 @@ Forms are bound to view models, not to entities, so a request cannot set fields 
 | `QuestionImage` | A picture in a question's text: number (1–10, unique in the question), storage key, type (PNG, JPEG, GIF, WebP) and size (≤ 2 MB) checked by constraints, description |
 | `DocumentImage` | A picture in a document written in the editor: unique storage key, type (PNG, JPEG, GIF, WebP) and size (≤ 2 MB) checked by constraints, owner (kept as NULL when the profile is deleted), upload time |
 | `CodeTestCase` | A test of a code question: input, expected output, example and hidden flags, weight, order |
-| `Quiz` | Title, description, mode, shuffle settings, one question per screen, published flag, optional lesson, owner (nullable) |
+| `Quiz` | Title, description, mode, shuffle settings, one question per screen, published flag, owner (nullable) |
+| `LessonItem` | A step of a lesson: order, note (≤ 200) and exactly one target — a resource, a quiz or a class exam (check constraint); a target appears once per lesson (unique indexes), a lesson cannot be its own step; removed with the lesson or the target |
 | `QuizItem` | One line of a quiz: a pinned bank question, or "draw N random questions from a section" |
 | `SchoolClass` | A teacher's class (a name, unique per teacher) |
 | `GradeScale` | A teacher's grade scale: name (unique per teacher), thresholds for 3, 4, 5 and 6 in percent (check constraints: 0–100 and rising) |
@@ -294,6 +296,7 @@ Forms are bound to view models, not to entities, so a request cannot set fields 
 | `ISectionService` | The question bank's section tree: create, rename, move (no cycles), delete when empty |
 | `IQuestionBankService` | Questions in a section: create, edit (an answered question is edited in place and its attempts are regraded), delete, move to another section, import from Aiken or Moodle XML |
 | `IQuestionImageService` | Pictures in a question's text: upload (type by content, size, at most 10), description, delete (the file goes when no question uses it) |
+| `ILessonService` | The steps of a lesson: the path a viewer may see (hidden and closed steps marked for the teacher), the candidates to add from four tabs with search and paging, add (all or nothing, duplicates skipped, at most 30), remove, move up or down, note; only someone who may edit the lesson changes it |
 | `IQuizService` | Create, edit, delete and publish quizzes (owner or administrator); validate questions of every type; grade practice; start, submit and grade exam attempts; record proctoring leaves; paged review of submissions |
 | `IQuizItemService` | Compose a quiz from pinned questions and random draws, reorder the items, resolve them into the questions served to a student |
 | `ISchoolClassService` | A teacher's classes |
@@ -353,17 +356,17 @@ dotnet user-secrets set "Seed:DemoPassword" "<a password>" --project SchoolLibra
 dotnet test SchoolLibrary.slnx
 ```
 
-3101 tests (xUnit, Moq, EF Core InMemory). They cover every service (success and failure paths, including file upload validation, covers, the file storage, the Markdown renderer and its sanitizing, the graph formula parser and SVG drawing, written documents and their pictures, safe XML reading, the readers' positions, bookmarks and highlights, visibility, the resource sources with fake HTTP responses, and the full quiz flow: the question bank, question pictures, every question type and its grader, code questions against a fake sandbox, the background grading queue, import and export with import → export → import round trips, class exams, resuming an attempt only in its own browser, timing, grade scales, manual points, attempts and proctoring), seeders, DI registration, controllers (redirects, messages, permissions, file serving), security conventions, error pages and helpers.
+3147 tests (xUnit, Moq, EF Core InMemory). They cover every service (success and failure paths, including file upload validation, covers, the file storage, the Markdown renderer and its sanitizing, the graph formula parser and SVG drawing, written documents and their pictures, safe XML reading, the readers' positions, bookmarks and highlights, visibility, the resource sources with fake HTTP responses, and the full quiz flow: the question bank, question pictures, every question type and its grader, code questions against a fake sandbox, the background grading queue, import and export with import → export → import round trips, class exams, resuming an attempt only in its own browser, timing, grade scales, manual points, attempts and proctoring, and lesson steps), seeders, DI registration, controllers (redirects, messages, permissions, file serving), security conventions, error pages and helpers.
 
 Line coverage measured with coverlet (`dotnet test -c Release --collect:"XPlat Code Coverage"`):
 
 | Part | Coverage |
 |---|---|
-| `SchoolLibrary.Services` (the logic the assignment asks for) | **96.9%** |
-| `SchoolLibrary.Data` without generated migrations | 96.8% |
-| `SchoolLibrary.Web` without compiled Razor views, Identity scaffolding and `Program.cs` | 94.1% |
+| `SchoolLibrary.Services` (the logic the assignment asks for) | **97.0%** |
+| `SchoolLibrary.Data` without generated migrations | 96.9% |
+| `SchoolLibrary.Web` without compiled Razor views, Identity scaffolding and `Program.cs` | 94.9% |
 
-The raw numbers per assembly are lower for Data (2.1%) and Web (54.9%) because generated migrations and compiled Razor views count as code; they are excluded above.
+The raw numbers per assembly are lower for Data (1.8%) and Web (55.5%) because generated migrations and compiled Razor views count as code; they are excluded above.
 
 ## Getting started
 
