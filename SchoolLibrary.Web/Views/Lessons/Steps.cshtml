@@ -1,0 +1,222 @@
+@using SchoolLibrary.Data.Models
+@using SchoolLibrary.Services.Lessons
+@using SchoolLibrary.ViewModels
+@model LessonStepsViewModel
+
+@{
+    ViewData["Title"] = "Стъпки на урока";
+    var path = Model.Path;
+    var full = path.Steps.Count >= LessonItem.MaxPerLesson;
+    var candidates = Model.Candidates;
+    var addable = candidates.Items.Count(c => !c.AlreadyAdded);
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Resources" asp-action="Index" asp-route-kind="Lesson">Уроци</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Resources" asp-action="Details" asp-route-id="@path.LessonId">@path.LessonTitle</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Стъпки</li>
+    </ol>
+</nav>
+
+<partial name="_MessagePartial" />
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0 me-auto">Стъпки на урока „@path.LessonTitle“</h1>
+    <a asp-controller="Resources" asp-action="Details" asp-route-id="@path.LessonId" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Към урока
+    </a>
+</div>
+
+<div class="row g-4">
+    <section class="col-lg-5" id="steps" aria-labelledby="steps-title">
+        <h2 class="h5" id="steps-title">В урока: @path.Count @(path.Count == 1 ? "стъпка" : "стъпки")</h2>
+        <p class="small text-body-secondary">Учениците минават по стъпките в този ред. Урокът е първата стъпка; могат да се добавят до @LessonItem.MaxPerLesson.</p>
+
+        <ol class="list-group lesson-steps-editor">
+            <li class="list-group-item d-flex gap-2 align-items-start">
+                <span class="badge rounded-pill text-bg-primary mt-1">1</span>
+                <div class="flex-grow-1">
+                    <i class="bi @path.LessonIcon" aria-hidden="true"></i>
+                    <strong>@path.LessonTitle</strong>
+                    <div class="small text-body-secondary">@LessonStepLooks.LessonLabel</div>
+                </div>
+            </li>
+            @for (var i = 0; i < path.Steps.Count; i++)
+            {
+                var step = path.Steps[i];
+                <li class="list-group-item" id="step-@step.ItemId">
+                    <div class="d-flex gap-2 align-items-start">
+                        <span class="badge rounded-pill text-bg-secondary mt-1">@step.Number</span>
+                        <div class="flex-grow-1 text-break">
+                            <i class="bi @step.Icon" aria-hidden="true"></i>
+                            <strong>@step.Title</strong>
+                            <div class="small text-body-secondary">
+                                @step.Label
+                                @if (step.ClassName != null)
+                                {
+                                    <span>· @step.ClassName</span>
+                                }
+                                @if (step.IsClosed)
+                                {
+                                    <span class="badge text-bg-secondary">затворен</span>
+                                }
+                                @if (step.HiddenFromStudents)
+                                {
+                                    <span class="badge text-bg-warning" title="Учениците не виждат тази стъпка">скрито за учениците</span>
+                                }
+                                @if (!step.IsAvailable)
+                                {
+                                    <span class="badge text-bg-danger">вече не е достъпен — премахнете го</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="btn-group btn-group-sm flex-shrink-0" role="group" aria-label="Подредба">
+                            <form asp-action="Move" asp-route-itemId="@step.ItemId" asp-route-lessonId="@path.LessonId" asp-route-direction="-1" method="post">
+                                <button type="submit" class="btn btn-outline-secondary" title="По-нагоре" aria-label="По-нагоре: @step.Title" disabled="@(i == 0)">
+                                    <i class="bi bi-arrow-up" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                            <form asp-action="Move" asp-route-itemId="@step.ItemId" asp-route-lessonId="@path.LessonId" asp-route-direction="1" method="post">
+                                <button type="submit" class="btn btn-outline-secondary" title="По-надолу" aria-label="По-надолу: @step.Title" disabled="@(i == path.Steps.Count - 1)">
+                                    <i class="bi bi-arrow-down" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                            <form asp-action="Remove" asp-route-itemId="@step.ItemId" asp-route-lessonId="@path.LessonId" method="post">
+                                <button type="submit" class="btn btn-outline-danger" title="Премахни от урока" aria-label="Премахни от урока: @step.Title">
+                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    <form asp-action="SetNote" asp-route-itemId="@step.ItemId" asp-route-lessonId="@path.LessonId" method="post" class="input-group input-group-sm mt-2">
+                        <input type="text" name="note" value="@step.Note" maxlength="@LessonItem.MaxNoteLength" class="form-control"
+                               placeholder="Указание, напр. „Гледай до 5:30“" aria-label="Указание към стъпка @step.Number" />
+                        <button type="submit" class="btn btn-outline-primary">Запази</button>
+                    </form>
+                </li>
+            }
+        </ol>
+        @if (path.Steps.Count == 0)
+        {
+            <p class="text-body-secondary mt-2">Още няма добавени стъпки. Изберете от списъка.</p>
+        }
+    </section>
+
+    <section class="col-lg-7" aria-labelledby="add-title">
+        <h2 class="h5" id="add-title"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави към урока</h2>
+
+        <ul class="nav nav-tabs mb-3">
+            @foreach (var tab in LessonStepsViewModel.Tabs)
+            {
+                var active = tab.Source == Model.Source;
+                <li class="nav-item">
+                    <a class="nav-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)"
+                       asp-action="Steps" asp-route-id="@path.LessonId" asp-route-source="@tab.Source">
+                        <i class="bi @tab.Icon" aria-hidden="true"></i> @tab.Name
+                    </a>
+                </li>
+            }
+        </ul>
+
+        <form asp-action="Steps" asp-route-id="@path.LessonId" method="get" role="search" class="row g-2 align-items-center mb-3">
+            <input type="hidden" name="source" value="@Model.Source" />
+            <div class="col-sm">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                    <input type="search" name="search" value="@Model.Search" maxlength="@SchoolLibrary.Controllers.LessonsController.MaxSearchLength"
+                           class="form-control" placeholder="Търсене по заглавие" aria-label="Търсене" />
+                </div>
+            </div>
+            @if (Model.HasSubjectFilter)
+            {
+                <div class="col-auto form-check ms-2">
+                    <input class="form-check-input" type="checkbox" id="same" name="same" value="true" checked="@Model.SameSubject" />
+                    <input type="hidden" name="same" value="false" />
+                    <label class="form-check-label" for="same">Само по предмета на урока</label>
+                </div>
+            }
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-primary">Търси</button>
+            </div>
+        </form>
+
+        @if (candidates.TotalCount == 0)
+        {
+            <p class="text-body-secondary">
+                Нищо не е намерено.
+                @if (Model.Source == LessonCandidateSource.Quizzes)
+                {
+                    <a asp-controller="QuizManagement" asp-action="Index">Създайте упражнение</a>
+                }
+                else if (Model.Source == LessonCandidateSource.Exams)
+                {
+                    <a asp-controller="Exams" asp-action="Index">Към изпитите</a>
+                }
+            </p>
+        }
+        else
+        {
+            <form asp-action="Add" asp-route-id="@path.LessonId" method="post">
+                <input type="hidden" name="source" value="@Model.Source" />
+                <input type="hidden" name="search" value="@Model.Search" />
+                <input type="hidden" name="same" value="@(Model.SameSubject ? "true" : "false")" />
+                <input type="hidden" name="page" value="@candidates.Page" />
+
+                <div class="list-group mb-3">
+                    @foreach (var c in candidates.Items)
+                    {
+                        var value = LessonTargetValue.Format(c.Kind, c.Id);
+                        var inputId = "pick-" + value.Replace(':', '-');
+                        <label class="list-group-item d-flex gap-2 align-items-start @(c.AlreadyAdded ? "text-body-secondary" : "")" for="@inputId">
+                            <input class="form-check-input flex-shrink-0 mt-1" type="checkbox" name="items" value="@value" id="@inputId"
+                                   disabled="@(c.AlreadyAdded || full)" />
+                            <span class="text-break">
+                                <i class="bi @c.Icon" aria-hidden="true"></i> @c.Title
+                                <span class="d-block small text-body-secondary">@c.Detail</span>
+                            </span>
+                            @if (c.AlreadyAdded)
+                            {
+                                <span class="badge text-bg-success ms-auto"><i class="bi bi-check-lg" aria-hidden="true"></i> в урока</span>
+                            }
+                        </label>
+                    }
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <button type="submit" class="btn btn-primary" disabled="@(addable == 0 || full)">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Добави избраните
+                    </button>
+                    @if (full)
+                    {
+                        <span class="small text-body-secondary">Урокът има максималния брой стъпки.</span>
+                    }
+                    <span class="small text-body-secondary ms-auto">Намерени: @candidates.TotalCount</span>
+                </div>
+            </form>
+
+            @if (candidates.TotalPages > 1)
+            {
+                <nav aria-label="Страници" class="mt-3">
+                    <ul class="pagination justify-content-center flex-wrap">
+                        <li class="page-item @(candidates.HasPrevious ? "" : "disabled")">
+                            <a class="page-link" asp-action="Steps" asp-route-id="@path.LessonId" asp-route-source="@Model.Source" asp-route-search="@Model.Search"
+                               asp-route-same="@Model.SameSubject" asp-route-page="@(candidates.Page - 1)" aria-label="Предишна"><i class="bi bi-chevron-left"></i></a>
+                        </li>
+                        @for (var p = 1; p <= candidates.TotalPages; p++)
+                        {
+                            <li class="page-item @(p == candidates.Page ? "active" : "")" aria-current="@(p == candidates.Page ? "page" : null)">
+                                <a class="page-link" asp-action="Steps" asp-route-id="@path.LessonId" asp-route-source="@Model.Source" asp-route-search="@Model.Search"
+                                   asp-route-same="@Model.SameSubject" asp-route-page="@p">@p</a>
+                            </li>
+                        }
+                        <li class="page-item @(candidates.HasNext ? "" : "disabled")">
+                            <a class="page-link" asp-action="Steps" asp-route-id="@path.LessonId" asp-route-source="@Model.Source" asp-route-search="@Model.Search"
+                               asp-route-same="@Model.SameSubject" asp-route-page="@(candidates.Page + 1)" aria-label="Следваща"><i class="bi bi-chevron-right"></i></a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        }
+    </section>
+</div>
