@@ -251,6 +251,41 @@ namespace SchoolLibrary.Data
                 .HasForeignKey(q => q.ResourceId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            // A lesson's steps: deleting the lesson or the linked item removes the step.
+            // Exactly one target per step, each target at most once per lesson
+            builder.Entity<LessonItem>(item =>
+            {
+                item.HasOne(i => i.Lesson)
+                    .WithMany()
+                    .HasForeignKey(i => i.LessonId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasOne(i => i.Resource)
+                    .WithMany()
+                    .HasForeignKey(i => i.ResourceId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasOne(i => i.Quiz)
+                    .WithMany()
+                    .HasForeignKey(i => i.QuizId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasOne(i => i.ExamAssignment)
+                    .WithMany()
+                    .HasForeignKey(i => i.ExamAssignmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasIndex(i => new { i.LessonId, i.Order });
+                item.HasIndex(i => new { i.LessonId, i.ResourceId }).IsUnique();
+                item.HasIndex(i => new { i.LessonId, i.QuizId }).IsUnique();
+                item.HasIndex(i => new { i.LessonId, i.ExamAssignmentId }).IsUnique();
+                item.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_LessonItems_OneTarget",
+                        "(CASE WHEN \"ResourceId\" IS NULL THEN 0 ELSE 1 END"
+                        + " + CASE WHEN \"QuizId\" IS NULL THEN 0 ELSE 1 END"
+                        + " + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
+                    t.HasCheckConstraint("CK_LessonItems_NotSelf", "\"ResourceId\" IS NULL OR \"ResourceId\" <> \"LessonId\"");
+                    t.HasCheckConstraint("CK_LessonItems_Order", "\"Order\" >= 1");
+                });
+            });
+
             // One exam per code. PostgreSQL allows several NULLs in a unique index, so practice
             // quizzes (Code = NULL) do not clash
             builder.Entity<Quiz>()
@@ -585,6 +620,7 @@ namespace SchoolLibrary.Data
         public DbSet<SchoolClass> SchoolClasses { get; set; }
         public DbSet<ExamAssignment> ExamAssignments { get; set; }
         public DbSet<QuizItem> QuizItems { get; set; }
+        public DbSet<LessonItem> LessonItems { get; set; }
         public DbSet<Question> Questions { get; set; }
         public DbSet<AnswerOption> AnswerOptions { get; set; }
         public DbSet<CodeTestCase> CodeTestCases { get; set; }

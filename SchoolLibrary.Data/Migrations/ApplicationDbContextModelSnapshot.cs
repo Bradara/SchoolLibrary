@@ -857,6 +857,62 @@ namespace SchoolLibrary.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.LessonItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ExamAssignmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LessonId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("QuizId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ResourceId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExamAssignmentId");
+
+                    b.HasIndex("QuizId");
+
+                    b.HasIndex("ResourceId");
+
+                    b.HasIndex("LessonId", "ExamAssignmentId")
+                        .IsUnique();
+
+                    b.HasIndex("LessonId", "Order");
+
+                    b.HasIndex("LessonId", "QuizId")
+                        .IsUnique();
+
+                    b.HasIndex("LessonId", "ResourceId")
+                        .IsUnique();
+
+                    b.ToTable("LessonItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_LessonItems_NotSelf", "\"ResourceId\" IS NULL OR \"ResourceId\" <> \"LessonId\"");
+
+                            t.HasCheckConstraint("CK_LessonItems_OneTarget", "(CASE WHEN \"ResourceId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"QuizId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
+
+                            t.HasCheckConstraint("CK_LessonItems_Order", "\"Order\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.License", b =>
                 {
                     b.Property<int>("Id")
@@ -1825,6 +1881,38 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Resource");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.LessonItem", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.ExamAssignment", "ExamAssignment")
+                        .WithMany()
+                        .HasForeignKey("ExamAssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("SchoolLibrary.Data.Models.Resource", "Lesson")
+                        .WithMany()
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.Quiz", "Quiz")
+                        .WithMany()
+                        .HasForeignKey("QuizId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("SchoolLibrary.Data.Models.Resource", "Resource")
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("ExamAssignment");
+
+                    b.Navigation("Lesson");
+
+                    b.Navigation("Quiz");
+
+                    b.Navigation("Resource");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.Question", b =>
