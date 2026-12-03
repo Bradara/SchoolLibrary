@@ -97,7 +97,6 @@ public class QuizService : IQuizService
     {
         return await _context.Quizzes
             .AsNoTracking()
-            .Include(q => q.Resource)
             .Include(q => q.Questions.OrderBy(x => x.Order))
                 .ThenInclude(q => q.Options.OrderBy(o => o.Order))
             .FirstOrDefaultAsync(q => q.Id == id);

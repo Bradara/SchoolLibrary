@@ -244,13 +244,6 @@ namespace SchoolLibrary.Data
                 .HasForeignKey(q => q.OwnerId)
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // A quiz may point at a lesson; deleting the lesson keeps the quiz (link becomes NULL)
-            builder.Entity<Quiz>()
-                .HasOne(q => q.Resource)
-                .WithMany()
-                .HasForeignKey(q => q.ResourceId)
-                .OnDelete(DeleteBehavior.SetNull);
-
             // A lesson's steps: deleting the lesson or the linked item removes the step.
             // Exactly one target per step, each target at most once per lesson
             builder.Entity<LessonItem>(item =>

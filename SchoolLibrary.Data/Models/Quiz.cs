@@ -52,10 +52,6 @@ namespace SchoolLibrary.Data.Models
 
         public DateTime CreatedOn { get; set; }
 
-        /// <summary>Optional lesson this quiz belongs to; the link becomes null if the lesson is deleted.</summary>
-        public int? ResourceId { get; set; }
-        public Resource? Resource { get; set; }
-
         /// <summary>The teacher who owns the quiz; null if the account was deleted.</summary>
         public string? OwnerId { get; set; }
         public ApplicationUser? Owner { get; set; }

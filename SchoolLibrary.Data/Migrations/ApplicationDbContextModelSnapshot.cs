@@ -1137,9 +1137,6 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<string>("OwnerId")
                         .HasColumnType("text");
 
-                    b.Property<int?>("ResourceId")
-                        .HasColumnType("integer");
-
                     b.Property<bool>("ShuffleOptions")
                         .HasColumnType("boolean");
 
@@ -1160,8 +1157,6 @@ namespace SchoolLibrary.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("OwnerId");
-
-                    b.HasIndex("ResourceId");
 
                     b.HasIndex("Mode", "IsPublished");
 
@@ -1950,14 +1945,7 @@ namespace SchoolLibrary.Data.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("SchoolLibrary.Data.Models.Resource", "Resource")
-                        .WithMany()
-                        .HasForeignKey("ResourceId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.Navigation("Owner");
-
-                    b.Navigation("Resource");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.QuizAttempt", b =>
