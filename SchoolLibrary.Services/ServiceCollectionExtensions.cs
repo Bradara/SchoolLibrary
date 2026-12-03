@@ -6,6 +6,7 @@ using SchoolLibrary.Services.Discovery;
 using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Favorites;
 using SchoolLibrary.Services.GradeLevels;
+using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Licenses;
 using SchoolLibrary.Services.Markdown;
 using SchoolLibrary.Services.OnlineLibraries;
@@ -31,6 +32,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFavoriteService, FavoriteService>();
         services.AddScoped<IGradeLevelService, GradeLevelService>();
         services.AddScoped<ILicenseService, LicenseService>();
+        services.AddScoped<ILessonService, LessonService>();
         services.AddScoped<IOnlineLibraryService, OnlineLibraryService>();
         services.AddScoped<IQuizService, QuizService>();
         services.AddScoped<IReadingPositionService, ReadingPositionService>();
