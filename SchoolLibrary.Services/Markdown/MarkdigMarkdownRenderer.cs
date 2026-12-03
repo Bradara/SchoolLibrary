@@ -60,6 +60,13 @@ public class MarkdigMarkdownRenderer : IMarkdownRenderer
         _sanitizer.AllowedClasses.Add(MarkdownFeatures.DiagramClass);
         _sanitizer.AllowedClasses.Add(MarkdownGraphs.BlockClass);
         _sanitizer.AllowedClasses.Add(MarkdownGraphs.GeometryBlockClass);
+
+        // Code blocks in a known language (```csharp, ```python, …) keep their class until they are
+        // colored on the server, after sanitizing
+        foreach (var codeClass in MarkdownCode.BlockClasses)
+        {
+            _sanitizer.AllowedClasses.Add(codeClass);
+        }
     }
 
     public string RenderToHtml(string markdown)
@@ -70,7 +77,8 @@ public class MarkdigMarkdownRenderer : IMarkdownRenderer
         }
 
         var html = Markdig.Markdown.ToHtml(markdown, _pipeline);
-        // The graphs and drawings are drawn after the sanitizer: their SVG is written by our own code
-        return MarkdownGraphs.ReplaceBlocks(_sanitizer.Sanitize(html));
+        // The graphs and drawings are drawn and the code is colored after the sanitizer: that markup is
+        // written by our own code
+        return MarkdownCode.Highlight(MarkdownGraphs.ReplaceBlocks(_sanitizer.Sanitize(html)));
     }
 }

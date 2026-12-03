@@ -58,7 +58,7 @@ public class MarkdownGraphsTests
     [Fact]
     public void Render_OtherCodeBlocks_AreUntouched()
     {
-        var html = _renderer.RenderToHtml("```python\nprint(1)\n```");
+        var html = _renderer.RenderToHtml("```text\nprint(1)\n```");
 
         Assert.Contains("<pre><code>print(1)", html);
     }

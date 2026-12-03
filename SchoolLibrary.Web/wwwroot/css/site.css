@@ -505,6 +505,57 @@ body.sl-maximized-open {
   border-radius: .5rem;
 }
 
+/* Code blocks colored on the server (MarkdownCode): the language in the corner, colors by theme */
+.sl-markdown pre.sl-code[data-lang]::before {
+  content: attr(data-lang);
+  display: block;
+  margin: -.35rem -.5rem .15rem 0;
+  text-align: right;
+  line-height: 1;
+  font-family: var(--bs-body-font-family);
+  font-size: .75rem;
+  color: var(--bs-secondary-color);
+}
+
+.sl-code .tok-keyword, .sl-code .tok-controlKeyword, .sl-code .tok-preprocessorKeyword,
+.sl-code .tok-pseudoKeyword, .sl-code .tok-powershellOperator { color: #0033b3; }
+.sl-code .tok-string, .sl-code .tok-stringCSharpVerbatim, .sl-code .tok-jsonString,
+.sl-code .tok-htmlAttributeValue, .sl-code .tok-xmlAttributeValue, .sl-code .tok-cssPropertyValue { color: #067d17; }
+.sl-code .tok-comment, .sl-code .tok-xmlDocComment, .sl-code .tok-xmlDocTag,
+.sl-code .tok-htmlComment, .sl-code .tok-xmlComment { color: #6e7781; font-style: italic; }
+.sl-code .tok-number, .sl-code .tok-jsonNumber, .sl-code .tok-stringEscape,
+.sl-code .tok-htmlAttributeName, .sl-code .tok-xmlAttribute, .sl-code .tok-cssPropertyName,
+.sl-code .tok-jsonKey, .sl-code .tok-powershellVariable { color: #1750eb; }
+.sl-code .tok-type, .sl-code .tok-className, .sl-code .tok-typeVariable, .sl-code .tok-namespace,
+.sl-code .tok-powershellType, .sl-code .tok-cssSelector { color: #00627a; }
+.sl-code .tok-builtinFunction, .sl-code .tok-builtinValue, .sl-code .tok-predefined, .sl-code .tok-jsonConst,
+.sl-code .tok-sqlSystemFunction, .sl-code .tok-attribute, .sl-code .tok-powershellCommand { color: #871094; }
+.sl-code .tok-htmlElementName, .sl-code .tok-xmlName, .sl-code .tok-htmlTagDelimiter,
+.sl-code .tok-xmlDelimiter { color: #a31515; }
+
+[data-bs-theme="dark"] .sl-code .tok-keyword, [data-bs-theme="dark"] .sl-code .tok-controlKeyword,
+[data-bs-theme="dark"] .sl-code .tok-preprocessorKeyword, [data-bs-theme="dark"] .sl-code .tok-pseudoKeyword,
+[data-bs-theme="dark"] .sl-code .tok-powershellOperator { color: #ff7b72; }
+[data-bs-theme="dark"] .sl-code .tok-string, [data-bs-theme="dark"] .sl-code .tok-stringCSharpVerbatim,
+[data-bs-theme="dark"] .sl-code .tok-jsonString, [data-bs-theme="dark"] .sl-code .tok-htmlAttributeValue,
+[data-bs-theme="dark"] .sl-code .tok-xmlAttributeValue, [data-bs-theme="dark"] .sl-code .tok-cssPropertyValue { color: #a5d6ff; }
+[data-bs-theme="dark"] .sl-code .tok-comment, [data-bs-theme="dark"] .sl-code .tok-xmlDocComment,
+[data-bs-theme="dark"] .sl-code .tok-xmlDocTag, [data-bs-theme="dark"] .sl-code .tok-htmlComment,
+[data-bs-theme="dark"] .sl-code .tok-xmlComment { color: #8b949e; }
+[data-bs-theme="dark"] .sl-code .tok-number, [data-bs-theme="dark"] .sl-code .tok-jsonNumber,
+[data-bs-theme="dark"] .sl-code .tok-stringEscape, [data-bs-theme="dark"] .sl-code .tok-htmlAttributeName,
+[data-bs-theme="dark"] .sl-code .tok-xmlAttribute, [data-bs-theme="dark"] .sl-code .tok-cssPropertyName,
+[data-bs-theme="dark"] .sl-code .tok-jsonKey, [data-bs-theme="dark"] .sl-code .tok-powershellVariable { color: #79c0ff; }
+[data-bs-theme="dark"] .sl-code .tok-type, [data-bs-theme="dark"] .sl-code .tok-className,
+[data-bs-theme="dark"] .sl-code .tok-typeVariable, [data-bs-theme="dark"] .sl-code .tok-namespace,
+[data-bs-theme="dark"] .sl-code .tok-powershellType, [data-bs-theme="dark"] .sl-code .tok-cssSelector { color: #ffa657; }
+[data-bs-theme="dark"] .sl-code .tok-builtinFunction, [data-bs-theme="dark"] .sl-code .tok-builtinValue,
+[data-bs-theme="dark"] .sl-code .tok-predefined, [data-bs-theme="dark"] .sl-code .tok-jsonConst,
+[data-bs-theme="dark"] .sl-code .tok-sqlSystemFunction, [data-bs-theme="dark"] .sl-code .tok-attribute,
+[data-bs-theme="dark"] .sl-code .tok-powershellCommand { color: #d2a8ff; }
+[data-bs-theme="dark"] .sl-code .tok-htmlElementName, [data-bs-theme="dark"] .sl-code .tok-xmlName,
+[data-bs-theme="dark"] .sl-code .tok-htmlTagDelimiter, [data-bs-theme="dark"] .sl-code .tok-xmlDelimiter { color: #7ee787; }
+
 .sl-markdown > :first-child {
   margin-top: 0;
 }

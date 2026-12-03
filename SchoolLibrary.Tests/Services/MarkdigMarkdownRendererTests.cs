@@ -164,8 +164,8 @@ public class MarkdigMarkdownRendererTests
     [Fact]
     public void RenderToHtml_OtherClasses_AreStripped()
     {
-        // Code fences get class="language-…" from Markdig; only "math" may stay
-        var html = _renderer.RenderToHtml("```csharp\nvar x = 1;\n```");
+        // Code fences get class="language-…" from Markdig; an unknown language loses it
+        var html = _renderer.RenderToHtml("```text\nvar x = 1;\n```");
 
         Assert.DoesNotContain("class=", html);
     }
