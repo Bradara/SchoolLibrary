@@ -1,0 +1,35 @@
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.ViewModels
+@model LessonPathBarModel?
+
+@* The way back from a practice quiz: to the lesson it was opened from, or to the list of quizzes.
+   With QuizId the quiz is a link (on the result page), otherwise it is the current page. *@
+@{
+    var title = ViewData["QuizTitle"] as string;
+    var quizId = ViewData["QuizId"] as int?;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        @if (Model != null)
+        {
+            <li class="breadcrumb-item"><a asp-controller="Resources" asp-action="Index" asp-route-kind="@ResourceKind.Lesson">Уроци</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Resources" asp-action="Details" asp-route-id="@Model.Path.LessonId">@Model.Path.LessonTitle</a></li>
+        }
+        else
+        {
+            <li class="breadcrumb-item"><a asp-controller="Quizzes" asp-action="Index">Упражнения</a></li>
+        }
+        @if (quizId != null)
+        {
+            <li class="breadcrumb-item">
+                <a asp-controller="Quizzes" asp-action="Solve" asp-route-id="@quizId" asp-route-lesson="@Model?.Path.LessonId">@title</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page">Резултат</li>
+        }
+        else
+        {
+            <li class="breadcrumb-item active" aria-current="page">@title</li>
+        }
+    </ol>
+</nav>

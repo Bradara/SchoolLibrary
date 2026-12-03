@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Lessons;
 
@@ -79,5 +80,35 @@ namespace SchoolLibrary.ViewModels
 
         /// <summary>The nearest step after the current one that can be opened.</summary>
         public LessonStep? Next => Path.Steps.FirstOrDefault(s => s.Number > Current && s.IsAvailable);
+
+        /// <summary>
+        /// The bar for a page opened from a lesson (<c>?lesson=</c>): only when that item really is a step of the
+        /// lesson the viewer may see; otherwise null and the page is shown on its own.
+        /// </summary>
+        public static LessonPathBarModel? ForStep(LessonPath? path, LessonStepKind kind, int targetId) =>
+            path?.Find(kind, targetId) is { } step ? new LessonPathBarModel(path, step.Number) : null;
+    }
+
+    /// <summary>Where the stops of a lesson lead. An exam never shows its code.</summary>
+    public static class LessonLinks
+    {
+        public static string? Lesson(IUrlHelper url, LessonPath path) =>
+            url.Action("Details", "Resources", new { id = path.LessonId });
+
+        /// <summary>
+        /// The page of a step, with the lesson in the address so the page shows the path. The student enters an
+        /// exam on the exam page; the teacher goes to the exam's management page. Null for an unavailable step.
+        /// </summary>
+        public static string? Step(IUrlHelper url, LessonPath path, LessonStep step) => !step.IsAvailable ? null : step.Kind switch
+        {
+            LessonStepKind.Quiz => url.Action("Solve", "Quizzes", new { id = step.TargetId, lesson = path.LessonId }),
+            LessonStepKind.Exam => path.CanEdit
+                ? url.Action("Details", "Exams", new { id = step.TargetId })
+                : url.Action("Exam", "Quizzes", new { lesson = path.LessonId }),
+            _ => url.Action("Details", "Resources", new { id = step.TargetId, lesson = path.LessonId })
+        };
+
+        /// <summary>The key a browser keeps for a seen step ("r:12"); stays the same when the steps are reordered.</summary>
+        public static string Key(LessonStep step) => LessonTargetValue.Format(step.Kind, step.TargetId);
     }
 }

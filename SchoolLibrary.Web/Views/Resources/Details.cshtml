@@ -9,7 +9,16 @@
 
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a asp-action="Index" asp-route-kind="@Model.Resource.Kind">@Model.Resource.Kind.SectionTitle()</a></li>
+        @if (Model.LessonPath is { Current: > 1 } inLesson)
+        {
+            @* Opened from a lesson: the way back is the lesson *@
+            <li class="breadcrumb-item"><a asp-action="Index" asp-route-kind="@ResourceKind.Lesson">@ResourceKind.Lesson.SectionTitle()</a></li>
+            <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@inLesson.Path.LessonId">@inLesson.Path.LessonTitle</a></li>
+        }
+        else
+        {
+            <li class="breadcrumb-item"><a asp-action="Index" asp-route-kind="@Model.Resource.Kind">@Model.Resource.Kind.SectionTitle()</a></li>
+        }
         <li class="breadcrumb-item active">@Model.Resource.Title</li>
     </ol>
 </nav>
@@ -296,6 +305,8 @@ else
 {
     <div class="alert alert-warning">Адресът на този ресурс не е валиден.</div>
 }
+
+<partial name="_LessonPathFooter" model="Model.LessonPath" />
 
 @{
     var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;

@@ -1,0 +1,13 @@
+@using SchoolLibrary.ViewModels
+@model LessonPathBarModel?
+
+@* Under the content of a lesson stop: the way on, so the student need not scroll back to the bar *@
+@if (Model != null && Model.Path.Steps.Count > 0)
+{
+    <nav class="lesson-path lesson-path-footer" aria-label="Към следващата стъпка на урока">
+        <div class="small text-body-secondary mb-2">
+            Урок „@Model.Path.LessonTitle“ · стъпка @Model.Current от @Model.Path.Count
+        </div>
+        <partial name="_LessonPathNav" model="Model" />
+    </nav>
+}

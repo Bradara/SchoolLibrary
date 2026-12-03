@@ -1,0 +1,38 @@
+@using SchoolLibrary.ViewModels
+@model LessonPathBarModel
+
+@* "Назад" and "Напред" between the stops of a lesson: in the path bar and again under the content *@
+@{
+    var path = Model.Path;
+    var lessonUrl = LessonLinks.Lesson(Url, path);
+    var previous = Model.Previous;
+    var next = Model.Next;
+}
+
+<div class="lesson-path-nav">
+    @if (Model.PreviousIsLesson)
+    {
+        <a href="@lessonUrl" class="btn btn-sm btn-outline-secondary" rel="prev">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="text-nowrap">Назад:</span> <span class="text-truncate">Урокът</span>
+        </a>
+    }
+    else if (previous != null)
+    {
+        <a href="@LessonLinks.Step(Url, path, previous)" class="btn btn-sm btn-outline-secondary" rel="prev">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="text-nowrap">Назад:</span> <span class="text-truncate">@previous.Title</span>
+        </a>
+    }
+    @if (next != null)
+    {
+        <a href="@LessonLinks.Step(Url, path, next)" class="btn btn-sm btn-primary ms-auto" rel="next">
+            <span class="text-nowrap">Напред:</span> <span class="text-truncate">@next.Title</span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+    }
+    else if (Model.Current > 1)
+    {
+        <a href="@lessonUrl" class="btn btn-sm btn-outline-primary ms-auto">
+            <i class="bi bi-check2-circle" aria-hidden="true"></i> Край на урока — обратно в началото
+        </a>
+    }
+</div>

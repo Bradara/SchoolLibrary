@@ -1917,6 +1917,8 @@ a.subject-tile:focus-visible {
 }
 
 .lesson-step {
+  /* Keeps the visually hidden "(разгледано)" inside the scrolling row, not out at the page's edge */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: .4rem;
@@ -1996,4 +1998,19 @@ a.lesson-step:focus-visible {
   gap: .3rem;
   min-width: 0;
   max-width: 48%;
+}
+
+/* A stop opened before in this browser */
+.lesson-step .seen {
+  color: var(--bs-success-text-emphasis);
+}
+
+/* The current stop is plainly being seen */
+.lesson-step[aria-current] .seen {
+  display: none;
+}
+
+/* The way on, repeated under the content */
+.lesson-path-footer {
+  margin-top: 1.5rem;
 }

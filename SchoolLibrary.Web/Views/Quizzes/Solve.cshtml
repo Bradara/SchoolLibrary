@@ -8,16 +8,16 @@
     // "Провери" on code questions: a practice is not stored, so the page keeps the count of wrong checks
     ViewData["CodeCheckUrl"] = Url.Action("CheckCode", new { id = quiz.Id });
     ViewData["CodeCheckMode"] = "practice";
+    var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
 }
 
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a asp-action="Index">Упражнения</a></li>
-        <li class="breadcrumb-item active">@quiz.Title</li>
-    </ol>
-</nav>
+<partial name="_QuizBreadcrumb" model="lessonPath" view-data='new ViewDataDictionary(ViewData) { ["QuizTitle"] = quiz.Title }' />
 
 <h1>@quiz.Title</h1>
+@if (lessonPath != null)
+{
+    <partial name="_LessonPath" model="lessonPath" />
+}
 @if (!string.IsNullOrEmpty(quiz.Description))
 {
     <p class="lead">@quiz.Description</p>
@@ -30,6 +30,10 @@
 else
 {
     <form method="post" asp-action="Solve" asp-route-id="@quiz.Id">
+        @if (lessonPath != null)
+        {
+            <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
+        }
         @foreach (var question in Model.Questions)
         {
             <input type="hidden" name="questionIds" value="@question.Id" />
@@ -45,9 +49,14 @@ else
         }
         <partial name="_QuizQuestionList" model="questionList" />
 
-        <a asp-action="Index" class="btn btn-link mt-2 px-0">← Към упражненията</a>
+        @if (lessonPath == null)
+        {
+            <a asp-action="Index" class="btn btn-link mt-2 px-0">← Към упражненията</a>
+        }
     </form>
 }
+
+<partial name="_LessonPathFooter" model="lessonPath" />
 
 @section Scripts {
     <script src="~/js/sl-code-check.js" asp-append-version="true"></script>

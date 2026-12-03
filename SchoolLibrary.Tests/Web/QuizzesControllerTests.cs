@@ -76,7 +76,7 @@ public class QuizzesControllerTests
         _service.Setup(s => s.GradePracticeAsync(5, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
             .ReturnsAsync(ServiceResult<QuizResult>.Success(graded));
 
-        var result = await Controller().Solve(5, null, null);
+        var result = await Controller().Solve(5, questionIds: null, answers: null);
 
         Assert.IsType<ViewResult>(result);
         _service.Verify(s => s.GradePracticeAsync(5,

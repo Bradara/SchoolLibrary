@@ -153,7 +153,7 @@ namespace SchoolLibrary.Controllers
 
         // GET: Resources/Details
         [AllowAnonymous]
-        public async Task<IActionResult> Details(int? id, int commentPage = 1, [FromServices] ILessonService? lessons = null)
+        public async Task<IActionResult> Details(int? id, int commentPage = 1, int? lesson = null, [FromServices] ILessonService? lessons = null)
         {
             if (id == null)
             {
@@ -187,21 +187,29 @@ namespace SchoolLibrary.Controllers
                 CommentError = TempData["CommentError"] as string,
                 CommentDraft = TempData["CommentDraft"] as string,
                 ReadingPosition = readingPosition,
-                LessonPath = await LessonPathAsync(resource, lessons),
+                LessonPath = await LessonPathAsync(resource, lesson, lessons),
                 CanChangeAudience = IsSignedIn && ResourcePermissions.CanEdit(resource, CurrentUserId, IsAdministrator)
             });
         }
 
-        // The path of a lesson, shown at its top: to students only when it has steps, to its teacher always
-        private async Task<LessonPathBarModel?> LessonPathAsync(Data.Models.Resource resource, ILessonService? lessons)
+        // The path bar. On a lesson: to students only when it has steps, to its teacher always.
+        // On a resource opened from a lesson (?lesson=5): only if it really is a step of that lesson
+        private async Task<LessonPathBarModel?> LessonPathAsync(Data.Models.Resource resource, int? lessonId, ILessonService? lessons)
         {
-            if (lessons == null || resource.Kind != ResourceKind.Lesson)
+            if (lessons == null)
             {
                 return null;
             }
 
-            var path = await lessons.GetPathAsync(resource.Id, Viewer);
-            return path != null && (path.Steps.Count > 0 || path.CanEdit) ? new LessonPathBarModel(path, 1) : null;
+            if (resource.Kind == ResourceKind.Lesson)
+            {
+                var path = await lessons.GetPathAsync(resource.Id, Viewer);
+                return path != null && (path.Steps.Count > 0 || path.CanEdit) ? new LessonPathBarModel(path, 1) : null;
+            }
+
+            return lessonId is int id && id > 0
+                ? LessonPathBarModel.ForStep(await lessons.GetPathAsync(id, Viewer), LessonStepKind.Resource, resource.Id)
+                : null;
         }
 
         // POST: Resources/SetAudience/5 — the owner changes who may see the resource (from the details page)

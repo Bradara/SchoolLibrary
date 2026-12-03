@@ -3,22 +3,28 @@
 
 @{
     ViewData["Title"] = "Резултат";
+    var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
+    int? lessonId = lessonPath?.Path.LessonId;
 }
 
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a asp-action="Index">Упражнения</a></li>
-        <li class="breadcrumb-item"><a asp-action="Solve" asp-route-id="@Model.Quiz.Id">@Model.Quiz.Title</a></li>
-        <li class="breadcrumb-item active">Резултат</li>
-    </ol>
-</nav>
+<partial name="_QuizBreadcrumb" model="lessonPath"
+         view-data='new ViewDataDictionary(ViewData) { ["QuizTitle"] = Model.Quiz.Title, ["QuizId"] = Model.Quiz.Id }' />
 
 <h1>Резултат</h1>
 <p class="lead">@Model.Quiz.Title</p>
+@if (lessonPath != null)
+{
+    <partial name="_LessonPath" model="lessonPath" />
+}
 
 <partial name="_GradeSummary" model="Model" />
 
 <partial name="_ExamAnswers" model="Model" view-data='new ViewDataDictionary(ViewData) { ["ChosenLabel"] = "вашият отговор" }' />
 
-<a asp-action="Solve" asp-route-id="@Model.Quiz.Id" class="btn btn-primary">Опитай пак</a>
-<a asp-action="Index" class="btn btn-link">← Към упражненията</a>
+<a asp-action="Solve" asp-route-id="@Model.Quiz.Id" asp-route-lesson="@lessonId" class="btn btn-primary">Опитай пак</a>
+@if (lessonPath == null)
+{
+    <a asp-action="Index" class="btn btn-link">← Към упражненията</a>
+}
+
+<partial name="_LessonPathFooter" model="lessonPath" />

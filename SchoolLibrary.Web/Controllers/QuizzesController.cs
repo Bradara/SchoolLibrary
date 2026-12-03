@@ -4,7 +4,9 @@ using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Extensions;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Quizzes;
+using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
 
 namespace SchoolLibrary.Controllers
@@ -49,8 +51,8 @@ namespace SchoolLibrary.Controllers
             return File(image.Content, image.ContentType);
         }
 
-        // GET: Quizzes/Solve/5 — the questions to answer
-        public async Task<IActionResult> Solve(int id)
+        // GET: Quizzes/Solve/5?lesson=3 — the questions to answer (with the lesson's path when opened from a lesson)
+        public async Task<IActionResult> Solve(int id, int? lesson = null, [FromServices] ILessonService? lessons = null)
         {
             var result = await _quizzes.GetPracticeSetAsync(id);
             if (result.Error == ServiceError.NotFound)
@@ -58,6 +60,7 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
+            await SetLessonPathAsync(id, lesson, lessons);
             return View(result.Value);
         }
 
@@ -71,7 +74,8 @@ namespace SchoolLibrary.Controllers
         public async Task<IActionResult> Solve(int id, [FromForm] List<int>? questionIds, [FromForm] Dictionary<int, int?>? answers,
             [FromForm] Dictionary<int, List<int>>? multi = null, [FromForm] Dictionary<int, string?>? text = null,
             [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
-            [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, int>? wrongChecks = null)
+            [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, int>? wrongChecks = null,
+            [FromForm] int? lesson = null, [FromServices] ILessonService? lessons = null)
         {
             var result = await _quizzes.GradePracticeAsync(
                 id, questionIds ?? new List<int>(), SubmittedAnswer.FromForm(answers, multi, text, match, code), wrongChecks);
@@ -80,7 +84,18 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
+            await SetLessonPathAsync(id, lesson, lessons);
             return View("Result", result.Value);
+        }
+
+        // The lesson's path bar for a practice quiz opened from a lesson, only if the quiz is a step of it
+        private async Task SetLessonPathAsync(int quizId, int? lessonId, ILessonService? lessons)
+        {
+            if (lessons != null && lessonId is int id && id > 0)
+            {
+                ViewData["LessonPath"] = LessonPathBarModel.ForStep(
+                    await lessons.GetPathAsync(id, ResourceViewer.For(User)), LessonStepKind.Quiz, quizId);
+            }
         }
 
         // POST: Quizzes/CheckCode/5 — "Провери" on a code question while practising (fetch); nothing is stored
