@@ -58,8 +58,8 @@ public class LessonPathTests
 
         Assert.Equal("/Resources/Details?id=10&lesson=7", LessonLinks.Step(url, Path(), Video));
         Assert.Equal("/Quizzes/Solve?id=20&lesson=7", LessonLinks.Step(url, Path(), Practice));
-        Assert.Equal("/Quizzes/Exam?lesson=7", LessonLinks.Step(url, Path(), Exam));
-        Assert.Equal("/Exams/Details?id=30", LessonLinks.Step(url, Path(canEdit: true), Exam));
+        Assert.Equal("/Quizzes/Exam?lesson=7&exam=30", LessonLinks.Step(url, Path(), Exam));
+        Assert.Equal("/Exams/Details?id=30&lesson=7", LessonLinks.Step(url, Path(canEdit: true), Exam));
         Assert.Null(LessonLinks.Step(url, Path(), Gone));
         Assert.Equal("/Resources/Details?id=7", LessonLinks.Lesson(url, Path()));
         Assert.Equal("q:20", LessonLinks.Key(Practice));
@@ -99,6 +99,76 @@ public class LessonPathTests
 
         Assert.Equal("Result", view.ViewName);
         Assert.Equal(3, Assert.IsType<LessonPathBarModel>(view.ViewData["LessonPath"]).Current);
+    }
+
+    // ---------- class exam opened from a lesson ----------
+
+    private static ServiceResult<ExamEntry> Entry(int? examId) =>
+        ServiceResult<ExamEntry>.Success(new ExamEntry("ABC123", "Изпит", "5А", 20, true, examId));
+
+    [Fact]
+    public async Task Exam_FromALesson_ShowsItsPath_AndCarriesItInTheForm()
+    {
+        _lessons.Setup(l => l.GetPathAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(Path());
+
+        var inLesson = Assert.IsType<ViewResult>(await Quizzes().Exam(7, 30, _lessons.Object));
+        var otherExam = Assert.IsType<ViewResult>(await Quizzes().Exam(7, 31, _lessons.Object));
+
+        Assert.Equal(4, Assert.IsType<LessonPathBarModel>(inLesson.ViewData["LessonPath"]).Current);
+        var form = Assert.IsType<ExamCodeViewModel>(inLesson.Model);
+        Assert.Equal((7, 30), (form.Lesson, form.LessonExam));
+        Assert.Null(otherExam.ViewData["LessonPath"]);
+        Assert.Null(Assert.IsType<ExamCodeViewModel>(otherExam.Model).Lesson);
+    }
+
+    [Fact]
+    public async Task Exam_Post_KeepsThePath_OnlyForTheCodeOfTheLessonsExam()
+    {
+        _lessons.Setup(l => l.GetPathAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(Path());
+        _quizzes.Setup(s => s.FindExamAsync("ABC123")).ReturnsAsync(Entry(30));
+        _quizzes.Setup(s => s.FindExamAsync("OTHER1")).ReturnsAsync(Entry(99));
+
+        var same = Assert.IsType<ViewResult>(await Quizzes().Exam(new ExamCodeViewModel { Code = "ABC123", Lesson = 7, LessonExam = 30 }, _lessons.Object));
+        var other = Assert.IsType<ViewResult>(await Quizzes().Exam(new ExamCodeViewModel { Code = "OTHER1", Lesson = 7, LessonExam = 30 }, _lessons.Object));
+
+        Assert.Equal("ExamStudent", same.ViewName);
+        Assert.Equal(4, Assert.IsType<LessonPathBarModel>(same.ViewData["LessonPath"]).Current);
+        Assert.Equal(7, Assert.IsType<ExamEntryViewModel>(same.Model).Lesson);
+        Assert.Null(other.ViewData["LessonPath"]);
+        Assert.Null(Assert.IsType<ExamEntryViewModel>(other.Model).Lesson);
+    }
+
+    [Fact]
+    public async Task ExamStudent_RefusedStart_KeepsThePath()
+    {
+        _lessons.Setup(l => l.GetPathAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(Path());
+        _quizzes.Setup(s => s.FindExamAsync("ABC123")).ReturnsAsync(Entry(30));
+        _quizzes.Setup(s => s.StartExamAsync("ABC123", "Иван", "5", It.IsAny<IReadOnlyCollection<Guid>>()))
+            .ReturnsAsync(ServiceResult<QuizAttempt>.Failure(ServiceError.Conflict, "зает номер"));
+
+        var view = Assert.IsType<ViewResult>(await Quizzes().ExamStudent(
+            new ExamEntryViewModel { Code = "ABC123", StudentName = "Иван", StudentNumber = "5", Lesson = 7, LessonExam = 30 }, _lessons.Object));
+
+        Assert.Equal(4, Assert.IsType<LessonPathBarModel>(view.ViewData["LessonPath"]).Current);
+    }
+
+    [Fact]
+    public async Task ExamDetails_FromALesson_ShowsItsPathToTheTeacher()
+    {
+        var exams = new Mock<SchoolLibrary.Services.Exams.IExamAssignmentService>();
+        var exam = new ExamAssignment { Id = 30, Code = "ABC123", Quiz = new Quiz { Title = "Изпит" }, SchoolClass = new SchoolClass { Name = "5А", OwnerId = "t1" } };
+        exams.Setup(s => s.GetResultsAsync(30, "t1", false, 1, It.IsAny<int>())).ReturnsAsync(ServiceResult<SchoolLibrary.Services.Exams.ExamResults>.Success(
+            new SchoolLibrary.Services.Exams.ExamResults(exam, new PagedResult<QuizAttempt>(new List<QuizAttempt>(), 0, 1, 50))));
+        var scales = new Mock<SchoolLibrary.Services.Exams.IGradeScaleService>();
+        scales.Setup(s => s.GetForOwnerAsync(It.IsAny<string?>())).ReturnsAsync(new List<SchoolLibrary.Services.Exams.GradeScaleListItem>());
+        _lessons.Setup(l => l.GetPathAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(Path(canEdit: true));
+        ExamsController Controller() => new ExamsController(Mock.Of<SchoolLibrary.Services.Exams.ISchoolClassService>(), exams.Object, scales.Object)
+            .WithUser("t1", new[] { SchoolLibrary.Data.Constants.Roles.Teacher });
+
+        ExamDetailsViewModel Model(IActionResult r) => Assert.IsType<ExamDetailsViewModel>(Assert.IsType<ViewResult>(r).Model);
+
+        Assert.Equal(4, Model(await Controller().Details(30, lesson: 7, lessons: _lessons.Object)).LessonPath!.Current);
+        Assert.Null(Model(await Controller().Details(30, lessons: _lessons.Object)).LessonPath);
     }
 
     // ---------- resource opened from a lesson ----------

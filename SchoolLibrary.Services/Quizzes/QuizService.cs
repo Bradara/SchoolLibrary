@@ -502,7 +502,8 @@ public class QuizService : IQuizService
         if (assignment != null)
         {
             return ServiceResult<ExamEntry>.Success(new ExamEntry(
-                normalizedCode, assignment.Quiz.Title, assignment.SchoolClass.Name, assignment.TimeLimitMinutes, assignment.IsOpen));
+                normalizedCode, assignment.Quiz.Title, assignment.SchoolClass.Name, assignment.TimeLimitMinutes, assignment.IsOpen,
+                assignment.Id));
         }
 
         var quiz = await _context.Quizzes.AsNoTracking()

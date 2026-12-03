@@ -75,6 +75,9 @@ public class ExamDetailsViewModel
     public ExamResults Results { get; set; } = null!;
 
     public ExamSettingsViewModel Settings { get; set; } = new();
+
+    /// <summary>The path of the lesson the teacher came from, when the exam is one of its steps.</summary>
+    public LessonPathBarModel? LessonPath { get; set; }
 }
 
 /// <summary>The unfinished attempts of a class exam as the teacher watches them, and when the page was made.</summary>

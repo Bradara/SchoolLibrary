@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Exams;
+using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Quizzes;
+using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
 
 namespace SchoolLibrary.Controllers
@@ -178,8 +180,9 @@ namespace SchoolLibrary.Controllers
             return RedirectToAction(nameof(Details), new { id = result.Value.Id });
         }
 
-        // GET: Exams/Details/5 — the exam's code, state, settings and results
-        public async Task<IActionResult> Details(int id, int page = 1)
+        // GET: Exams/Details/5?lesson=3 — the exam's code, state, settings and results (with the lesson's path
+        // when the teacher opened it from a lesson)
+        public async Task<IActionResult> Details(int id, int page = 1, int? lesson = null, [FromServices] ILessonService? lessons = null)
         {
             var result = await _exams.GetResultsAsync(id, CurrentUserId, IsAdministrator, page);
             if (result.Error == ServiceError.NotFound)
@@ -196,6 +199,9 @@ namespace SchoolLibrary.Controllers
             return View(new ExamDetailsViewModel
             {
                 Results = result.Value,
+                LessonPath = lessons != null && lesson > 0
+                    ? LessonPathBarModel.ForStep(await lessons.GetPathAsync(lesson.Value, ResourceViewer.For(User)), LessonStepKind.Exam, id)
+                    : null,
                 Settings = new ExamSettingsViewModel
                 {
                     TimeLimitMinutes = exam.TimeLimitMinutes,

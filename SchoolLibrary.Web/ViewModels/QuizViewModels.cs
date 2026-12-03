@@ -371,6 +371,12 @@ public class ExamCodeViewModel
     [StringLength(12, ErrorMessage = "Кодът е най-много 12 символа")]
     [Display(Name = "Код на изпита")]
     public string Code { get; set; } = string.Empty;
+
+    /// <summary>The lesson the student came from (its path is shown above the form), or null.</summary>
+    public int? Lesson { get; set; }
+
+    /// <summary>The class exam of that lesson's step; the path stays only while the code typed is this exam's.</summary>
+    public int? LessonExam { get; set; }
 }
 
 /// <summary>
@@ -396,6 +402,11 @@ public class ExamEntryViewModel
     /// <summary>The exam behind the code (for display); null until it is looked up.</summary>
     [BindNever]
     public ExamEntry? Exam { get; set; }
+
+    /// <summary>As on the code step: the lesson the student came from and the exam of its step.</summary>
+    public int? Lesson { get; set; }
+
+    public int? LessonExam { get; set; }
 }
 
 /// <summary>

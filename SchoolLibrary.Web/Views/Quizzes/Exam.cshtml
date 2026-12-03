@@ -2,15 +2,41 @@
 
 @{
     ViewData["Title"] = "Изпит по код";
+    var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
+    var step = lessonPath?.CurrentStep;
+}
+
+@if (lessonPath != null)
+{
+    <partial name="_LessonPath" model="lessonPath" />
 }
 
 <div class="row justify-content-center">
     <div class="col-md-6 col-lg-5">
         <h1 class="h3 mb-3"><i class="bi bi-stopwatch"></i> Изпит по код</h1>
+        @if (step != null)
+        {
+            @* The lesson tells which exam this is, never its code: the teacher gives the code in class *@
+            <p class="mb-2">
+                <strong>@step.Title</strong>
+                @if (step.ClassName != null)
+                {
+                    <span class="text-body-secondary">· клас @step.ClassName</span>
+                }
+            </p>
+            @if (step.IsClosed)
+            {
+                <div class="alert alert-secondary py-2">
+                    Изпитът е приключил. Ако си го решавал, въведи кода, за да видиш резултата си.
+                </div>
+            }
+        }
         <p class="text-body-secondary">Въведи кода, който учителят ти даде. След това ще въведеш името и номера си в класа.</p>
 
         <form method="post" asp-action="Exam">
             <div asp-validation-summary="All" class="text-danger small mb-2"></div>
+            <input type="hidden" asp-for="Lesson" />
+            <input type="hidden" asp-for="LessonExam" />
 
             <div class="mb-3">
                 <label asp-for="Code" class="form-label"></label>

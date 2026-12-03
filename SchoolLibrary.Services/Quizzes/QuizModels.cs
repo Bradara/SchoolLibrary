@@ -198,8 +198,11 @@ public record QuizReview(Quiz Quiz, PagedResult<QuizAttempt> Attempts);
 /// <summary>
 /// The exam behind a code, for the second entry step (name and number). <paramref name="ClassName"/> is
 /// null for an exam-mode quiz; <paramref name="IsOpen"/> is false when a class exam accepts no new attempts.
+/// <paramref name="ExamAssignmentId"/> is the class exam's id (null for an exam-mode quiz), so a lesson can tell
+/// whether the code typed is the one of its step.
 /// </summary>
-public record ExamEntry(string Code, string Title, string? ClassName, int? TimeLimitMinutes, bool IsOpen);
+public record ExamEntry(string Code, string Title, string? ClassName, int? TimeLimitMinutes, bool IsOpen,
+    int? ExamAssignmentId = null);
 
 /// <summary>Proctoring state after a student left the exam: the leave count and whether to submit now.</summary>
 public record ProctorStatus(int LeaveCount, bool Flagged, bool ShouldSubmit);

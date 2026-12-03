@@ -98,6 +98,35 @@ namespace SchoolLibrary.Controllers
             }
         }
 
+        // The lesson's path bar on the exam entry pages, only if the class exam is a step of that lesson
+        private async Task<bool> SetExamLessonPathAsync(int? lessonId, int? examId, ILessonService? lessons)
+        {
+            if (lessons == null || lessonId is not int id || id <= 0 || examId is not int exam)
+            {
+                return false;
+            }
+
+            var bar = LessonPathBarModel.ForStep(await lessons.GetPathAsync(id, ResourceViewer.For(User)), LessonStepKind.Exam, exam);
+            ViewData["LessonPath"] = bar;
+            return bar != null;
+        }
+
+        // The second step keeps the path only while the code typed is the one of the lesson's exam
+        // (another code leads to another exam, which is not a stop of this lesson)
+        private async Task KeepExamLessonPathAsync(ExamEntryViewModel entry, int? lessonId, int? examId, ILessonService? lessons)
+        {
+            if (examId == null || entry.Exam?.ExamAssignmentId != examId)
+            {
+                return;
+            }
+
+            if (await SetExamLessonPathAsync(lessonId, examId, lessons))
+            {
+                entry.Lesson = lessonId;
+                entry.LessonExam = examId;
+            }
+        }
+
         // POST: Quizzes/CheckCode/5 — "Провери" on a code question while practising (fetch); nothing is stored
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -139,34 +168,49 @@ namespace SchoolLibrary.Controllers
             });
         }
 
-        // GET: Quizzes/Exam — step 1: enter the exam code
+        // GET: Quizzes/Exam?lesson=3&exam=5 — step 1: enter the exam code. Opened from a lesson, the lesson's
+        // path is shown above the form; the code itself is never part of the lesson.
         [HttpGet]
-        public IActionResult Exam() => View(new ExamCodeViewModel());
+        public async Task<IActionResult> Exam(int? lesson = null, int? exam = null, [FromServices] ILessonService? lessons = null)
+        {
+            var vm = new ExamCodeViewModel();
+            if (await SetExamLessonPathAsync(lesson, exam, lessons))
+            {
+                vm.Lesson = lesson;
+                vm.LessonExam = exam;
+            }
+
+            return View(vm);
+        }
 
         // POST: Quizzes/Exam — check the code, then ask for the name and number (step 2)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Exam(ExamCodeViewModel vm)
+        public async Task<IActionResult> Exam(ExamCodeViewModel vm, [FromServices] ILessonService? lessons = null)
         {
             if (!ModelState.IsValid)
             {
+                await SetExamLessonPathAsync(vm.Lesson, vm.LessonExam, lessons);
                 return View(vm);
             }
 
             var found = await _quizzes.FindExamAsync(vm.Code);
             if (!found.Succeeded)
             {
+                await SetExamLessonPathAsync(vm.Lesson, vm.LessonExam, lessons);
                 ModelState.AddModelError(string.Empty, found.Message!);
                 return View(vm);
             }
 
-            return View(nameof(ExamStudent), new ExamEntryViewModel { Code = found.Value!.Code, Exam = found.Value });
+            var entry = new ExamEntryViewModel { Code = found.Value!.Code, Exam = found.Value };
+            await KeepExamLessonPathAsync(entry, vm.Lesson, vm.LessonExam, lessons);
+            return View(nameof(ExamStudent), entry);
         }
 
         // POST: Quizzes/ExamStudent — step 2: start (or resume) the exam, or open a submitted one's result
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ExamStudent(ExamEntryViewModel vm)
+        public async Task<IActionResult> ExamStudent(ExamEntryViewModel vm, [FromServices] ILessonService? lessons = null)
         {
             var found = await _quizzes.FindExamAsync(vm.Code);
             if (!found.Succeeded)
@@ -179,6 +223,7 @@ namespace SchoolLibrary.Controllers
             vm.Exam = found.Value;
             if (!ModelState.IsValid)
             {
+                await KeepExamLessonPathAsync(vm, vm.Lesson, vm.LessonExam, lessons);
                 return View(vm);
             }
 
@@ -187,6 +232,7 @@ namespace SchoolLibrary.Controllers
                 ExamDeviceCookie.Read(Request));
             if (!result.Succeeded)
             {
+                await KeepExamLessonPathAsync(vm, vm.Lesson, vm.LessonExam, lessons);
                 ModelState.AddModelError(string.Empty, result.Message!);
                 return View(vm);
             }

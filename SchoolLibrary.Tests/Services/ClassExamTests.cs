@@ -45,7 +45,7 @@ public class ClassExamTests
         var result = await s.Quizzes.FindExamAsync("  " + s.Exam.Code.ToLower() + " ");
 
         Assert.True(result.Succeeded);
-        Assert.Equal(new ExamEntry(s.Exam.Code, "Дроби", "5А", 15, true), result.Value);
+        Assert.Equal(new ExamEntry(s.Exam.Code, "Дроби", "5А", 15, true, s.Exam.Id), result.Value);
     }
 
     [Fact]

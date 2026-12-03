@@ -99,9 +99,9 @@ public class QuizzesControllerTests
         => new(code, "Изпит по дроби", className, 30, open);
 
     [Fact]
-    public void Exam_Get_ShowsAnEmptyCodeForm()
+    public async Task Exam_Get_ShowsAnEmptyCodeForm()
     {
-        var model = Assert.IsType<ExamCodeViewModel>(Assert.IsType<ViewResult>(Controller().Exam()).Model);
+        var model = Assert.IsType<ExamCodeViewModel>(Assert.IsType<ViewResult>(await Controller().Exam()).Model);
         Assert.Equal(string.Empty, model.Code);
     }
 

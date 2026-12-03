@@ -17,6 +17,11 @@
     </ol>
 </nav>
 
+@if (Model.LessonPath != null)
+{
+    <partial name="_LessonPath" model="Model.LessonPath" />
+}
+
 <partial name="_MessagePartial" />
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
