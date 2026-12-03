@@ -42,7 +42,7 @@ public class DescriptionQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
 
         // Even when options and points are sent, a description keeps neither
         var input = new QuestionInput("Указания", new[] { "а", "б" }, 0, 5, QuestionType.Description);
@@ -60,7 +60,7 @@ public class DescriptionQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, QuestionInput.Description("Указания"), Owner, false);
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2?", new[] { "4", "5" }, 0), Owner, false);
 

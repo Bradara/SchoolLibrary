@@ -291,7 +291,7 @@ public class ShortAnswerQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
 
         await service.AddQuestionAsync(quiz.Id, QuestionInput.ShortAnswer("Формула?", new[] { "H2O" }, true, 2), Owner, false);
 
@@ -307,7 +307,7 @@ public class ShortAnswerQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
         var question = (await service.AddQuestionAsync(quiz.Id, QuestionInput.ShortAnswer("Формула?", new[] { "H2O" }, true), Owner, false)).Value!;
 
         await service.UpdateQuestionAsync(question.Id, new QuestionInput("Формула?", new[] { "H2O", "CO2" }, 0), Owner, false);
@@ -320,7 +320,7 @@ public class ShortAnswerQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, QuestionInput.ShortAnswer("Столица?", new[] { "София" }, false, 2), Owner, false);
         await service.AddQuestionAsync(quiz.Id, QuestionInput.ShortAnswer("Най-дълга река?", new[] { "Дунав" }), Owner, false);
         await service.SetPublishedAsync(quiz.Id, true, Owner, false);

@@ -238,7 +238,7 @@ public class NumericalQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
 
         await service.AddQuestionAsync(quiz.Id,
             QuestionInput.Numerical("π?", new[] { "3,14", " 1 000 ", "*" }, new decimal?[] { 0.01m, 0m, 0m }, 2), Owner, false);
@@ -255,7 +255,7 @@ public class NumericalQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
 
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2?", new[] { "4", "5" }, 0), Owner, false);
 
@@ -267,7 +267,7 @@ public class NumericalQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, QuestionInput.Numerical("π?", new[] { "3,14" }, new decimal?[] { 0.01m }, 2), Owner, false);
         await service.SetPublishedAsync(quiz.Id, true, Owner, false);
         var exam = (await service.GetByIdAsync(quiz.Id))!;

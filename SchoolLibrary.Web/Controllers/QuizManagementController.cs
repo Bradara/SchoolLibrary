@@ -400,7 +400,7 @@ namespace SchoolLibrary.Controllers
         }
 
         private static QuizInput ToInput(QuizFormViewModel vm) =>
-            new(vm.Title, vm.Description, vm.Mode, vm.TimeLimitMinutes, null, vm.MaxLeaves,
+            new(vm.Title, vm.Description, vm.Mode, vm.TimeLimitMinutes, vm.MaxLeaves,
                 vm.ShuffleQuestions, vm.ShuffleOptions, vm.OneQuestionPerPage);
 
         // Shared handling for adding/deleting a question: map the outcome to a response

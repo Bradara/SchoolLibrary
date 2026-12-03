@@ -238,7 +238,7 @@ public class CodeQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Програмиране", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Програмиране", null, QuizMode.Practice, null), Owner)).Value!;
 
         var added = await service.AddQuestionAsync(quiz.Id, Input(), Owner, false);
         Assert.True(added.Succeeded);

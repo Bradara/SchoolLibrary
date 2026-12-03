@@ -151,11 +151,6 @@ public class QuizService : IQuizService
             return ServiceResult<Quiz>.Failure(ServiceError.Invalid, validation);
         }
 
-        if (input.ResourceId is int resourceId && !await _context.Resources.AnyAsync(r => r.Id == resourceId))
-        {
-            return ServiceResult<Quiz>.Failure(ServiceError.NotFound, "Избраният урок не е намерен.");
-        }
-
         var quiz = new Quiz
         {
             Title = input.Title.Trim(),
@@ -166,7 +161,6 @@ public class QuizService : IQuizService
             ShuffleQuestions = input.ShuffleQuestions,
             ShuffleOptions = input.ShuffleOptions,
             OneQuestionPerPage = input.OneQuestionPerPage,
-            ResourceId = input.ResourceId,
             OwnerId = ownerId,
             IsPublished = false,
             CreatedOn = DateTime.UtcNow,
@@ -198,11 +192,6 @@ public class QuizService : IQuizService
             return ServiceResult<Quiz>.Failure(ServiceError.Invalid, validation);
         }
 
-        if (input.ResourceId is int resourceId && !await _context.Resources.AnyAsync(r => r.Id == resourceId))
-        {
-            return ServiceResult<Quiz>.Failure(ServiceError.NotFound, "Избраният урок не е намерен.");
-        }
-
         // Changing the mode once students have solved it would clear the code or the timer under them
         if (input.Mode != quiz.Mode && await HasAttemptsAsync(quiz.Id))
         {
@@ -212,7 +201,6 @@ public class QuizService : IQuizService
 
         quiz.Title = input.Title.Trim();
         quiz.Description = Clean(input.Description);
-        quiz.ResourceId = input.ResourceId;
         quiz.Mode = input.Mode;
         quiz.ShuffleQuestions = input.ShuffleQuestions;
         quiz.ShuffleOptions = input.ShuffleOptions;

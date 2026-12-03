@@ -11,11 +11,11 @@ public class QuizServiceTests
     private const string Other = "teacher-2";
     private const string Alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-    private static QuizInput Practice(string title = "Упражнение", int? resourceId = null)
-        => new(title, null, QuizMode.Practice, null, resourceId);
+    private static QuizInput Practice(string title = "Упражнение")
+        => new(title, null, QuizMode.Practice, null);
 
     private static QuizInput Exam(string title = "Изпит", int? minutes = 30)
-        => new(title, null, QuizMode.Exam, minutes, null);
+        => new(title, null, QuizMode.Exam, minutes);
 
     private static QuestionInput Question(string text = "2 + 2 = ?", int correct = 0, params string[] options)
         => new(text, options.Length > 0 ? options : new[] { "4", "5" }, correct);
@@ -28,7 +28,7 @@ public class QuizServiceTests
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
 
-        var result = await service.CreateAsync(new QuizInput("  Дроби  ", "  описание  ", QuizMode.Practice, null, null), Owner);
+        var result = await service.CreateAsync(new QuizInput("  Дроби  ", "  описание  ", QuizMode.Practice, null), Owner);
 
         Assert.True(result.Succeeded);
         var quiz = result.Value!;
@@ -78,7 +78,7 @@ public class QuizServiceTests
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
 
-        var result = await service.CreateAsync(new QuizInput("Тест", null, QuizMode.Practice, 30, null), Owner);
+        var result = await service.CreateAsync(new QuizInput("Тест", null, QuizMode.Practice, 30), Owner);
 
         Assert.True(result.Succeeded);
         Assert.Null(result.Value!.TimeLimitMinutes);
@@ -143,32 +143,6 @@ public class QuizServiceTests
 
         Assert.True(result.Succeeded);
         Assert.Null(result.Value!.TimeLimitMinutes);
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithMissingResource_FailsAsNotFound()
-    {
-        using var context = TestDbContextFactory.Create();
-        var service = new QuizService(context, new QuizItemService(context));
-
-        var result = await service.CreateAsync(Practice(resourceId: 999), Owner);
-
-        Assert.Equal(ServiceError.NotFound, result.Error);
-    }
-
-    [Fact]
-    public async Task CreateAsync_WithExistingResource_LinksIt()
-    {
-        using var context = TestDbContextFactory.Create();
-        var resource = new Resource { Title = "Урок", Author = "x", Url = "https://e.com/1" };
-        context.Resources.Add(resource);
-        await context.SaveChangesAsync();
-        var service = new QuizService(context, new QuizItemService(context));
-
-        var result = await service.CreateAsync(Practice(resourceId: resource.Id), Owner);
-
-        Assert.True(result.Succeeded);
-        Assert.Equal(resource.Id, result.Value!.ResourceId);
     }
 
     // ---------- UpdateAsync ----------

@@ -41,7 +41,7 @@ public class CodeCheckTests
         Data.ApplicationDbContext context, QuizMode mode, Mock<ICodeRunner> runner, int penalty = 10, CodeGradingSignal? queue = null)
     {
         var service = new QuizService(context, new QuizItemService(context), new CodeGrader(runner.Object), queue);
-        var quiz = (await service.CreateAsync(new QuizInput("Програмиране", null, mode, mode == QuizMode.Exam ? 30 : null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Програмиране", null, mode, mode == QuizMode.Exam ? 30 : null), Owner)).Value!;
         var choice = (await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2 = ?", new[] { "4", "5" }, 0), Owner, false)).Value!;
         var code = (await service.AddQuestionAsync(quiz.Id, QuestionInput.CodeQuestion("Сбор", CodeLanguages.Python, Tests,
             points: 4, checkPenaltyPercent: penalty), Owner, false)).Value!;

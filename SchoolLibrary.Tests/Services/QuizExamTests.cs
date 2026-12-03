@@ -12,7 +12,7 @@ public class QuizExamTests
 
     private static async Task<Quiz> PublishedExamAsync(QuizService service, int minutes = 30, int questions = 2)
     {
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, minutes, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, minutes), Owner)).Value!;
         for (var i = 0; i < questions; i++)
         {
             await service.AddQuestionAsync(quiz.Id, new QuestionInput("Въпрос " + i, new[] { "верен", "грешен" }, 0), Owner, false);
@@ -59,7 +59,7 @@ public class QuizExamTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var exam = (await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var exam = (await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Exam, 30), Owner)).Value!;
         await service.AddQuestionAsync(exam.Id, new QuestionInput("В", new[] { "а", "б" }, 0), Owner, false);
         // not published
 
@@ -454,7 +454,7 @@ public class QuizExamTests
 
     private static async Task<Quiz> PublishedExamWithLeavesAsync(QuizService service, int? maxLeaves)
     {
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null, maxLeaves), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, maxLeaves), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("В", new[] { "верен", "грешен" }, 0), Owner, false);
         await service.SetPublishedAsync(quiz.Id, true, Owner, false);
         return quiz;
@@ -466,7 +466,7 @@ public class QuizExamTests
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
 
-        var result = await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null, MaxLeaves: 2), Owner);
+        var result = await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, MaxLeaves: 2), Owner);
 
         Assert.Equal(2, result.Value!.MaxLeaves);
     }
@@ -477,7 +477,7 @@ public class QuizExamTests
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
 
-        var result = await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null, MaxLeaves: 2), Owner);
+        var result = await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, MaxLeaves: 2), Owner);
 
         Assert.Null(result.Value!.MaxLeaves);
     }
@@ -490,7 +490,7 @@ public class QuizExamTests
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
 
-        var result = await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null, leaves), Owner);
+        var result = await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, leaves), Owner);
 
         Assert.Equal(ServiceError.Invalid, result.Error);
     }
@@ -574,7 +574,7 @@ public class QuizExamTests
     // A published exam whose questions come from a "draw N random from a section" item
     private static async Task<Quiz> ItemBasedExamAsync(QuizService service, SchoolLibrary.Data.ApplicationDbContext context, int poolSize, int pick)
     {
-        var exam = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var exam = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
 
         var section = new Section { Name = "Раздел", OwnerId = Owner, CreatedOn = DateTime.UtcNow };
         context.Sections.Add(section);
@@ -636,7 +636,7 @@ public class QuizExamTests
 
     private static async Task<Quiz> PublishedExamWithSixOptionsAsync(QuizService service, bool shuffleOptions)
     {
-        var input = new QuizInput("Изпит", null, QuizMode.Exam, 30, null, null, ShuffleQuestions: false, ShuffleOptions: shuffleOptions);
+        var input = new QuizInput("Изпит", null, QuizMode.Exam, 30, null, ShuffleQuestions: false, ShuffleOptions: shuffleOptions);
         var quiz = (await service.CreateAsync(input, Owner)).Value!;
         for (var i = 0; i < 5; i++)
         {
@@ -700,9 +700,9 @@ public class QuizExamTests
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
 
-        var defaults = (await service.CreateAsync(new QuizInput("А", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var defaults = (await service.CreateAsync(new QuizInput("А", null, QuizMode.Practice, null), Owner)).Value!;
         var off = (await service.CreateAsync(
-            new QuizInput("Б", null, QuizMode.Practice, null, null, ShuffleQuestions: false, ShuffleOptions: false), Owner)).Value!;
+            new QuizInput("Б", null, QuizMode.Practice, null, ShuffleQuestions: false, ShuffleOptions: false), Owner)).Value!;
 
         Assert.True(defaults.ShuffleQuestions);
         Assert.True(defaults.ShuffleOptions);
@@ -715,10 +715,10 @@ public class QuizExamTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("А", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("А", null, QuizMode.Practice, null), Owner)).Value!;
 
         var result = await service.UpdateAsync(quiz.Id,
-            new QuizInput("А", null, QuizMode.Practice, null, null, ShuffleQuestions: false, ShuffleOptions: true), Owner, false);
+            new QuizInput("А", null, QuizMode.Practice, null, ShuffleQuestions: false, ShuffleOptions: true), Owner, false);
 
         Assert.True(result.Succeeded);
         Assert.False(result.Value!.ShuffleQuestions);

@@ -180,7 +180,7 @@ public class QuizSolvingTests
 
     private static async Task<Quiz> PublishedPracticeAsync(QuizService service, int questions = 2)
     {
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
         for (var i = 0; i < questions; i++)
         {
             await service.AddQuestionAsync(quiz.Id, new QuestionInput("Въпрос " + i, new[] { "верен", "грешен" }, 0), Owner, false);
@@ -209,7 +209,7 @@ public class QuizSolvingTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Practice, null), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("В", new[] { "а", "б" }, 0), Owner, false);
         // not published
 
@@ -221,7 +221,7 @@ public class QuizSolvingTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("В", new[] { "а", "б" }, 0), Owner, false);
         await service.SetPublishedAsync(quiz.Id, true, Owner, false);
 
@@ -263,7 +263,7 @@ public class QuizSolvingTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Practice, null), Owner)).Value!;
 
         var result = await service.GradePracticeAsync(quiz.Id, new List<int>(), new Dictionary<int, SubmittedAnswer>());
 
@@ -275,7 +275,7 @@ public class QuizSolvingTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
 
         var section = new Section { Name = "Раздел", OwnerId = Owner, CreatedOn = DateTime.UtcNow };
         context.Sections.Add(section);
@@ -314,8 +314,8 @@ public class QuizSolvingTests
         var published = await PublishedPracticeAsync(service, questions: 3);
 
         // an unpublished practice quiz and a published exam must not appear
-        await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Practice, null, null), Owner);
-        var exam = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        await service.CreateAsync(new QuizInput("Чернова", null, QuizMode.Practice, null), Owner);
+        var exam = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         await service.AddQuestionAsync(exam.Id, new QuestionInput("В", new[] { "а", "б" }, 0), Owner, false);
         await service.SetPublishedAsync(exam.Id, true, Owner, false);
 
@@ -333,7 +333,7 @@ public class QuizSolvingTests
         var service = new QuizService(context, new QuizItemService(context));
         foreach (var title in new[] { "Веднъж", "Алфа", "Бета" })
         {
-            var quiz = (await service.CreateAsync(new QuizInput(title, null, QuizMode.Practice, null, null), Owner)).Value!;
+            var quiz = (await service.CreateAsync(new QuizInput(title, null, QuizMode.Practice, null), Owner)).Value!;
             await service.AddQuestionAsync(quiz.Id, new QuestionInput("В", new[] { "а", "б" }, 0), Owner, false);
             await service.SetPublishedAsync(quiz.Id, true, Owner, false);
         }

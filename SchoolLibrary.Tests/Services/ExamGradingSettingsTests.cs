@@ -21,7 +21,7 @@ public class ExamGradingSettingsTests
     {
         var context = TestDbContextFactory.Create();
         var quizzes = new QuizService(context, new QuizItemService(context));
-        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, QuizMode.Practice, null), Owner)).Value!;
         for (var i = 0; i < 4; i++)
         {
             await quizzes.AddQuestionAsync(quiz.Id, new QuestionInput("Въпрос " + i, new[] { "верен", "грешен" }, 0), Owner, false);

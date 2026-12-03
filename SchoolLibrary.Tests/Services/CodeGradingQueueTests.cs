@@ -32,7 +32,7 @@ public class CodeGradingQueueTests
         Data.ApplicationDbContext context, Mock<ICodeRunner> runner, CodeGradingSignal signal)
     {
         var service = new QuizService(context, new QuizItemService(context), new CodeGrader(runner.Object), signal);
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         var choice = (await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2 = ?", new[] { "4", "5" }, 0), Owner, false)).Value!;
         var code = (await service.AddQuestionAsync(quiz.Id, QuestionInput.CodeQuestion("Сбор", CodeLanguages.Python,
             new[] { new CodeTestInput("2 3", "5"), new CodeTestInput("-10 4", "-6") }, points: 4), Owner, false)).Value!;

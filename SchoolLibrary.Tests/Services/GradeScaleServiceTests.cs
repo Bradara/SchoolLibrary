@@ -20,7 +20,7 @@ public class GradeScaleServiceTests
     private static async Task UseInAnExamAsync(ApplicationDbContext context, int scaleId)
     {
         var quizzes = new QuizService(context, new QuizItemService(context));
-        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, QuizMode.Practice, null), Owner)).Value!;
         await quizzes.AddQuestionAsync(quiz.Id, new QuestionInput("1/2 + 1/2 = ?", new[] { "1", "2" }, 0), Owner, false);
         var schoolClass = (await new SchoolClassService(context).CreateAsync("5А", Owner)).Value!;
         var exam = (await new ExamAssignmentService(context).CreateAsync(

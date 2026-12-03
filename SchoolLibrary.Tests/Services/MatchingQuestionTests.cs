@@ -356,7 +356,7 @@ public class MatchingQuestionTests
     private static async Task<(QuizService Service, Quiz Exam)> ExamAsync(Data.ApplicationDbContext context)
     {
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, QuestionInput.Matching("Свържи:",
             new[] { ("Желязо", "метал"), ("Мед", "метал"), ("Сяра", "неметал"), ("", "благороден газ") }, 3), Owner, false);
         await service.SetPublishedAsync(quiz.Id, true, Owner, false);
@@ -380,7 +380,7 @@ public class MatchingQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
 
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2?", new[] { "4", "5" }, 0), Owner, false);
 

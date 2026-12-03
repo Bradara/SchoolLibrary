@@ -87,7 +87,7 @@ public class ExamDraftTests
     private static async Task<Started> StartAsync(Data.ApplicationDbContext context, int? minutes = 30)
     {
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, minutes, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, minutes), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2 = ?", new[] { "4", "5" }, 0), Owner, false);
         await service.SetPublishedAsync(quiz.Id, true, Owner, false);
         var attempt = (await service.StartExamAsync(quiz.Code!, "Иван", "1")).Value!;

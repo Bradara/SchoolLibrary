@@ -18,7 +18,7 @@ public class ExamAssignmentServiceTests
     {
         var context = TestDbContextFactory.Create();
         var quizzes = new QuizService(context, new QuizItemService(context));
-        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, mode, mode == QuizMode.Exam ? 30 : null, null), owner)).Value!;
+        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, mode, mode == QuizMode.Exam ? 30 : null), owner)).Value!;
         for (var i = 0; i < questions; i++)
         {
             await quizzes.AddQuestionAsync(quiz.Id, new QuestionInput("Въпрос " + i, new[] { "верен", "грешен" }, 0), owner, false);
@@ -213,8 +213,8 @@ public class ExamAssignmentServiceTests
     {
         var s = await ArrangeAsync();
         using var _ = s.Context;
-        await s.Quizzes.CreateAsync(new QuizInput("Празен", null, QuizMode.Practice, null, null), Owner);
-        var exam = (await s.Quizzes.CreateAsync(new QuizInput("Стар изпит", null, QuizMode.Exam, 10, null), Owner)).Value!;
+        await s.Quizzes.CreateAsync(new QuizInput("Празен", null, QuizMode.Practice, null), Owner);
+        var exam = (await s.Quizzes.CreateAsync(new QuizInput("Стар изпит", null, QuizMode.Exam, 10), Owner)).Value!;
         await s.Quizzes.AddQuestionAsync(exam.Id, new QuestionInput("В", new[] { "а", "б" }, 0), Owner, false);
 
         var quizzes = await s.Exams.GetAssignableQuizzesAsync(Owner);

@@ -35,7 +35,7 @@ public class CodeSolvingTests
     // A published quiz with a single-choice question and a code question worth 4 points
     private static async Task<(Quiz Quiz, Question Choice, Question Code)> QuizAsync(QuizService service, QuizMode mode)
     {
-        var quiz = (await service.CreateAsync(new QuizInput("Програмиране", null, mode, mode == QuizMode.Exam ? 30 : null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Програмиране", null, mode, mode == QuizMode.Exam ? 30 : null), Owner)).Value!;
         var choice = (await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2 = ?", new[] { "4", "5" }, 0), Owner, false)).Value!;
         var code = (await service.AddQuestionAsync(quiz.Id,
             QuestionInput.CodeQuestion("Сбор на две числа", CodeLanguages.Python, Tests, points: 4), Owner, false)).Value!;
@@ -167,7 +167,7 @@ public class CodeSolvingTests
     {
         using var context = TestDbContextFactory.Create();
         var service = Service(context, Runner("5", "0"));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         var code = (await service.AddQuestionAsync(quiz.Id,
             QuestionInput.CodeQuestion("Сбор", CodeLanguages.CSharp, Tests, allOrNothing: false, points: 4), Owner, false)).Value!;
         await service.SetPublishedAsync(quiz.Id, true, Owner, false);

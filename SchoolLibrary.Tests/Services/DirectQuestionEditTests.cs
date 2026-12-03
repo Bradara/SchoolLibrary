@@ -18,7 +18,7 @@ public class DirectQuestionEditTests
     private static async Task<(QuizService Service, Quiz Quiz)> QuizAsync(Data.ApplicationDbContext context)
     {
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         return (service, quiz);
     }
 

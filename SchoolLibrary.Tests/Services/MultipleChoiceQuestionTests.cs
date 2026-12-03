@@ -219,7 +219,7 @@ public class MultipleChoiceQuestionTests
     private static async Task<(QuizService Service, Quiz Quiz)> ExamWithMultipleChoiceAsync(Data.ApplicationDbContext context)
     {
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Изпит", null, QuizMode.Exam, 30), Owner)).Value!;
         await service.AddQuestionAsync(quiz.Id,
             QuestionInput.MultipleChoice("Кои са прости?", new[] { "2", "3", "4", "6" }, new[] { 0, 1 }, 4), Owner, false);
         await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2?", new[] { "4", "5" }, 0), Owner, false);

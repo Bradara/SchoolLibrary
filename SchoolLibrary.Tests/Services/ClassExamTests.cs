@@ -19,7 +19,7 @@ public class ClassExamTests
     {
         var context = TestDbContextFactory.Create();
         var quizzes = new QuizService(context, new QuizItemService(context));
-        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await quizzes.CreateAsync(new QuizInput("Дроби", null, QuizMode.Practice, null), Owner)).Value!;
         for (var i = 0; i < 2; i++)
         {
             await quizzes.AddQuestionAsync(quiz.Id, new QuestionInput("Въпрос " + i, new[] { "верен", "грешен" }, 0), Owner, false);
@@ -66,7 +66,7 @@ public class ClassExamTests
     {
         using var context = TestDbContextFactory.Create();
         var quizzes = new QuizService(context, new QuizItemService(context));
-        var quiz = (await quizzes.CreateAsync(new QuizInput("Стар", null, QuizMode.Exam, 20, null), Owner)).Value!;
+        var quiz = (await quizzes.CreateAsync(new QuizInput("Стар", null, QuizMode.Exam, 20), Owner)).Value!;
         await quizzes.AddQuestionAsync(quiz.Id, new QuestionInput("В", new[] { "а", "б" }, 0), Owner, false);
         await quizzes.SetPublishedAsync(quiz.Id, true, Owner, false);
 

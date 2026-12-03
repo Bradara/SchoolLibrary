@@ -66,7 +66,7 @@ public class TrueFalseQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
 
         var result = await service.AddQuestionAsync(quiz.Id, QuestionInput.TrueFalse("  Земята е плоска.  ", false, 2), Owner, false);
 
@@ -84,7 +84,7 @@ public class TrueFalseQuestionTests
     {
         using var context = TestDbContextFactory.Create();
         var service = new QuizService(context, new QuizItemService(context));
-        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null, null), Owner)).Value!;
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
         var question = (await service.AddQuestionAsync(quiz.Id, new QuestionInput("2 + 2?", new[] { "4", "5", "6" }, 0), Owner, false)).Value!;
 
         var toTrueFalse = await service.UpdateQuestionAsync(question.Id, QuestionInput.TrueFalse("2 + 2 = 4", true), Owner, false);
