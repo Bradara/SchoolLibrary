@@ -895,6 +895,47 @@ body.sl-maximized-open {
   background: var(--graph-color);
 }
 
+/* Geometric drawings (```geometry): the width (inline, from the drawing) shrinks on a narrow screen */
+.sl-geometry-svg.sl-graph-svg {
+  max-width: 100%;
+}
+
+.sl-geometry-svg .geo-line {
+  fill: none;
+  stroke: var(--graph-color);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sl-geometry-svg .geo-fill {
+  fill: var(--graph-color);
+  fill-opacity: .1;
+  stroke: none;
+}
+
+.sl-geometry-svg .geo-angle {
+  fill: #c2410c;
+  fill-opacity: .18;
+  stroke: #c2410c;
+  stroke-width: 1.5;
+}
+
+[data-bs-theme="dark"] .sl-geometry-svg .geo-angle {
+  fill: #fb923c;
+  stroke: #fb923c;
+}
+
+.sl-geometry-svg .point-label,
+.sl-geometry-svg .geo-label {
+  fill: var(--bs-body-color);
+  font-size: 14px;
+}
+
+.sl-geometry-svg .geo-label {
+  font-style: italic;
+}
+
 .sl-markdown .sl-graph-error {
   border: 1px solid var(--bs-danger-border-subtle);
   border-radius: .5rem;
