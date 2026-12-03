@@ -15,7 +15,24 @@
         <button type="button" class="btn btn-outline-secondary" data-md-action="link" title="Връзка (Ctrl+K)" aria-label="Връзка"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
         <button type="button" class="btn btn-outline-secondary" data-md-action="image" title="Картинка (може и с Ctrl+V или с пускане на файла в текста)" aria-label="Картинка"><i class="bi bi-image" aria-hidden="true"></i></button>
         <button type="button" class="btn btn-outline-secondary" data-md-action="table" title="Таблица" aria-label="Таблица"><i class="bi bi-table" aria-hidden="true"></i></button>
-        <button type="button" class="btn btn-outline-secondary" data-md-action="code" title="Код" aria-label="Код"><i class="bi bi-code-slash" aria-hidden="true"></i></button>
+        @* Code: a block in a language (colored on the server, MarkdownCode), without one, or code inside a line *@
+        <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Код" aria-label="Код"><i class="bi bi-code-slash" aria-hidden="true"></i></button>
+            <ul class="dropdown-menu">
+                <li><h6 class="dropdown-header">Блок с код</h6></li>
+                <li><button type="button" class="dropdown-item" data-md-code="csharp">C#</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="python">Python</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="java">Java</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="js">JavaScript</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="cpp">C++</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="sql">SQL</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="html">HTML</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="css">CSS</button></li>
+                <li><button type="button" class="dropdown-item" data-md-code="">Без оцветяване</button></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><button type="button" class="dropdown-item" data-md-action="code"><code>код</code> в реда</button></li>
+            </ul>
+        </div>
     </div>
     <div class="btn-group btn-group-sm" role="group" aria-label="Математика и схеми">
         <button type="button" class="btn btn-outline-primary" data-md-action="formula" title="Формула" aria-label="Формула">

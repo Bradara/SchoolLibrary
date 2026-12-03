@@ -80,6 +80,30 @@
             editor.focus();
         }
 
+        // A block of code in a language ("" = without one). A selected block gets the new language; other
+        // selected text becomes the block, on lines of its own; with nothing selected, a block is inserted
+        // with the word "код" selected, ready to be typed over.
+        function codeBlock(language) {
+            var fence = '```' + language;
+            var selected = editor.getSelection().replace(/\r\n/g, '\n');
+            var existing = /^```[^\n`]*\n([\s\S]*?)\n?```$/.exec(selected);
+
+            if (existing) {
+                editor.replaceSelection(fence + '\n' + existing[1] + '\n```', 'around');
+            } else if (selected) {
+                var from = editor.getCursor('from');
+                var to = editor.getCursor('to');
+                var before = from.ch > 0 ? '\n\n' : '';
+                var after = to.ch < editor.getLine(to.line).length ? '\n\n' : '';
+                editor.replaceSelection(before + fence + '\n' + selected.replace(/\n+$/, '') + '\n```' + after);
+            } else {
+                insertBlock(fence + '\nкод\n```');
+                var line = editor.getCursor().line - 1;
+                editor.setSelection({ line: line, ch: 0 }, { line: line, ch: 3 });
+            }
+            editor.focus();
+        }
+
         // ---------- toolbar ----------
 
         var actions = {
@@ -110,17 +134,8 @@
             table: function () {
                 insertBlock('| Колона 1 | Колона 2 | Колона 3 |\n|---|---|---|\n| | | |\n| | | |');
             },
-            code: function () {
-                var selected = editor.getSelection();
-                if (selected.indexOf('\n') >= 0) {
-                    editor.replaceSelection('```\n' + selected + '\n```');
-                    editor.focus();
-                } else if (selected) {
-                    wrap('`', '`', '');
-                } else {
-                    insertBlock('```\nкод\n```');
-                }
-            },
+            // Code inside a line: `код`
+            code: function () { wrap('`', '`', 'код'); },
             image: function () {
                 if (imageInput) {
                     imageInput.click();
@@ -219,6 +234,12 @@
             var button = event.target.closest('[data-md-action]');
             if (button && actions[button.dataset.mdAction]) {
                 actions[button.dataset.mdAction]();
+                return;
+            }
+
+            var code = event.target.closest('[data-md-code]');
+            if (code) {
+                codeBlock(code.dataset.mdCode);
                 return;
             }
 
