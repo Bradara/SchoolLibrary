@@ -211,7 +211,7 @@ public sealed class GraphSpec
     /// A number: "-2", "2,5", "−0.5", or a value without x such as "2pi", "pi/2", "√2" (handy for
     /// trigonometry: "x: -2pi..2pi").
     /// </summary>
-    private static double ReadNumber(string text)
+    internal static double ReadNumber(string text)
     {
         var normalized = text.Replace(" ", string.Empty).Replace('−', '-').Replace(',', '.');
 
