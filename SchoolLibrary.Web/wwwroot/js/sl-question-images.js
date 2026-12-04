@@ -24,15 +24,33 @@
         return type && type.value === 'Code';
     }
 
+    // A field with formatting on is a CodeMirror editor (sl-question-editor.js); the textarea is hidden
+    function visible(field) {
+        var shown = field.slMarkdownEditor ? field.slMarkdownEditor.getWrapperElement() : field;
+        return shown.offsetParent !== null;
+    }
+
     // The field used last, if it is still visible; else the task of a code question or the text
     function target() {
-        if (last && last.offsetParent !== null) {
+        if (last && visible(last)) {
             return last;
         }
         return isCode() && statement ? statement : text;
     }
 
     function insert(field, marker) {
+        var editor = field.slMarkdownEditor;
+        if (editor) {
+            var max = field.maxLength > 0 ? field.maxLength : Infinity;
+            if (editor.getValue().length - editor.getSelection().length + marker.length > max) {
+                window.alert('Няма място за маркера: текстът е твърде дълъг.');
+                return;
+            }
+            editor.replaceSelection(marker);
+            editor.focus();
+            return;
+        }
+
         var start = field.selectionStart == null ? field.value.length : field.selectionStart;
         var end = field.selectionEnd == null ? start : field.selectionEnd;
         var value = field.value.slice(0, start) + marker + field.value.slice(end);

@@ -1074,6 +1074,7 @@ body.sl-maximized-open {
 .question-form:not(:has(input[name="Type"][value="Matching"]:checked)) .qt-matching,
 .question-form:has(input[name="Type"][value="ShortAnswer"]:checked) .qt-mark,
 .question-form:has(input[name="Type"][value="Numerical"]:checked) .qt-mark,
+.question-form:has(input[name="Type"][value="Code"]:checked) .qt-not-code,
 .question-form:has(input[name="Type"][value="Matching"]:checked) .qt-mark {
   display: none;
 }
@@ -1988,6 +1989,28 @@ a.subject-tile:focus-visible {
 .sl-question-md.is-compact img {
     max-height: 6rem;
     width: auto;
+}
+
+/* The Markdown editor of a question form (sl-question-editor.js): grows with the text up to a limit */
+.sl-question-codemirror.CodeMirror {
+    height: auto;
+    font-family: var(--bs-font-monospace);
+    font-size: .95rem;
+    line-height: 1.5;
+}
+
+.sl-question-codemirror .CodeMirror-scroll {
+    min-height: 6rem;
+    max-height: 24rem;
+}
+
+.sl-question-codemirror .CodeMirror-lines {
+    padding: .5rem .25rem;
+}
+
+.sl-question-preview {
+    max-height: 30rem;
+    overflow: auto;
 }
 
 /* In the lists of the question bank and a quiz, figures stay small */

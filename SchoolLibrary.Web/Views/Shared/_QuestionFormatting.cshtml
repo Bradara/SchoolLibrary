@@ -1,0 +1,26 @@
+@model SchoolLibrary.ViewModels.QuestionFormViewModel
+@* The switch "Форматиране" of a question form and the toolbar of the Markdown editor (sl-question-editor.js).
+   The checkbox comes before the hidden "Plain", so a checked box sends Markdown first and the binder takes it.
+   Without JavaScript the switch still sets the format; the text is then written in the plain field. *@
+@{
+    var markdown = Model.TextFormat == SchoolLibrary.Data.Enums.TextFormat.Markdown;
+}
+<div class="sl-question-format mb-1" data-question-format
+     data-preview-url="@Url.Action("PreviewMarkdown", "Resources", new { area = "" })"
+     data-codemirror-lib="@Url.Content("~/lib/codemirror/")">
+    <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" name="TextFormat" value="Markdown" id="q-text-format"
+               @(markdown ? "checked" : "") data-question-format-toggle />
+        <input type="hidden" name="TextFormat" value="Plain" />
+        <label class="form-check-label small" for="q-text-format">
+            Форматиране: удебелен текст, списъци, таблици, формули, код, диаграми, графики и чертежи
+        </label>
+    </div>
+    <div data-question-format-tools hidden>
+        <partial name="~/Views/Resources/_MarkdownToolbar.cshtml" />
+        <div class="form-text qt-code mt-0 mb-1">
+            При вид „Код“ форматирането важи за условието на задачата; заглавието остава обикновен текст.
+        </div>
+        <div class="small text-danger" data-markdown-status aria-live="polite"></div>
+    </div>
+</div>

@@ -216,7 +216,8 @@ else
         <form method="post" asp-action="AddQuestion" asp-route-id="@quiz.Id" class="question-form">
             <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
             <div class="mb-2">
-                <textarea name="Text" class="form-control" maxlength="4000" rows="2" placeholder="Текст на въпроса" required>@newQuestion.Text</textarea>
+                <partial name="_QuestionFormatting" model="newQuestion" />
+                <textarea name="Text" class="form-control" maxlength="4000" rows="2" placeholder="Текст на въпроса" aria-label="Текст на въпроса" required>@newQuestion.Text</textarea>
                 <div class="form-text">Изображения се добавят след запис — от „Редакция“ на въпроса.</div>
             </div>
             <div class="mb-2 qt-points" style="max-width: 9rem;">
@@ -232,3 +233,9 @@ else
 <div class="mt-3">
     <a asp-action="Index" class="btn btn-link">← Към тестовете</a>
 </div>
+
+<partial name="~/Views/Resources/_MarkdownDialogs.cshtml" />
+
+@section Scripts {
+    <partial name="_QuestionEditorScripts" />
+}

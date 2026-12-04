@@ -1,0 +1,10 @@
+@* The scripts of the question forms' Markdown editor: KaTeX for the formula dialog and the previews,
+   Mermaid for the diagrams, the shared toolbar and the form's own script. CodeMirror is loaded by
+   sl-question-editor.js only when formatting is turned on. *@
+<link rel="stylesheet" href="~/lib/katex/katex.min.css" />
+<script src="~/lib/katex/katex.min.js"></script>
+<script src="~/lib/katex/contrib/mhchem.min.js"></script>
+<script src="~/js/sl-markdown-math.js" asp-append-version="true"></script>
+<script type="module" src="~/js/sl-markdown-diagrams.js" asp-append-version="true"></script>
+<script src="~/js/sl-markdown-tools.js" asp-append-version="true"></script>
+<script src="~/js/sl-question-editor.js" asp-append-version="true"></script>
