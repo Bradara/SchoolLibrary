@@ -30,6 +30,7 @@ public static class QuestionContent
     public static void Apply(Question question, QuestionInput input)
     {
         question.Text = NormalizeText(input.Text, input.Type);
+        question.TextFormat = Enum.IsDefined(input.Format) ? input.Format : TextFormat.Plain;
         question.Type = input.Type;
         // A description is worth nothing, whatever the form sent
         question.Points = input.Type == QuestionType.Description ? 0 : input.Points;
@@ -141,6 +142,7 @@ public static class QuestionContent
         var fresh = new Question();
         Apply(fresh, input);
         question.Text = fresh.Text;
+        question.TextFormat = fresh.TextFormat;
         question.Type = fresh.Type;
         question.Points = fresh.Points;
         question.CaseSensitive = fresh.CaseSensitive;

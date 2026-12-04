@@ -8,10 +8,19 @@ namespace SchoolLibrary.Data.Models
     {
         public int Id { get; set; }
 
+        /// <summary>The longest question text; a Markdown text with formulas needs more room than a plain one.</summary>
+        public const int TextMaxLength = 4000;
+
         [Required(ErrorMessage = "Въведете текст на въпроса")]
-        [MaxLength(1000, ErrorMessage = "Въпросът не може да бъде по-дълъг от 1000 символа")]
+        [MaxLength(TextMaxLength, ErrorMessage = "Въпросът не може да бъде по-дълъг от 4000 символа")]
         [Display(Name = "Въпрос")]
         public string Text { get; set; } = string.Empty;
+
+        /// <summary>
+        /// How <see cref="Text"/> and <see cref="Statement"/> are written: plain text (every older question) or
+        /// Markdown. A code question's text is a one-line title either way.
+        /// </summary>
+        public TextFormat TextFormat { get; set; } = TextFormat.Plain;
 
         public QuestionType Type { get; set; }
 

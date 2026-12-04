@@ -27,6 +27,9 @@ public record QuestionInput(string Text, IReadOnlyList<string> Options, int Corr
     /// <summary>A code question's settings and tests; null for the other types.</summary>
     public CodeQuestionInput? Code { get; init; }
 
+    /// <summary>How the text (and a code question's statement) is written; plain text unless the form says Markdown.</summary>
+    public TextFormat Format { get; init; } = TextFormat.Plain;
+
     /// <summary>
     /// Pictures read from an imported file, placed in the text by <c>[[img:N]]</c> markers; null when there
     /// are none. Only the import sets them; the form adds pictures through <c>IQuestionImageService</c>.

@@ -11,7 +11,7 @@ public class QuizService : IQuizService
 {
     public const int MaxTitleLength = 200;
     public const int MaxDescriptionLength = 1000;
-    public const int QuestionMaxLength = 1000;
+    public const int QuestionMaxLength = Question.TextMaxLength;
     public const int OptionMaxLength = 500;
     public const int MinOptions = 2;
     public const int MaxOptions = 10;

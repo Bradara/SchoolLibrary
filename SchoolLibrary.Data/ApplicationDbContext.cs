@@ -289,6 +289,10 @@ namespace SchoolLibrary.Data
             builder.Entity<Quiz>()
                 .HasIndex(q => new { q.Mode, q.IsPublished });
 
+            // The text format is one of the known values (plain text or Markdown)
+            builder.Entity<Question>()
+                .ToTable(t => t.HasCheckConstraint("CK_Questions_TextFormat", "\"TextFormat\" IN (0, 1)"));
+
             // A quiz owns its questions, a question owns its options: deleting the parent removes them
             builder.Entity<Question>()
                 .HasOne(q => q.Quiz)

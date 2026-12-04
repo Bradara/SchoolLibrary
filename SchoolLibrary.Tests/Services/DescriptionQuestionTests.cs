@@ -32,7 +32,7 @@ public class DescriptionQuestionTests
     [Fact]
     public void Validate_TooLongDescription_IsRejected()
     {
-        Assert.NotNull(QuizService.ValidateQuestion(QuestionInput.Description(new string('а', 1001))));
+        Assert.NotNull(QuizService.ValidateQuestion(QuestionInput.Description(new string('а', Question.TextMaxLength + 1))));
     }
 
     // ---------- Storage ----------

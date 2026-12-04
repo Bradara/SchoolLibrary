@@ -1035,8 +1035,11 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<int>("TextFormat")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Type")
                         .HasColumnType("integer");
@@ -1047,7 +1050,10 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.HasIndex("SectionId");
 
-                    b.ToTable("Questions");
+                    b.ToTable("Questions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Questions_TextFormat", "\"TextFormat\" IN (0, 1)");
+                        });
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.QuestionImage", b =>

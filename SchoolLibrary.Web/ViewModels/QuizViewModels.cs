@@ -46,9 +46,12 @@ public class QuestionFormViewModel
     public QuestionType Type { get; set; } = QuestionType.SingleChoice;
 
     [Required(ErrorMessage = "Въведете текст на въпроса")]
-    [StringLength(1000, ErrorMessage = "Въпросът е най-много 1000 символа")]
+    [StringLength(Question.TextMaxLength, ErrorMessage = "Въпросът е най-много 4000 символа")]
     [Display(Name = "Въпрос")]
     public string Text { get; set; } = string.Empty;
+
+    /// <summary>How the text (and a code question's statement) is written: plain text or Markdown.</summary>
+    public TextFormat TextFormat { get; set; } = TextFormat.Plain;
 
     /// <summary>Option texts by position; empty ones are dropped before saving.</summary>
     public List<string> Options { get; set; } = new();
@@ -119,6 +122,7 @@ public class QuestionFormViewModel
         {
             Type = question.Type,
             Text = question.Text,
+            TextFormat = question.TextFormat,
             Points = question.Points,
             OptionIds = options.Select(o => (int?)o.Id).ToList()
         };
@@ -198,7 +202,9 @@ public class QuestionFormViewModel
     /// empty option rows are dropped and the correct index (or, for multiple choice, the correct indexes)
     /// is remapped. An unknown type is passed on as sent, so the service rejects it.
     /// </summary>
-    public QuestionInput ToInput()
+    public QuestionInput ToInput() => BuildInput() with { Format = TextFormat };
+
+    private QuestionInput BuildInput()
     {
         if (Type == QuestionType.TrueFalse)
         {

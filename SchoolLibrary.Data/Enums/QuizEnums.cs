@@ -92,3 +92,13 @@ public enum AttemptSubmitter
     /// <summary>The server submitted it with the draft after the time limit ran out.</summary>
     TimeExpired = 2
 }
+
+/// <summary>How a question's text (and a code question's statement) is written. The numbers are stored in the database.</summary>
+public enum TextFormat
+{
+    /// <summary>Plain text: shown as typed, line breaks kept. Every question written before Markdown is plain.</summary>
+    Plain = 0,
+
+    /// <summary>Markdown, shown like a document: formulas, tables, code, graphs and drawings.</summary>
+    Markdown = 1
+}
