@@ -1,17 +1,29 @@
-// The helpers of the Markdown editor ("Нов документ"): the toolbar, the formula dialog, the diagram
-// templates and the graph dialog. They work on the CodeMirror editor of sl-markdown-editor.js and start
-// when it is ready (event "sl-markdown-editor-ready"). All text is put into the editor as plain
-// Markdown: nothing here builds HTML from what the user typed (the previews use KaTeX and the server).
+// The helpers of the Markdown editor: the toolbar, the formula dialog, the diagram templates and the
+// graph dialog. A toolbar works on one or more CodeMirror editors (the one used last): the document
+// editor of sl-markdown-editor.js starts it when it is ready (event "sl-markdown-editor-ready"); the
+// question forms call window.SlMarkdownTools.attach (sl-question-editor.js). The dialogs are shared and
+// work on the editor whose toolbar opened them. All text is put into the editor as plain Markdown:
+// nothing here builds HTML from what the user typed (the previews use KaTeX and the server).
 (function () {
     'use strict';
 
     var HOLE = '□';
 
-    function start(editor) {
-        var toolbar = document.querySelector('[data-markdown-toolbar]');
+    // The editor and the helpers the shared dialogs work on (set by the toolbar that opens them)
+    var dialogTarget = { editor: null, insertBlock: null, preview: null };
+    var formulaDialog = null;
+    var graphDialog = null;
+
+    // Starts a toolbar for the given editors; more can be added later with the returned add(editor).
+    // options.preview(markdown, signal) renders Markdown on the server (the graph dialog's preview).
+    function attach(toolbar, editors, options) {
         if (!toolbar) {
-            return;
+            return null;
         }
+        options = options || {};
+
+        // The editor the toolbar works on: the one that had the focus last
+        var editor = editors[0] || null;
 
         // ---------- small editing helpers ----------
 
@@ -141,15 +153,22 @@
                     imageInput.click();
                 }
             },
-            formula: function () { formulaDialog.open(); },
-            graph: function () { graphDialog.open(); }
+            formula: function () { openDialog(formulaDialog); },
+            graph: function () { openDialog(graphDialog); }
         };
+
+        function openDialog(dialog) {
+            dialogTarget.editor = editor;
+            dialogTarget.insertBlock = insertBlock;
+            dialogTarget.preview = options.preview || null;
+            dialog.open();
+        }
 
         // ---------- pictures: the button, Ctrl+V and dropping a file into the text ----------
 
         var form = toolbar.closest('form');
         var imageInput = toolbar.querySelector('[data-md-image-input]');
-        var status = form.querySelector('[data-markdown-status]');
+        var status = form.querySelector('[data-markdown-status]') || document.createElement('span');
         var uploadUrl = form.dataset.imageUploadUrl;
 
         function imageFiles(list) {
@@ -214,21 +233,30 @@
             });
         }
 
-        editor.on('paste', function (cm, event) {
-            var files = imageFiles(event.clipboardData && event.clipboardData.files);
-            if (files.length) {
-                event.preventDefault();
-                upload(files);
+        // A form without an upload address (a question) takes no pictures in the text
+        function bindPictures(cm) {
+            if (!uploadUrl) {
+                return;
             }
-        });
 
-        editor.on('drop', function (cm, event) {
-            var files = imageFiles(event.dataTransfer && event.dataTransfer.files);
-            if (files.length) {
-                event.preventDefault();
-                upload(files, cm.coordsChar({ left: event.clientX, top: event.clientY }, 'window'));
-            }
-        });
+            cm.on('paste', function (cm, event) {
+                var files = imageFiles(event.clipboardData && event.clipboardData.files);
+                if (files.length) {
+                    event.preventDefault();
+                    editor = cm;
+                    upload(files);
+                }
+            });
+
+            cm.on('drop', function (cm, event) {
+                var files = imageFiles(event.dataTransfer && event.dataTransfer.files);
+                if (files.length) {
+                    event.preventDefault();
+                    editor = cm;
+                    upload(files, cm.coordsChar({ left: event.clientX, top: event.clientY }, 'window'));
+                }
+            });
+        }
 
         toolbar.addEventListener('click', function (event) {
             var button = event.target.closest('[data-md-action]');
@@ -249,17 +277,47 @@
             }
         });
 
-        editor.addKeyMap({
+        var keys = {
             'Ctrl-B': actions.bold,
             'Cmd-B': actions.bold,
             'Ctrl-I': actions.italic,
             'Cmd-I': actions.italic,
             'Ctrl-K': actions.link,
             'Cmd-K': actions.link
-        });
+        };
+
+        function add(cm) {
+            // The field used last: by the focus, or by the cursor (a click, a key, a picture marker put in)
+            cm.on('focus', function () { editor = cm; });
+            cm.on('cursorActivity', function () { editor = cm; });
+            cm.addKeyMap(keys);
+            bindPictures(cm);
+            if (!editor) {
+                editor = cm;
+            }
+        }
+
+        // An editor taken away (the question form turns formatting off)
+        function remove(cm) {
+            if (editor === cm) {
+                editor = editors.filter(function (e) { return e !== cm; })[0] || null;
+            }
+            editors = editors.filter(function (e) { return e !== cm; });
+        }
+
+        editors.forEach(add);
+
+        // The toolbar does nothing without an editor
+        toolbar.addEventListener('click', function (event) {
+            if (!editor) {
+                event.stopImmediatePropagation();
+            }
+        }, true);
 
         toolbar.hidden = false;
-        editor.refresh();
+        if (editor) {
+            editor.refresh();
+        }
 
         // The space above the preview is as tall as the toolbar (one or two rows, depending on the width),
         // so the preview starts level with the text
@@ -287,10 +345,19 @@
             geoAxes: '```geometry\nзаглавие: Права през две точки\nA = (1; 1)\nB = (4; 3)\nправа: AB\nоси: да\n```'
         };
 
-        // ---------- formula dialog ----------
+        // ---------- dialogs (one of each on the page) ----------
 
-        var formulaDialog = createFormulaDialog(editor, insertBlock);
-        var graphDialog = createGraphDialog(editor, insertBlock);
+        formulaDialog = formulaDialog || createFormulaDialog(dialogTarget);
+        graphDialog = graphDialog || createGraphDialog(dialogTarget);
+
+        return {
+            add: function (cm) {
+                editors.push(cm);
+                add(cm);
+            },
+            remove: remove,
+            setActive: function (cm) { editor = cm; }
+        };
     }
 
     // ===================================================================================
@@ -374,7 +441,7 @@
         }
     }
 
-    function createFormulaDialog(editor, insertBlock) {
+    function createFormulaDialog(target) {
         var modalElement = document.getElementById('md-formula-dialog');
         if (!modalElement || !window.bootstrap) {
             return { open: function () { } };
@@ -484,10 +551,10 @@
         });
 
         function selectionIsWholeLines() {
-            var from = editor.getCursor('from');
-            var to = editor.getCursor('to');
-            return !editor.getLine(from.line).slice(0, from.ch).trim()
-                && !editor.getLine(to.line).slice(to.ch).trim();
+            var from = target.editor.getCursor('from');
+            var to = target.editor.getCursor('to');
+            return !target.editor.getLine(from.line).slice(0, from.ch).trim()
+                && !target.editor.getLine(to.line).slice(to.ch).trim();
         }
 
         function display() {
@@ -528,13 +595,13 @@
             modal.hide();
             if (display() && editing && !selectionIsWholeLines()) {
                 // A formula inside a sentence stays where it is, shown on a line of its own
-                editor.replaceSelection('$$' + tex + '$$');
-                editor.focus();
+                target.editor.replaceSelection('$$' + tex + '$$');
+                target.editor.focus();
             } else if (display()) {
-                insertBlock('$$\n' + tex + '\n$$', editing);
+                target.insertBlock('$$\n' + tex + '\n$$', editing);
             } else {
-                editor.replaceSelection('$' + tex + '$');
-                editor.focus();
+                target.editor.replaceSelection('$' + tex + '$');
+                target.editor.focus();
             }
         }
 
@@ -547,7 +614,7 @@
         return {
             open: function () {
                 // A selected formula opens for editing
-                var selected = editor.getSelection().trim();
+                var selected = target.editor.getSelection().trim();
                 var match = /^\$\$([\s\S]+)\$\$$/.exec(selected) || /^\$([^$]+)\$$/.exec(selected);
                 editing = !!match;
                 source.value = match ? match[1].trim() : '';
@@ -566,7 +633,7 @@
     // ```graph block that will be inserted. A selected ```graph block opens for editing.
     // ===================================================================================
 
-    function createGraphDialog(editor, insertBlock) {
+    function createGraphDialog(target) {
         var modalElement = document.getElementById('md-graph-dialog');
         if (!modalElement || !window.bootstrap) {
             return { open: function () { } };
@@ -702,7 +769,7 @@
             }
 
             var id = ++request;
-            var preview$ = window.SlMarkdownEditor && window.SlMarkdownEditor.preview;
+            var preview$ = target.preview;
             if (!preview$) {
                 return;
             }
@@ -760,7 +827,7 @@
                 return;
             }
             modal.hide();
-            insertBlock(block(), editing);
+            target.insertBlock(block(), editing);
         });
 
         modalElement.addEventListener('shown.bs.modal', function () {
@@ -772,7 +839,7 @@
 
         return {
             open: function () {
-                var selected = editor.getSelection().trim();
+                var selected = target.editor.getSelection().trim();
                 editing = /^```graph\n[\s\S]*\n```$/.test(selected);
                 load(editing ? selected : '```graph\n```');
                 insertButton.textContent = editing ? 'Запази' : 'Вмъкни';
@@ -785,11 +852,20 @@
 
     // ---------- start ----------
 
+    window.SlMarkdownTools = { attach: attach };
+
+    // The document editor ("Нов документ", "Редактирай текста")
+    function startDocument(editor) {
+        attach(document.querySelector('[data-markdown-toolbar]'), [editor], {
+            preview: window.SlMarkdownEditor && window.SlMarkdownEditor.preview
+        });
+    }
+
     if (window.SlMarkdownEditor && window.SlMarkdownEditor.editor) {
-        start(window.SlMarkdownEditor.editor);
+        startDocument(window.SlMarkdownEditor.editor);
     } else {
         document.addEventListener('sl-markdown-editor-ready', function (event) {
-            start(event.detail.editor);
+            startDocument(event.detail.editor);
         }, { once: true });
     }
 })();
