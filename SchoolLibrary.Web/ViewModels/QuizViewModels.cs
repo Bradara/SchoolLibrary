@@ -513,20 +513,29 @@ public record QuizScreen(int Number, IReadOnlyList<Question> Descriptions, Quest
 }
 
 /// <summary>
-/// A question text with its pictures, for the partial <c>_QuestionText</c>: the text cut at its
-/// <c>[[img:N]]</c> markers and the pictures no marker places, shown after it. A code question keeps its
-/// title (<see cref="Question.Text"/>) apart from its task (<see cref="Question.Statement"/>); the unplaced
-/// pictures then go after the task.
+/// A question text with its pictures, for <c>Html.QuestionText</c>: the text cut at its <c>[[img:N]]</c>
+/// markers and the pictures no marker places, shown after it. A code question keeps its title
+/// (<see cref="Question.Text"/>) apart from its task (<see cref="Question.Statement"/>); the unplaced
+/// pictures then go after the task. A question written in Markdown also carries its source
+/// (<see cref="Markdown"/>) and its pictures by number, for the markers in the rendered HTML.
 /// </summary>
 public sealed record QuestionTextModel(IReadOnlyList<QuestionTextPart> Parts, IReadOnlyList<QuestionImage> After, bool Compact = false)
 {
+    /// <summary>The Markdown source when the text is written in Markdown; null for plain text.</summary>
+    public string? Markdown { get; init; }
+
+    /// <summary>Every picture of the question (the markers of a Markdown text are replaced in the HTML).</summary>
+    public IReadOnlyList<QuestionImage> Images { get; init; } = Array.Empty<QuestionImage>();
+
     /// <summary>The question text (the title of a code question with a task).</summary>
     public static QuestionTextModel ForText(Question question, bool compact = false)
     {
         var after = TakesUnplaced(question, statement: false)
             ? QuestionImageMarkers.Unplaced(question.Images, question.Text, question.Statement)
             : Array.Empty<QuestionImage>();
-        return new QuestionTextModel(QuestionImageMarkers.Split(question.Text, question.Images), after, compact);
+        // The title of a code question with a task is one short line: only the task is Markdown
+        var markdown = question.TextFormat == TextFormat.Markdown && string.IsNullOrEmpty(question.Statement);
+        return Create(question, question.Text, after, compact, markdown);
     }
 
     /// <summary>The task of a code question.</summary>
@@ -535,12 +544,22 @@ public sealed record QuestionTextModel(IReadOnlyList<QuestionTextPart> Parts, IR
         var after = TakesUnplaced(question, statement: true)
             ? QuestionImageMarkers.Unplaced(question.Images, question.Text, question.Statement)
             : Array.Empty<QuestionImage>();
-        return new QuestionTextModel(QuestionImageMarkers.Split(question.Statement, question.Images), after, compact);
+        return Create(question, question.Statement, after, compact, question.TextFormat == TextFormat.Markdown);
     }
+
+    private static QuestionTextModel Create(Question question, string? text, IReadOnlyList<QuestionImage> after, bool compact, bool markdown)
+        => new(QuestionImageMarkers.Split(text, question.Images), after, compact)
+        {
+            Markdown = markdown && !string.IsNullOrWhiteSpace(text) ? text : null,
+            Images = question.Images.ToList()
+        };
 
     // The unplaced pictures are shown once: after the task when there is one, else after the text
     private static bool TakesUnplaced(Question question, bool statement)
         => statement == !string.IsNullOrEmpty(question.Statement);
+
+    /// <summary>Whether the text is written in Markdown (rendered to HTML, not shown as typed).</summary>
+    public bool IsMarkdown => Markdown != null;
 
     /// <summary>Whether anything is shown.</summary>
     public bool IsEmpty => Parts.Count == 0 && After.Count == 0;

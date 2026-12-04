@@ -88,6 +88,15 @@ public static partial class QuestionImageMarkers
     public static string ToPlainText(string? text)
         => string.IsNullOrEmpty(text) ? string.Empty : MarkerRegex().Replace(text, "[изображение]");
 
+    /// <summary>
+    /// Replaces the markers left in rendered HTML (Markdown keeps "[[img:N]]" as plain text) with what the
+    /// callback returns for the picture number: its HTML, or an empty string for a picture that does not exist.
+    /// </summary>
+    public static string ReplaceInHtml(string html, Func<int, string> picture)
+        => string.IsNullOrEmpty(html)
+            ? html
+            : MarkerRegex().Replace(html, m => picture(int.Parse(m.Groups[1].Value)));
+
     private static void AddText(List<QuestionTextPart> parts, string text)
     {
         if (text.Length > 0)

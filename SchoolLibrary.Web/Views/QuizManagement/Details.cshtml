@@ -93,7 +93,7 @@
                 }
                 else
                 {
-                    <span><i class="bi bi-pin-angle"></i> @item.Question?.Text</span>
+                    <span><i class="bi bi-pin-angle"></i> @(item.Question == null ? null : SchoolLibrary.Services.Quizzes.QuestionSummary.Of(item.Question))</span>
                 }
                 <span class="d-inline-flex gap-1">
                     <form method="post" asp-action="MoveItem" asp-route-id="@quiz.Id" class="d-inline">
@@ -163,7 +163,7 @@ else
                                     <optgroup label="@sec.Path">
                                         @foreach (var question in group)
                                         {
-                                            <option value="@question.Id">@SchoolLibrary.Services.Quizzes.QuestionImageMarkers.ToPlainText(question.Text)</option>
+                                            <option value="@question.Id">@SchoolLibrary.Services.Quizzes.QuestionSummary.Of(question)</option>
                                         }
                                     </optgroup>
                                 }

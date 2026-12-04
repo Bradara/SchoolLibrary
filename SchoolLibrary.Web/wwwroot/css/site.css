@@ -1962,6 +1962,45 @@ a.subject-tile:focus-visible {
     width: auto;
 }
 
+/* A question written in Markdown. In a heading the first paragraph goes on after the number ("1. …")
+   and the other blocks follow under it; the parent's pre-line does not apply to the rendered HTML */
+.sl-question-md {
+    white-space: normal;
+    max-width: none;
+}
+
+.question-text > .sl-question-md,
+.question-text > .sl-question-md > p:first-child {
+    display: inline;
+}
+
+.sl-question-md p,
+.sl-question-md ul,
+.sl-question-md ol,
+.sl-question-md table {
+    margin-bottom: 0.5rem;
+}
+
+.sl-question-md > :last-child {
+    margin-bottom: 0;
+}
+
+.sl-question-md.is-compact img {
+    max-height: 6rem;
+    width: auto;
+}
+
+/* In the lists of the question bank and a quiz, figures stay small */
+.sl-question-md.is-compact .sl-graph,
+.sl-question-md.is-compact .sl-diagram {
+    max-width: 20rem;
+}
+
+.sl-question-md.is-compact .sl-geometry-svg {
+    max-width: 20rem;
+    height: auto;
+}
+
 /* ---------- Lesson path: the stops of a lesson, shown on the lesson and on each of its steps ---------- */
 .lesson-path {
   margin-bottom: 1rem;

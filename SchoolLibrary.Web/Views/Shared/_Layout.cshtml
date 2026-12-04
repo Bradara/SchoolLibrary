@@ -86,6 +86,11 @@
     <script src="~/js/sl-view-toggle.js" asp-append-version="true"></script>
     <script src="~/js/sl-code-editor.js" asp-append-version="true" data-lib="@Url.Content("~/lib/codemirror/")"
             data-hints="@FileVersion.AddFileVersionToPath(Context.Request.PathBase, "/js/sl-code-hints.js")"></script>
+    <script src="~/js/sl-question-markdown.js" asp-append-version="true"
+            data-katex="@Url.Content("~/lib/katex/katex.min.js")" data-katex-css="@Url.Content("~/lib/katex/katex.min.css")"
+            data-mhchem="@Url.Content("~/lib/katex/contrib/mhchem.min.js")"
+            data-math="@FileVersion.AddFileVersionToPath(Context.Request.PathBase, "/js/sl-markdown-math.js")"
+            data-diagrams="@FileVersion.AddFileVersionToPath(Context.Request.PathBase, "/js/sl-markdown-diagrams.js")"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
