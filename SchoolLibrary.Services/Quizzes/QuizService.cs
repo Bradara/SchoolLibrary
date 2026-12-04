@@ -344,8 +344,9 @@ public class QuizService : IQuizService
             .Include(q => q.Options)
             .Include(q => q.TestCases)
             .FirstOrDefaultAsync(q => q.Id == questionId);
-        if (question == null)
+        if (question?.Quiz == null)
         {
+            // A question of the bank has no quiz: it is edited from its section, not here
             return ServiceResult<Question>.Failure(ServiceError.NotFound, "Въпросът не е намерен.");
         }
 
@@ -383,8 +384,9 @@ public class QuizService : IQuizService
         var question = await _context.Questions
             .Include(q => q.Quiz)
             .FirstOrDefaultAsync(q => q.Id == questionId);
-        if (question == null)
+        if (question?.Quiz == null)
         {
+            // A question of the bank has no quiz: it is edited from its section, not here
             return ServiceResult<Question>.Failure(ServiceError.NotFound, "Въпросът не е намерен.");
         }
 

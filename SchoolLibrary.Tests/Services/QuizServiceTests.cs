@@ -527,6 +527,26 @@ public class QuizServiceTests
         Assert.Equal(ServiceError.NotFound, result.Error);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditOrDeleteQuestion_OfTheBank_FailsAsNotFound(bool isAdministrator)
+    {
+        // A question of the bank has no quiz; its id sent to the quiz's actions must not get through
+        using var context = TestDbContextFactory.Create();
+        var service = new QuizService(context, new QuizItemService(context));
+        var bank = new Question { Text = "От банката", Type = QuestionType.SingleChoice, Points = 1 };
+        context.Questions.Add(bank);
+        await context.SaveChangesAsync();
+
+        var update = await service.UpdateQuestionAsync(bank.Id, Question(), Owner, isAdministrator);
+        var delete = await service.DeleteQuestionAsync(bank.Id, Owner, isAdministrator);
+
+        Assert.Equal(ServiceError.NotFound, update.Error);
+        Assert.Equal(ServiceError.NotFound, delete.Error);
+        Assert.Equal("От банката", context.Questions.Single().Text);
+    }
+
     [Fact]
     public async Task DeleteQuestionAsync_ByAnotherTeacher_FailsAsForbidden()
     {
