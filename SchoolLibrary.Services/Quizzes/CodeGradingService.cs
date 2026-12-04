@@ -34,6 +34,7 @@ public class CodeGradingService : ICodeGradingService
             .Take(Math.Max(1, maxAnswers))
             .Include(a => a.Question)
                 .ThenInclude(q => q.TestCases)
+            .AsSplitQuery() // the test cases and the question's pictures (auto-included) are two collections
             .ToListAsync(cancellationToken);
 
         // The wrong checks each attempt made on these questions take points off
