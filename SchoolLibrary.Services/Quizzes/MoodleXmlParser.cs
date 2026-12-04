@@ -115,10 +115,30 @@ public static class MoodleXmlParser
             number++;
             var label = Describe(question, number);
 
-            // The pictures embedded in the question text become [[img:N]] markers in its HTML
-            var (questionHtml, images) = MoodleImages.Extract(question.Element("questiontext"), label, errors);
+            // A Markdown question exported by this site carries its Markdown (unless edited in Moodle since)
+            var markdown = MoodleMarkdown.ReadSource(question.Element("questiontext")?.Element("text")?.Value)
+                ?? MoodleMarkdownText(question.Element("questiontext"));
 
-            void Add(QuestionInput input) => questions.Add(images.Count == 0 ? input : input with { Images = images });
+            // The pictures embedded in the question text become [[img:N]] markers in its HTML
+            var (questionHtml, images) = MoodleImages.Extract(question.Element("questiontext"), label, errors,
+                skipFigures: markdown != null);
+
+            // The Markdown numbers its pictures as they appear in the HTML; a marker without its picture
+            // (one that could not be read) leaves the text as plain
+            if (markdown != null && QuestionImageMarkers.NumbersIn(markdown).Any(n => n > images.Count))
+            {
+                markdown = null;
+            }
+
+            void Add(QuestionInput input)
+            {
+                if (images.Count > 0)
+                {
+                    input = input with { Images = images };
+                }
+
+                questions.Add(markdown == null ? input : input with { Format = TextFormat.Markdown });
+            }
 
             if (!string.Equals(type, "multichoice", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(type, "truefalse", StringComparison.OrdinalIgnoreCase)
@@ -135,7 +155,7 @@ public static class MoodleXmlParser
 
             if (string.Equals(type, "coderunner", StringComparison.OrdinalIgnoreCase))
             {
-                var (code, error) = ParseCodeRunner(question, questionHtml);
+                var (code, error) = ParseCodeRunner(question, questionHtml, markdown);
                 if (code == null)
                 {
                     errors.Add($"{label}: {error}");
@@ -162,7 +182,8 @@ public static class MoodleXmlParser
 
             // The question text keeps its line breaks: in HTML those of the paragraphs, <br> and list items
             // (a line break in the HTML source is only a space), in Moodle's text formats the written ones
-            var questionText = MultilineHtml(questionHtml, keepSourceBreaks: IsTextFormat(question.Element("questiontext")));
+            var questionText = markdown?.Trim()
+                ?? MultilineHtml(questionHtml, keepSourceBreaks: IsTextFormat(question.Element("questiontext")));
             if (questionText.Length == 0)
             {
                 errors.Add($"{label}: липсва текст на въпроса.");
@@ -339,7 +360,7 @@ public static class MoodleXmlParser
     }
 
     // A CodeRunner question that runs a whole program with each test's input; null with the reason otherwise
-    private static (QuestionInput? Question, string? Error) ParseCodeRunner(XElement question, string questionHtml)
+    private static (QuestionInput? Question, string? Error) ParseCodeRunner(XElement question, string questionHtml, string? markdown)
     {
         if (CleanText(question.Element("prototypetype")) is var prototype && prototype.Length > 0 && prototype != "0")
         {
@@ -359,7 +380,7 @@ public static class MoodleXmlParser
         }
 
         // The question text is the task; the question's name is its short title (or the task's first line)
-        var statement = MultilineHtml(questionHtml);
+        var statement = markdown?.Trim() ?? MultilineHtml(questionHtml);
         var name = CleanText(question.Element("name")?.Element("text"));
         var text = name.Length > 0 ? name : statement.Split('\n')[0];
         if (text.Length == 0)
@@ -443,6 +464,19 @@ public static class MoodleXmlParser
             .Select(line => Regex.Replace(line, @"[ \t\u00A0]+", " ").Trim())
             .ToList();
         return Regex.Replace(string.Join('\n', lines), @"\n{3,}", "\n\n").Trim();
+    }
+
+    // A text written in Moodle's Markdown format; HTML inside it (which this site shows as text) and pictures
+    // (Moodle's own files) keep it plain
+    private static string? MoodleMarkdownText(XElement? questionText)
+    {
+        if (!string.Equals((string?)questionText?.Attribute("format"), "markdown", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var text = RawText(questionText!.Element("text")).Trim();
+        return text.Length == 0 || text.Contains('<') || text.Contains("@@PLUGINFILE@@", StringComparison.Ordinal) ? null : text;
     }
 
     // Moodle's text formats (not HTML), where a written line break is a line break

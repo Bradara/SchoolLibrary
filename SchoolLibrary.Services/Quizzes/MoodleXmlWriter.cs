@@ -75,7 +75,7 @@ public static class MoodleXmlWriter
         var element = new XElement("question", new XAttribute("type", MoodleType(question.Type)),
             // A code question's text is its title (the name) and its statement is the question text
             new XElement("name", new XElement("text", question.Type == QuestionType.Code
-                ? Shorten(question.Text, MaxCodeNameLength) : Name(question.Text))),
+                ? Shorten(CodeTitle(question), MaxCodeNameLength) : Name(question))),
             QuestionText(question, imageFiles),
             new XElement("generalfeedback", new XAttribute("format", "html"), new XElement("text", string.Empty)),
             new XElement("defaultgrade", Number(QuizGrading.MaxPoints(question))),
@@ -244,26 +244,58 @@ public static class MoodleXmlWriter
             names[image.Number] = name;
         }
 
-        var html = new System.Text.StringBuilder();
-        foreach (var part in QuestionImageMarkers.Split(text, images))
-        {
-            html.Append(part.Image == null ? Html(part.Text!, paragraph: false) : Img(part.Image, names[part.Image.Number]));
-        }
+        var unplaced = QuestionImageMarkers.Unplaced(images, question.Text, question.Statement);
+        var files = images.Select(i => (Name: names[i.Number], Bytes: imageFiles![i.StorageKey])).ToList();
+        string content;
 
-        foreach (var image in QuestionImageMarkers.Unplaced(images, question.Text, question.Statement))
+        if (question.TextFormat == TextFormat.Markdown)
         {
-            html.Append("<br>").Append(Img(image, names[image.Number]));
+            var byNumber = images.ToDictionary(i => i.Number);
+            var (html, figures) = MoodleMarkdown.ToHtml(text ?? string.Empty,
+                n => byNumber.TryGetValue(n, out var image) ? Img(image, names[n]) : string.Empty);
+            var body = new System.Text.StringBuilder(html);
+            foreach (var image in unplaced)
+            {
+                body.Append("<p>").Append(Img(image, names[image.Number])).Append("</p>");
+            }
+
+            // The import numbers the pictures in the order they appear in the HTML: the Markdown kept for
+            // it gets the same numbers (placed ones in order, then the unplaced ones)
+            var order = QuestionImageMarkers.NumbersIn(text).Where(byNumber.ContainsKey)
+                .Concat(unplaced.Select(i => i.Number))
+                .Select((number, index) => (number, index))
+                .ToDictionary(p => p.number, p => p.index + 1);
+            var markdown = QuestionImageMarkers.ReplaceInHtml(text ?? string.Empty,
+                n => order.TryGetValue(n, out var renumbered) ? QuestionImageMarkers.Marker(renumbered) : string.Empty);
+
+            content = body + "\n" + MoodleMarkdown.SourceComment(body.ToString(), markdown);
+            files.AddRange(figures.Select(f => (f.FileName, f.Bytes)));
+        }
+        else
+        {
+            var html = new System.Text.StringBuilder();
+            foreach (var part in QuestionImageMarkers.Split(text, images))
+            {
+                html.Append(part.Image == null ? Html(part.Text!, paragraph: false) : Img(part.Image, names[part.Image.Number]));
+            }
+
+            foreach (var image in unplaced)
+            {
+                html.Append("<br>").Append(Img(image, names[image.Number]));
+            }
+
+            content = $"<p>{html}</p>";
         }
 
         var element = new XElement("questiontext", new XAttribute("format", "html"),
-            new XElement("text", new XCData($"<p>{html}</p>")));
-        foreach (var image in images)
+            new XElement("text", new XCData(content)));
+        foreach (var (name, bytes) in files)
         {
             element.Add(new XElement("file",
-                new XAttribute("name", names[image.Number]),
+                new XAttribute("name", name),
                 new XAttribute("path", "/"),
                 new XAttribute("encoding", "base64"),
-                Convert.ToBase64String(imageFiles![image.StorageKey])));
+                Convert.ToBase64String(bytes)));
         }
 
         return element;
@@ -272,12 +304,17 @@ public static class MoodleXmlWriter
     private static string Img(QuestionImage image, string fileName)
         => $"<img src=\"@@PLUGINFILE@@/{Uri.EscapeDataString(fileName)}\" alt=\"{WebUtility.HtmlEncode(image.AltText ?? string.Empty)}\">";
 
-    // The question's name in the bank: the start of its text on one line (a picture marker as "[изображение]")
-    private static string Name(string text)
+    // The question's name in the bank: the start of its text on one line (a picture marker as "[изображение]",
+    // a Markdown text without its formatting marks)
+    private static string Name(Question question)
     {
-        var line = string.Join(' ', QuestionImageMarkers.ToPlainText(text).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var line = QuestionSummary.Of(question);
         return line.Length <= MaxNameLength ? line : line[..MaxNameLength].TrimEnd() + "…";
     }
+
+    // A code question's title; with a statement it is plain text, without one it is the (maybe Markdown) task
+    private static string CodeTitle(Question question)
+        => string.IsNullOrEmpty(question.Statement) ? QuestionSummary.Of(question) : question.Text;
 
     // Plain text as HTML: encoded, with line breaks kept
     private static string Html(string text, bool paragraph = true)

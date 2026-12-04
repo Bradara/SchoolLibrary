@@ -21,7 +21,10 @@ public static partial class MoodleImages
     /// The HTML of the question text with the pictures replaced by markers, and the pictures. Reasons
     /// for skipped pictures are added to <paramref name="errors"/>, starting with <paramref name="label"/>.
     /// </summary>
-    public static (string Html, IReadOnlyList<ImportedImage> Images) Extract(XElement? questionText, string label, List<string> errors)
+    /// With <paramref name="skipFigures"/> the drawn graphs and drawings of an exported Markdown question
+    /// (<see cref="MoodleMarkdown"/>) are left out quietly: they come back from the Markdown.
+    public static (string Html, IReadOnlyList<ImportedImage> Images) Extract(XElement? questionText, string label, List<string> errors,
+        bool skipFigures = false)
     {
         var html = questionText?.Element("text")?.Value ?? string.Empty;
         var images = new List<ImportedImage>();
@@ -42,6 +45,11 @@ public static partial class MoodleImages
         {
             var tag = match.Value;
             var src = WebUtility.HtmlDecode(Attribute(tag, "src") ?? string.Empty).Trim();
+            if (skipFigures && MoodleMarkdown.IsFigure(src))
+            {
+                return " ";
+            }
+
             if (numbers.TryGetValue(src, out var known))
             {
                 return $" {QuestionImageMarkers.Marker(known)} ";
