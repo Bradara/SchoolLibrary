@@ -54,6 +54,9 @@ namespace SchoolLibrary.Controllers
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         // Reached by re-execution from the status code pages ("?code=404") and from the exception handler
         // (no code: a server error). The response keeps the status code of the original request.
+        // A failed POST is re-executed as a POST too: the page changes nothing, so it skips the token check,
+        // otherwise every error of a form (404, 429, 500) would be shown as 400.
+        [IgnoreAntiforgeryToken]
         public IActionResult Error(int? code)
         {
             var requestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;

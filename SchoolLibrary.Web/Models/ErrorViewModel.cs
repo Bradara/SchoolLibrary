@@ -47,6 +47,12 @@ namespace SchoolLibrary.Models
                     Message = "Заявката не може да бъде обработена. Опитайте отново.",
                     Icon = "bi-exclamation-triangle"
                 },
+                429 => new ErrorViewModel
+                {
+                    Title = "Твърде много заявки",
+                    Message = "Изпратихте много заявки за кратко време. Изчакайте минута и опитайте отново.",
+                    Icon = "bi-hourglass-split"
+                },
                 >= 500 => new ErrorViewModel
                 {
                     Title = "Нещо се обърка",

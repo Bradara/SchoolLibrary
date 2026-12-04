@@ -33,6 +33,7 @@ public class ErrorPageTests
     [Theory]
     [InlineData(403, "Нямате достъп")]
     [InlineData(400, "Невалидна заявка")]
+    [InlineData(429, "Твърде много заявки")]
     [InlineData(500, "Нещо се обърка")]
     [InlineData(503, "Нещо се обърка")]
     public void ForKnownCodes_HasMatchingTitle(int code, string title)
@@ -143,5 +144,13 @@ public class ErrorPageTests
 
         var model = Assert.IsType<ErrorViewModel>(Assert.IsType<ViewResult>(result).Model);
         Assert.Equal(500, model.StatusCode);
+    }
+
+    [Fact]
+    public void Error_SkipsTheTokenCheck_SoAFailedFormShowsItsOwnError()
+    {
+        var error = typeof(HomeController).GetMethod(nameof(HomeController.Error))!;
+
+        Assert.NotNull(error.GetCustomAttributes(typeof(IgnoreAntiforgeryTokenAttribute), false).SingleOrDefault());
     }
 }
