@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SchoolLibrary.Extensions;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Discovery;
@@ -29,6 +31,7 @@ namespace SchoolLibrary.Controllers
         // GET: Discovery?topic=...&sources=...
         // A search is a read-only GET, so the address can be shared and the back button works
         [HttpGet]
+        [EnableRateLimiting(RateLimits.ExternalSearch)]
         public async Task<IActionResult> Index(string? topic, string[]? sources, CancellationToken cancellationToken)
         {
             var allSources = _discovery.GetSources().ToList();

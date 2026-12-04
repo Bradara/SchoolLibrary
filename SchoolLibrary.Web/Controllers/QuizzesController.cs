@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Extensions;
@@ -71,6 +72,7 @@ namespace SchoolLibrary.Controllers
         // set (for random draws).
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.CodeRun)]
         public async Task<IActionResult> Solve(int id, [FromForm] List<int>? questionIds, [FromForm] Dictionary<int, int?>? answers,
             [FromForm] Dictionary<int, List<int>>? multi = null, [FromForm] Dictionary<int, string?>? text = null,
             [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
@@ -130,12 +132,14 @@ namespace SchoolLibrary.Controllers
         // POST: Quizzes/CheckCode/5 — "Провери" on a code question while practising (fetch); nothing is stored
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.CodeRun)]
         public async Task<IActionResult> CheckCode(int id, int questionId, string? code, [FromServices] ICodeCheckService checks)
             => CheckResponse(await checks.CheckPracticeAsync(id, questionId, code));
 
         // POST: Quizzes/CheckExamCode/{token} — "Провери" during an exam (fetch); the check is stored and counted
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.CodeRun)]
         public async Task<IActionResult> CheckExamCode(Guid token, int questionId, string? code, [FromServices] ICodeCheckService checks)
             => CheckResponse(await checks.CheckExamAsync(token, questionId, code));
 
@@ -186,6 +190,7 @@ namespace SchoolLibrary.Controllers
         // POST: Quizzes/Exam — check the code, then ask for the name and number (step 2)
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.ExamEntry)]
         public async Task<IActionResult> Exam(ExamCodeViewModel vm, [FromServices] ILessonService? lessons = null)
         {
             if (!ModelState.IsValid)
@@ -210,6 +215,7 @@ namespace SchoolLibrary.Controllers
         // POST: Quizzes/ExamStudent — step 2: start (or resume) the exam, or open a submitted one's result
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.ExamEntry)]
         public async Task<IActionResult> ExamStudent(ExamEntryViewModel vm, [FromServices] ILessonService? lessons = null)
         {
             var found = await _quizzes.FindExamAsync(vm.Code);

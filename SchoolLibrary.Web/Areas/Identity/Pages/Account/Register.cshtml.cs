@@ -4,14 +4,17 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Extensions;
 
 namespace SchoolLibrary.Areas.Identity.Pages.Account
 {
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.SignIn)]
     public class RegisterModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;

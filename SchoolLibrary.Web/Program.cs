@@ -75,6 +75,9 @@ namespace SchoolLibrary
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
             builder.Services.AddApplicationServices(builder.Configuration["YouTube:ApiKey"]);
 
+            // Limits on sign-in, exam codes, code runs, posts and outside searches (see RateLimits)
+            builder.Services.AddAppRateLimiting();
+
             // Sandbox server for code questions (Jobe); without CodeRunner:BaseUrl they are switched off.
             // With a server, the programs of submitted exams are checked in the background.
             var codeRunner = builder.Configuration.GetSection("CodeRunner").Get<CodeRunnerOptions>();
@@ -149,6 +152,9 @@ namespace SchoolLibrary
 
             app.UseAuthorization();
             app.UseStatusCodePagesWithReExecute("/Home/Error", "?code={0}");
+
+            // After the status code pages, so a refused request (429) gets the error page
+            app.UseRateLimiter();
 
             app.MapControllerRoute(
                 name: "areas",

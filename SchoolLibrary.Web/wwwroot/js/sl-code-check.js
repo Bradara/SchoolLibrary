@@ -168,6 +168,9 @@
 
         fetch(box.dataset.url, { method: "POST", body: body, credentials: "same-origin" })
             .then(function (response) {
+                if (response.status === 429) {
+                    return { ok: false, message: "Твърде много проверки за кратко време. Опитайте пак след минута." };
+                }
                 return response.ok ? response.json() : { ok: false, message: "Проверката не е възможна в момента." };
             })
             .catch(function () {

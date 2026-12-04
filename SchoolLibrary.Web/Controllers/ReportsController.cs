@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SchoolLibrary.Extensions;
 using SchoolLibrary.Services.Comments;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Reports;
@@ -42,6 +44,7 @@ namespace SchoolLibrary.Controllers
         // POST: Reports/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.Posting)]
         public async Task<IActionResult> Create(ReportFormViewModel vm)
         {
             if (!await LoadTargetAsync(vm))

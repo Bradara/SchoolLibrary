@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SchoolLibrary.Extensions;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Services.Comments;
 using SchoolLibrary.Services.Common;
@@ -24,6 +26,7 @@ namespace SchoolLibrary.Controllers
         // POST: Comments/Add
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.Posting)]
         public async Task<IActionResult> Add(int resourceId, string? text)
         {
             var result = await _comments.AddAsync(resourceId, ResourceViewer.For(User), text ?? string.Empty);
