@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SchoolLibrary – интерактивно представяне</title>
+
+<!-- Reveal.js 5 от локалните библиотеки на LessonsFramework -->
+<link rel="stylesheet" href="../lib/reveal/dist/reveal.css">
+
+<style>
+/* ═══════════════ Палитра (по темата „Сахара“ на SchoolLibrary) ═══════════════ */
+:root{
+  --bg:#f6eedf; --bg2:#efe2cc; --surface:#fffaf1; --ink:#2b2118; --muted:#6e5d4b;
+  --line:#e3d1b6; --primary:#a8571a; --primary-ink:#fff; --primary-soft:#f3dcc1;
+  --teal:#17605c; --teal-soft:#d5ebe7; --green:#2f7d4a; --red:#b3362b; --blue:#2563a6;
+  --gold:#c8921e; --shadow:0 10px 30px -12px rgba(80,50,20,.35);
+  --sans:"Segoe UI","Noto Sans","Inter",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code","JetBrains Mono",Consolas,"DejaVu Sans Mono",monospace;
+}
+html,body{background:var(--bg);}
+.reveal{font-family:var(--sans);color:var(--ink);font-size:34px;}
+.reveal .slides{text-align:left;}
+.reveal .slides section{height:100%;}
+.reveal h1,.reveal h2,.reveal h3{font-family:var(--sans);color:var(--ink);margin:0;line-height:1.1;letter-spacing:-.01em;}
+.reveal h1{font-size:2.5em;font-weight:800;}
+.reveal h2{font-size:1.55em;font-weight:800;margin-bottom:.35em;}
+.reveal h3{font-size:.95em;font-weight:700;margin-bottom:.25em;}
+.reveal p{margin:.35em 0;line-height:1.4;}
+.reveal ul{margin:.2em 0 0 1em;}
+.reveal li{margin:.18em 0;line-height:1.35;}
+.reveal a{color:var(--primary);}
+.reveal a.btn{color:var(--primary-ink);text-decoration:none;} .reveal a.btn.ghost{color:var(--primary);}
+.reveal code{font-family:var(--mono);font-size:.85em;background:var(--bg2);padding:.05em .3em;border-radius:5px;}
+.reveal .controls{color:var(--primary);}
+.reveal .progress{color:var(--primary);height:5px;}
+.reveal .slide-number{background:transparent;color:var(--muted);font-family:var(--sans);font-size:14px;}
+
+/* ═══════════════ Общи елементи ═══════════════ */
+.kicker{display:inline-block;font-size:.5em;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);margin-bottom:.5em;}
+.lead{font-size:.8em;color:var(--muted);max-width:30em;}
+.small{font-size:.62em;}
+.muted{color:var(--muted);}
+.grid{display:grid;gap:18px;}
+.g2{grid-template-columns:1fr 1fr;} .g3{grid-template-columns:repeat(3,1fr);} .g4{grid-template-columns:repeat(4,1fr);}
+.split{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;align-items:start;}
+.split.rev{grid-template-columns:1.25fr 1fr;}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);}
+.card p,.card li{font-size:.6em;}
+.card h3{font-size:.72em;}
+.chip{display:inline-flex;align-items:center;gap:.35em;font-size:.5em;font-weight:600;padding:.3em .75em;border-radius:999px;background:var(--primary-soft);color:#6b3510;margin:0 .25em .35em 0;border:1px solid transparent;}
+.chip.teal{background:var(--teal-soft);color:var(--teal);}
+.chip.plain{background:var(--surface);border-color:var(--line);color:var(--ink);}
+.btn{font:inherit;font-size:.52em;font-weight:700;border:0;border-radius:10px;padding:.55em 1.1em;cursor:pointer;background:var(--primary);color:var(--primary-ink);transition:transform .12s,filter .12s;}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px);}
+.btn.ghost{background:transparent;color:var(--primary);border:2px solid var(--primary);}
+.btn.teal{background:var(--teal);}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+.ico{width:1.1em;height:1.1em;flex:none;display:inline-block;vertical-align:-.18em;}
+.shot{width:100%;border-radius:12px;border:1px solid var(--line);box-shadow:var(--shadow);cursor:zoom-in;display:block;background:#fff;}
+.shot-cap{font-size:.45em;color:var(--muted);margin-top:.4em;text-align:center;}
+.note-box{font-size:.55em;background:var(--teal-soft);color:#0f4744;border-radius:12px;padding:.7em 1em;margin-top:.6em;}
+.warn-box{font-size:.55em;background:#fbe4d0;color:#6b3510;border-radius:12px;padding:.7em 1em;margin-top:.6em;}
+.tick-list{list-style:none;margin:0;padding:0;}
+.tick-list li{position:relative;padding-left:1.3em;font-size:.6em;}
+.tick-list li::before{content:"";position:absolute;left:0;top:.35em;width:.7em;height:.7em;border-radius:3px;background:var(--primary);transform:rotate(45deg) scale(.7);}
+.inner{position:absolute;inset:0;padding:64px 64px 36px;display:flex;flex-direction:column;}
+.inner > .body{flex:1;min-height:0;}
+input[type=text],input[type=number],select{font:inherit;font-size:.55em;padding:.4em .6em;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);}
+input[type=text]:focus,input[type=number]:focus,select:focus{outline:3px solid var(--primary-soft);border-color:var(--primary);}
+label{cursor:pointer;}
+
+/* ═══════════════ Горна навигация по раздели ═══════════════ */
+#topnav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:4px;background:rgba(255,250,241,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:999px;padding:4px;box-shadow:var(--shadow);font-family:var(--sans);}
+#topnav button{white-space:nowrap;font:600 13px var(--sans);border:0;background:transparent;color:var(--muted);padding:7px 13px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:6px;}
+#topnav button:hover{color:var(--ink);background:var(--bg2);}
+#topnav button.on{background:var(--primary);color:#fff;}
+#topnav.hidden{opacity:0;pointer-events:none;}
+@media (max-width:820px){#topnav button span{display:none;}}
+/* под-хапчета: слайдовете на текущия раздел */
+#subnav{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:3px;flex-wrap:wrap;justify-content:center;max-width:94vw;background:rgba(255,250,241,.85);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:999px;padding:3px;font-family:var(--sans);transition:opacity .2s;}
+#subnav:empty{display:none;}
+#subnav button{white-space:nowrap;font:600 11px var(--sans);border:0;background:transparent;color:var(--muted);padding:4px 10px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:5px;}
+#subnav button i{font-style:normal;font-size:10px;opacity:.6;}
+#subnav button:hover{color:var(--ink);background:var(--bg2);}
+#subnav button.on{background:var(--primary-soft);color:var(--ink);}
+#subnav.hidden{opacity:0;pointer-events:none;}
+@media (max-width:820px){#subnav button span{display:none;}}
+
+/* ═══════════════ Заглавен слайд ═══════════════ */
+.hero{position:absolute;inset:0;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:30px;padding:60px 70px;}
+.hero h1 span{color:var(--primary);}
+.hero .sub{font-size:.85em;color:var(--muted);margin:.5em 0 1em;line-height:1.35;}
+.hero .shot{transform:perspective(1400px) rotateY(-9deg) rotateX(3deg);transition:transform .5s;}
+.hero .shot:hover{transform:none;}
+.hero .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:.6em;}
+.keys{font-size:.42em;color:var(--muted);margin-top:1.4em;}
+kbd{font-family:var(--mono);font-size:.9em;background:var(--surface);border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:.05em .45em;}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.45;z-index:-1;}
+
+/* ═══════════════ Проблем → решение ═══════════════ */
+.scatter{position:relative;height:330px;}
+.scatter .chip{position:absolute;font-size:.55em;transition:all .9s cubic-bezier(.6,.05,.3,1);}
+.scatter.gathered .chip{opacity:0;transform:scale(.4);}
+.scatter .hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.3);opacity:0;transition:all .8s .3s;text-align:center;}
+.scatter.gathered .hub{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.hub .logo{width:110px;height:110px;border-radius:28px;background:var(--primary);display:grid;place-items:center;margin:0 auto 10px;box-shadow:var(--shadow);}
+
+/* ═══════════════ Стълбове / раздели ═══════════════ */
+.pillar{cursor:pointer;transition:transform .15s,border-color .15s;position:relative;overflow:hidden;}
+.pillar:hover{transform:translateY(-4px);border-color:var(--primary);}
+.pillar .num{font-size:2.2em;font-weight:800;color:var(--primary-soft);position:absolute;right:12px;top:-6px;}
+.pillar .pi{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;margin-bottom:10px;}
+.pillar .go{font-size:.5em;font-weight:700;color:var(--primary);margin-top:.5em;}
+
+/* ═══════════════ Роли ═══════════════ */
+.roles{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+.role-btn{font:600 .5em var(--sans);display:flex;align-items:center;gap:8px;padding:.55em 1em;border-radius:12px;border:2px solid var(--line);background:var(--surface);cursor:pointer;color:var(--ink);}
+.role-btn.on{border-color:var(--primary);background:var(--primary);color:#fff;}
+.caps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.cap{font-size:.5em;display:flex;gap:10px;align-items:flex-start;padding:.7em .8em;border-radius:12px;background:var(--surface);border:1px solid var(--line);transition:all .3s;}
+.cap .dot{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800;}
+.cap.yes .dot{background:var(--green);color:#fff;}
+.cap.no{opacity:.38;filter:grayscale(1);}
+.cap.no .dot{background:var(--line);color:var(--muted);}
+.role-desc{font-size:.55em;color:var(--muted);margin-bottom:12px;min-height:1.5em;}
+
+/* ═══════════════ Видимост ═══════════════ */
+.aud-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0;}
+.aud{border:2px solid var(--line);border-radius:14px;padding:14px;text-align:center;background:var(--surface);cursor:pointer;user-select:none;transition:all .2s;}
+.aud.on{border-color:var(--teal);background:var(--teal-soft);}
+.aud .bit{font-family:var(--mono);font-size:.42em;color:var(--muted);}
+.aud .nm{font-size:.55em;font-weight:700;margin-top:4px;}
+.aud .st{font-size:.42em;margin-top:4px;font-weight:700;color:var(--red);}
+.aud.on .st{color:var(--teal);}
+.bits{font-family:var(--mono);font-size:.62em;background:var(--ink);color:#f6eedf;border-radius:12px;padding:.6em 1em;display:flex;justify-content:space-between;align-items:center;}
+.bits b{color:#f2b36b;}
+.presets{display:flex;gap:6px;flex-wrap:wrap;}
+.presets .btn{font-size:.45em;padding:.45em .9em;}
+
+/* ═══════════════ Път на урока ═══════════════ */
+.path{display:flex;align-items:center;gap:0;margin:16px 0 18px;}
+.stop{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;flex:none;width:110px;}
+.stop .c{width:46px;height:46px;border-radius:50%;border:3px solid var(--line);background:var(--surface);display:grid;place-items:center;font-weight:800;font-size:.6em;transition:all .25s;color:var(--muted);}
+.stop.done .c{background:var(--green);border-color:var(--green);color:#fff;}
+.stop.cur .c{border-color:var(--primary);color:var(--primary);box-shadow:0 0 0 6px var(--primary-soft);}
+.stop.cur.done .c{color:#fff;}
+.stop .t{font-size:.4em;text-align:center;color:var(--muted);line-height:1.2;}
+.stop.faded{opacity:.5;}
+.link{flex:1;height:3px;background:var(--line);margin-top:-26px;}
+.stepview{min-height:230px;display:grid;grid-template-columns:120px 1fr;gap:20px;align-items:center;}
+.stepview .big{width:120px;height:120px;border-radius:26px;display:grid;place-items:center;}
+.navrow{display:flex;justify-content:space-between;margin-top:12px;}
+
+/* ═══════════════ Графики ═══════════════ */
+.plot-wrap{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+#plot{display:block;width:100%;height:380px;}
+.code-in{font-family:var(--mono);font-size:.5em;width:100%;height:150px;border:1.5px solid var(--line);border-radius:10px;padding:.6em .8em;background:#2b2118;color:#f6eedf;resize:vertical;line-height:1.5;}
+.code-in:focus{outline:3px solid var(--primary-soft);}
+.err{font-size:.48em;color:var(--red);min-height:1.3em;margin-top:.3em;}
+
+/* ═══════════════ Табове със снимки ═══════════════ */
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;}
+.tab{font:600 .5em var(--sans);padding:.5em 1em;border-radius:10px;border:2px solid var(--line);background:var(--surface);cursor:pointer;color:var(--ink);}
+.tab.on{border-color:var(--primary);color:var(--primary);background:var(--primary-soft);}
+.tabpane .shot{max-height:440px;object-fit:cover;object-position:top left;}
+.tabpane{display:none;} .tabpane.on{display:grid;animation:fade .35s;}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ═══════════════ Четене на глас ═══════════════ */
+.reader{background:#fffdf8;border:1px solid var(--line);border-radius:14px;padding:18px 22px;font-size:.6em;line-height:1.65;font-family:Georgia,"Noto Serif","Times New Roman",serif;max-height:300px;overflow:auto;}
+.reader .s{transition:background .2s;border-radius:4px;padding:0 1px;}
+.reader .s.now{background:#ffe08a;box-shadow:0 0 0 2px #ffe08a;}
+.tts-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;}
+.tts-bar select{max-width:330px;}
+.status{font-size:.45em;color:var(--muted);margin-top:.5em;}
+
+/* ═══════════════ Мини-тест ═══════════════ */
+.quiz{display:grid;grid-template-columns:180px 1fr;gap:20px;height:100%;}
+.qnav{display:flex;flex-direction:column;gap:6px;}
+.qnav button{font:600 .45em var(--sans);text-align:left;padding:.55em .8em;border-radius:10px;border:2px solid var(--line);background:var(--surface);cursor:pointer;color:var(--ink);display:flex;justify-content:space-between;gap:6px;}
+.qnav button.on{border-color:var(--primary);}
+.qnav button .sc{font-family:var(--mono);color:var(--muted);}
+.qnav button.ok{background:#dff1e4;} .qnav button.part{background:#fff1cf;} .qnav button.bad{background:#f8dcd8;}
+.qcard{position:relative;}
+.qtype{font-size:.42em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);}
+.qtext{font-size:.7em;font-weight:600;margin:.3em 0 .6em;}
+.opt{display:flex;align-items:center;gap:10px;font-size:.55em;padding:.5em .8em;border:1.5px solid var(--line);border-radius:10px;margin-bottom:6px;background:#fff;cursor:pointer;}
+.opt:hover{border-color:var(--primary);}
+.opt input{width:18px;height:18px;accent-color:var(--primary);}
+.opt.good{border-color:var(--green);background:#e7f5eb;} .opt.wrong{border-color:var(--red);background:#fbe8e5;}
+.opt .share{margin-left:auto;font-family:var(--mono);font-size:.85em;color:var(--muted);}
+.match-row{display:grid;grid-template-columns:1fr 1fr 30px;gap:10px;align-items:center;font-size:.55em;margin-bottom:6px;}
+.match-row select{font-size:1em;}
+.feedback{font-size:.52em;margin-top:.7em;padding:.6em .9em;border-radius:10px;display:none;}
+.feedback.show{display:block;}
+.feedback.ok{background:#dff1e4;color:#1c5232;} .feedback.part{background:#fff1cf;color:#6b4a07;} .feedback.bad{background:#f8dcd8;color:#7a2219;}
+.total{font-size:.55em;margin-top:10px;padding:.6em .9em;background:var(--ink);color:var(--bg);border-radius:12px;display:flex;justify-content:space-between;align-items:center;}
+.total b{color:#f2b36b;font-size:1.25em;}
+
+/* ═══════════════ Поток (flow) ═══════════════ */
+.flow{display:flex;align-items:stretch;gap:0;margin-top:8px;}
+.flow .st{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 12px;font-size:.47em;position:relative;opacity:.35;transition:opacity .4s,transform .4s,border-color .4s;}
+.flow .st.lit{opacity:1;border-color:var(--primary);transform:translateY(-3px);}
+.flow .st b{display:block;font-size:1.1em;margin:4px 0;}
+.flow .st .who{font-size:.85em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;}
+.flow .st .who.t{color:var(--primary);} .flow .st .who.s{color:var(--teal);} .flow .st .who.v{color:var(--blue);}
+.flow .ar{width:26px;display:grid;place-items:center;color:var(--line);font-size:22px;flex:none;}
+
+/* ═══════════════ Наблюдение (proctoring) ═══════════════ */
+.proc{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+.exam-mock{background:#fffdf8;border:1px solid var(--line);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden;}
+.exam-mock .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.timer{font-family:var(--mono);font-weight:700;font-size:.6em;background:#fff3c4;padding:.3em .7em;border-radius:8px;}
+.leaves{display:flex;gap:8px;margin:10px 0;}
+.leaves .l{width:42px;height:42px;border-radius:10px;border:2px dashed var(--line);display:grid;place-items:center;font-weight:800;font-size:.55em;color:var(--muted);transition:all .3s;}
+.leaves .l.hit{background:var(--red);border:2px solid var(--red);color:#fff;transform:scale(1.08);}
+.alert{font-size:.5em;padding:.55em .8em;border-radius:10px;margin:.4em 0;}
+.alert.info{background:#d6f1f7;color:#0b4a59;} .alert.danger{background:#f8dcd8;color:#7a2219;}
+.submitted{position:absolute;inset:0;background:rgba(43,33,24,.92);color:#f6eedf;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;}
+.submitted.show{display:flex;animation:fade .4s;}
+.submitted b{font-size:.9em;margin:10px 0 6px;color:#f2b36b;}
+.log{font-family:var(--mono);font-size:.42em;background:var(--ink);color:#e9dcc6;border-radius:10px;padding:.6em .8em;height:120px;overflow:auto;margin-top:8px;}
+
+/* ═══════════════ Калкулатор на оценки ═══════════════ */
+.calc{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;align-items:center;}
+.methods{display:flex;flex-direction:column;gap:8px;}
+.method{display:flex;gap:10px;align-items:center;font-size:.52em;padding:.6em .8em;border:2px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;}
+.method.on{border-color:var(--primary);background:var(--primary-soft);}
+.method code{font-size:.9em;}
+.method input{accent-color:var(--primary);}
+.range{width:100%;accent-color:var(--primary);height:28px;}
+.thr{display:flex;gap:8px;align-items:center;font-size:.5em;flex-wrap:wrap;}
+.thr input{width:70px;font-size:1em;}
+.gradebox{text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow);}
+.gradebox .g{font-size:3.4em;font-weight:800;line-height:1;transition:color .3s;}
+.gradebox .w{font-size:.7em;font-weight:700;margin-top:6px;}
+.gradebox .d{font-size:.47em;color:var(--muted);margin-top:8px;}
+.scale-bar{display:flex;height:34px;border-radius:9px;overflow:hidden;margin-top:14px;position:relative;font-size:.42em;font-weight:700;color:#fff;}
+.scale-bar div{display:grid;place-items:center;transition:flex .3s;}
+.scale-bar .mark{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--ink);border-radius:2px;transition:left .2s;}
+
+/* ═══════════════ Архитектура ═══════════════ */
+.arch{display:grid;grid-template-columns:1.6fr 1fr;gap:24px;}
+.arch-map{position:relative;height:540px;}
+.node{position:absolute;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 12px;font-size:.45em;cursor:pointer;transition:all .2s;box-shadow:var(--shadow);}
+.node b{display:block;font-size:1.15em;}
+.node:hover,.node.on{border-color:var(--primary);transform:translateY(-2px);}
+.node.on{background:var(--primary-soft);}
+.node.group{background:transparent;border-style:dashed;box-shadow:none;cursor:default;}
+.node.group:hover{transform:none;border-color:var(--line);}
+.node .tag{font-size:.8em;color:var(--muted);}
+#archsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.arch-info{min-height:300px;}
+.arch-info h3{font-size:.8em;color:var(--primary);}
+.arch-info p,.arch-info li{font-size:.55em;}
+
+/* ═══════════════ Статистика ═══════════════ */
+.stat{text-align:center;}
+.stat .n{font-size:2em;font-weight:800;color:var(--primary);line-height:1;font-variant-numeric:tabular-nums;}
+.stat .l{font-size:.5em;color:var(--muted);margin-top:6px;}
+
+/* ═══════════════ Сигурност (обръщащи се карти) ═══════════════ */
+.flip{perspective:1000px;height:165px;cursor:pointer;}
+.flip .in{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d;}
+.flip.on .in{transform:rotateY(180deg);}
+.flip .f,.flip .b{position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;padding:14px;border:1px solid var(--line);}
+.flip .f{background:var(--surface);display:flex;flex-direction:column;justify-content:center;gap:8px;box-shadow:var(--shadow);}
+.flip .f b{font-size:.58em;} .flip .f span{font-size:.42em;color:var(--muted);}
+.flip .b{background:var(--ink);color:#f3e7d3;transform:rotateY(180deg);font-size:.43em;line-height:1.4;overflow:auto;}
+
+/* ═══════════════ Галерия ═══════════════ */
+.thumbs{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;}
+.thumbs figure{margin:0;}
+.thumbs img{width:100%;aspect-ratio:16/9;object-fit:cover;object-position:top left;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;transition:transform .15s;}
+.thumbs img:hover{transform:scale(1.03);}
+.thumbs figcaption{font-size:.4em;color:var(--muted);text-align:center;margin-top:4px;}
+
+/* ═══════════════ Лайтбокс ═══════════════ */
+#lightbox{position:fixed;inset:0;background:rgba(30,22,14,.9);z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column;padding:30px;cursor:zoom-out;}
+#lightbox.show{display:flex;}
+#lightbox img{max-width:96vw;max-height:86vh;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5);}
+#lightbox p{color:#f3e7d3;font:15px var(--sans);margin-top:12px;}
+
+/* ═══════════════ Пътна карта ═══════════════ */
+.road{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.road .card{border-top:6px solid var(--primary);}
+.road .card.next{border-top-color:var(--teal);}
+.road .card.later{border-top-color:var(--gold);}
+.road ul{font-size:.66em!important;} .road li{font-size:1em!important;margin:.35em 0;} .road h3{font-size:.8em;margin:.3em 0;}
+.road .when{font-size:.42em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+
+/* ═══════════════ Финал ═══════════════ */
+.final{position:absolute;inset:0;display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:40px;padding:60px 80px;}
+.qr{background:#fff;padding:18px;border-radius:20px;box-shadow:var(--shadow);width:290px;margin:0 auto;}
+.qr svg{width:100%;height:auto;display:block;}
+.qr svg path{fill:var(--ink);}
+
+/* Печат / PDF (?print-pdf) – без горното меню */
+@media print{#topnav,#lightbox{display:none!important;}}
+</style>
+</head>
+<body>
+
+<!-- SVG икони (Lucide, MIT) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+    <symbol id="i-reader" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-quiz" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 9V3M14 9V3"/><path d="M10 9 4.5 19.5A1 1 0 0 0 5.4 21h13.2a1 1 0 0 0 .9-1.5L14 9"/><path d="M7 15h10"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+  </defs>
+</svg>
+
+<nav id="topnav" aria-label="Раздели">
+  <button data-go="intro"><svg class="ico"><use href="#i-home"/></svg><span>Начало</span></button>
+  <button data-go="library"><svg class="ico"><use href="#i-book"/></svg><span>Библиотека</span></button>
+  <button data-go="readers"><svg class="ico"><use href="#i-reader"/></svg><span>Четци</span></button>
+  <button data-go="quizzes"><svg class="ico"><use href="#i-quiz"/></svg><span>Тестове и изпити</span></button>
+  <button data-go="admin"><svg class="ico"><use href="#i-shield"/></svg><span>Администрация</span></button>
+  <button data-go="future"><svg class="ico"><use href="#i-rocket"/></svg><span>Напред</span></button>
+</nav>
+<nav id="subnav" aria-label="Слайдове в раздела"></nav>
+
+<div id="lightbox" role="dialog" aria-label="Увеличена снимка"><img alt=""><p></p></div>
+
+<div class="reveal">
+<div class="slides">
+
+<!-- ════════════════════════════ 1. ЗАГЛАВИЕ ════════════════════════════ -->
+<section id="s-title" data-section="intro">
+  <div class="blob" style="width:420px;height:420px;background:#f2b36b;left:-120px;top:-100px"></div>
+  <div class="blob" style="width:360px;height:360px;background:#9fd3cb;right:-80px;bottom:-120px"></div>
+  <div class="hero">
+    <div>
+      <div class="kicker">Училищна дигитална библиотека и учебна платформа</div>
+      <h1>School<span>Library</span></h1>
+      <p class="sub">Учебни ресурси, онлайн четци, банка с въпроси, тестове и класни изпити с наблюдение — на едно място, на български.</p>
+      <div class="actions">
+        <a class="btn" href="https://pmglibrary.duckdns.org/" target="_blank" rel="noopener">Отвори платформата ↗</a>
+        <a class="btn ghost" href="https://github.com/Bradara/SchoolLibrary" target="_blank" rel="noopener">Изходен код в GitHub ↗</a>
+      </div>
+      <p class="keys"><kbd>→</kbd> напред &nbsp; <kbd>←</kbd> назад &nbsp; <kbd>Esc</kbd> преглед на всички слайдове &nbsp; <kbd>F</kbd> цял екран &nbsp; <kbd>S</kbd> бележки на презентатора</p>
+    </div>
+    <div><img class="shot" src="img/01-home.webp" alt="Началната страница на SchoolLibrary с най-новите ресурси"></div>
+  </div>
+  <aside class="notes">Кратко представяне: какво е SchoolLibrary и за кого е. Платформата вече работи на живо; ресурсите и упражненията могат да се разглеждат и без акаунт.</aside>
+</section>
+
+<!-- ════════════════════════════ 2. ПРОБЛЕМ → РЕШЕНИЕ ════════════════════════════ -->
+<section id="s-problem" data-section="intro">
+  <div class="inner">
+    <div class="kicker">Защо?</div>
+    <h2>Добрите материали са навсякъде… и никъде</h2>
+    <div class="body split">
+      <div>
+        <p class="lead">Учителите пазят ценни уроци, видеа и симулации в отметки, чатове и облачни папки. Учениците ги търсят из групи и имейли.</p>
+        <ul class="tick-list" style="margin-top:.8em">
+          <li>Един каталог по <b>предмети</b> и <b>класове</b> (V–XII)</li>
+          <li>Всеки ресурс има <b>автор</b> и задължителен <b>лиценз</b></li>
+          <li>Учителят решава <b>кой</b> вижда материала</li>
+          <li>Тестове и изпити — <b>в същата платформа</b></li>
+        </ul>
+        <button class="btn" id="gatherBtn" style="margin-top:1em">Събери всичко на едно място</button>
+      </div>
+      <div class="scatter" id="scatter">
+        <span class="chip plain" style="left:2%;top:6%">🔖 Отметки в браузъра</span>
+        <span class="chip plain" style="left:52%;top:0%">💬 Viber групи</span>
+        <span class="chip plain" style="left:30%;top:24%">📁 Google Drive</span>
+        <span class="chip plain" style="left:66%;top:30%">📧 Имейли</span>
+        <span class="chip plain" style="left:0%;top:46%">▶️ YouTube плейлисти</span>
+        <span class="chip plain" style="left:46%;top:56%">📝 Хартиени тестове</span>
+        <span class="chip plain" style="left:8%;top:78%">💾 Флашки</span>
+        <span class="chip plain" style="left:58%;top:82%">🧪 Линкове към симулации</span>
+        <div class="hub">
+          <div class="logo"><svg class="ico" style="width:60px;height:60px;color:#fff"><use href="#i-book"/></svg></div>
+          <b style="font-size:.8em">SchoolLibrary</b>
+          <div class="muted small">един каталог · една парола · един адрес</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Натиснете бутона – разпръснатите източници се събират в платформата.</aside>
+</section>
+
+<!-- ════════════════════════════ 3. ЧЕТИРИ СТЪЛБА ════════════════════════════ -->
+<section id="s-pillars" data-section="intro">
+  <div class="inner">
+    <div class="kicker">Какво има вътре</div>
+    <h2>Четири части на една платформа</h2>
+    <p class="lead" style="margin-bottom:.8em">Щракнете върху карта, за да отидете направо в раздела.</p>
+    <div class="body grid g4">
+      <div class="card pillar" data-go="library">
+        <span class="num">1</span>
+        <div class="pi" style="background:var(--primary-soft);color:var(--primary)"><svg class="ico" style="width:28px;height:28px"><use href="#i-book"/></svg></div>
+        <h3>Библиотека</h3>
+        <p>Каталог с търсене и филтри, уроци, свободни ресурси, качени файлове, документи с формули и графики, пътеки на урока.</p>
+        <div class="go">Към раздела →</div>
+      </div>
+      <div class="card pillar" data-go="readers">
+        <span class="num">2</span>
+        <div class="pi" style="background:var(--teal-soft);color:var(--teal)"><svg class="ico" style="width:28px;height:28px"><use href="#i-reader"/></svg></div>
+        <h3>Четци</h3>
+        <p>PDF, EPUB и Markdown направо в браузъра — с отметки, подчертаване, бележки, търсене и четене на глас.</p>
+        <div class="go">Към раздела →</div>
+      </div>
+      <div class="card pillar" data-go="quizzes">
+        <span class="num">3</span>
+        <div class="pi" style="background:#e3ecf8;color:var(--blue)"><svg class="ico" style="width:28px;height:28px"><use href="#i-quiz"/></svg></div>
+        <h3>Тестове и изпити</h3>
+        <p>Банка с въпроси, 8 типа въпроси (вкл. програмиране), упражнения и класни изпити с наблюдение и оценка 2–6.</p>
+        <div class="go">Към раздела →</div>
+      </div>
+      <div class="card pillar" data-go="admin">
+        <span class="num">4</span>
+        <div class="pi" style="background:#f6e7c6;color:var(--gold)"><svg class="ico" style="width:28px;height:28px"><use href="#i-shield"/></svg></div>
+        <h3>Администрация</h3>
+        <p>Потребители и роли, одобряване на учители, модериране на сигнали, импорт от CSV, сигурност и архитектура.</p>
+        <div class="go">Към раздела →</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ 4. РОЛИ ════════════════════════════ -->
+<section id="s-roles" data-section="intro">
+  <div class="inner">
+    <div class="kicker">За кого е</div>
+    <h2>Какво мога да правя аз?</h2>
+    <div class="roles" id="roles"></div>
+    <div class="role-desc" id="roleDesc"></div>
+    <div class="body caps" id="caps"></div>
+  </div>
+  <aside class="notes">Изберете роля – зелените възможности са достъпни за нея. Учителската регистрация чака одобрение от администратор; дотогава акаунтът работи като ученически.</aside>
+</section>
+
+<!-- ════════════════════════════ РАЗДЕЛ: БИБЛИОТЕКА ════════════════════════════ -->
+<section id="library" data-section="library">
+  <div class="inner">
+    <div class="kicker">1 · Библиотека</div>
+    <h2>Каталог с учебни ресурси</h2>
+    <div class="body split rev">
+      <div>
+        <img class="shot" src="img/02-catalog-tiles.webp" alt="Каталогът с плочки на предметите и броя ресурси">
+        <div class="shot-cap">Плочки на предметите с броя ресурси, филтър по клас · щракнете за увеличение</div>
+      </div>
+      <div>
+        <div class="grid" style="gap:10px;margin:0 0 .6em">
+          <div class="card" style="padding:10px 14px"><h3>📘 Уроци</h3><p>Материали на учителя; могат да водят учениците стъпка по стъпка.</p></div>
+          <div class="card" style="padding:10px 14px"><h3>🌐 Свободни ресурси</h3><p>Wikisource, PhET, Project Gutenberg, видеа — често внесени наведнъж от CSV.</p></div>
+          <div class="card" style="padding:10px 14px"><h3>📄 Качени материали</h3><p>PDF, EPUB или Markdown до 25 MB, отварят се в браузъра.</p></div>
+        </div>
+        <ul class="tick-list">
+          <li>Търсене по заглавие или автор, филтри и сортиране</li>
+          <li>Любими, коментари и сигнали за нередност</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ВИДИМОСТ ════════════════════════════ -->
+<section id="s-visibility" data-section="library">
+  <div class="inner">
+    <div class="kicker">1 · Библиотека</div>
+    <h2>Кой вижда ресурса? Решава авторът.</h2>
+    <p class="lead">Щракнете върху групите или изберете бърз вариант. Собственикът и администраторите винаги виждат ресурса; за всички останали скритият ресурс просто „не съществува“.</p>
+    <div class="body">
+      <div class="aud-grid" id="audGrid"></div>
+      <div class="presets" id="presets"></div>
+      <div class="bits" style="margin-top:14px" id="bits"></div>
+      <p class="small muted" style="margin-top:.6em">💡 За учениците по информатика: видимостта е записана като <b>битови флагове</b> — едно число от 0 до 15, което базата данни филтрира с една заявка.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ВГРАЖДАНЕ / НАМЕРИ РЕСУРСИ ════════════════════════════ -->
+<section id="s-embed" data-section="library">
+  <div class="inner">
+    <div class="kicker">1 · Библиотека</div>
+    <h2>Вграждане, лицензи и „Намери ресурси“</h2>
+    <div class="tabs" data-tabs="embed">
+      <button class="tab on" data-tab="0">Вградено съдържание</button>
+      <button class="tab" data-tab="1">Намери ресурси</button>
+      <button class="tab" data-tab="2">Добавяне на ресурс</button>
+    </div>
+    <div class="body">
+      <div class="tabpane on split" data-pane="embed-0">
+        <div>
+          <p class="small">Ресурсът се показва <b>вътре в страницата</b>, когато източникът позволява:</p>
+          <div style="margin:.4em 0">
+            <span class="chip">YouTube (поверителен домейн)</span><span class="chip">Google Docs / Slides / Sheets / Drive</span><span class="chip">PDF и HTML</span><span class="chip">GitHub Pages</span><span class="chip teal">Wikipedia · Wikisource · Wikibooks</span><span class="chip teal">Gutenberg · GeoGebra · Blockly</span>
+          </div>
+          <ul class="tick-list">
+            <li>Всичко останало се показва като връзка</li>
+            <li><b>Лицензът е задължителен</b> (17 вградени: CC, MIT, обществено достояние…)</li>
+            <li>Един адрес не може да се добави два пъти</li>
+          </ul>
+          <div class="note-box">Тази презентация е обикновена HTML страница — затова може да се вгради като ресурс направо в SchoolLibrary.</div>
+        </div>
+        <div><img class="shot" src="img/06-resource-embedded.webp" alt="Вграден GeoGebra материал в страницата на ресурс"><div class="shot-cap">Вграден материал от GeoGebra</div></div>
+      </div>
+      <div class="tabpane split" data-pane="embed-1">
+        <div>
+          <p class="small">Учителят въвежда тема, а платформата търси в <b>фиксиран списък</b> от източници:</p>
+          <div style="margin:.4em 0">
+            <span class="chip">Wikipedia</span><span class="chip">Wikisource</span><span class="chip">Wikibooks</span><span class="chip">PhET</span><span class="chip">Project Gutenberg</span><span class="chip">Internet Archive</span><span class="chip">GeoGebra</span><span class="chip">Scratch</span><span class="chip">YouTube*</span>
+          </div>
+          <ul class="tick-list">
+            <li>Всяко предложение показва източник, лиценз, дали може да се вгради и дали вече е в каталога</li>
+            <li>Нищо не се записва, докато учителят не го отметне</li>
+            <li>YouTube: само вграждаеми видеа, строго безопасно търсене</li>
+          </ul>
+        </div>
+        <div><img class="shot" src="img/12-find-resources.webp" alt="Търсене на ресурси с лиценз и проверка за дубликати"><div class="shot-cap">„Намери ресурси“ с лиценз и проверка за дубликати</div></div>
+      </div>
+      <div class="tabpane split" data-pane="embed-2">
+        <div>
+          <p class="small">Една форма за всичко: връзка или файл.</p>
+          <ul class="tick-list">
+            <li>Вид: урок, свободен ресурс или качен файл</li>
+            <li>Предмети и класове — колкото трябва</li>
+            <li>Типът на файла се проверява <b>по съдържанието</b>, не по името</li>
+            <li>Заглавие, автор и корица се попълват от самата книга</li>
+            <li>Файлът може да се смени, без да се губят коментари и любими</li>
+          </ul>
+        </div>
+        <div><img class="shot" src="img/11-add-resource.webp" alt="Формата за добавяне на ресурс"><div class="shot-cap">Добавяне на ресурс</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ДОКУМЕНТИ + ГРАФИКИ ════════════════════════════ -->
+<section id="s-docs" data-section="library">
+  <div class="inner">
+    <div class="kicker">1 · Библиотека</div>
+    <h2>Документи, писани в сайта</h2>
+    <div class="body split">
+      <div>
+        <div style="margin:0 0 .3em"><span class="chip">формули (KaTeX)</span><span class="chip">диаграми (Mermaid)</span><span class="chip">графики</span><span class="chip">геометрия</span><span class="chip">оцветен код</span><span class="chip">снимки с Ctrl+V</span></div>
+        <p class="small"><b>Опитайте:</b> графиките се пишат „по училищному“ — редактирайте и натиснете <i>Начертай</i>.</p>
+        <textarea class="code-in" id="plotSrc" spellcheck="false">y = x^2 - 3
+g(x) = |x - 2|
+y = 2sin(x)
+x: -2pi..2pi
+A = (0; -3)</textarea>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="plotBtn">Начертай</button>
+          <button class="btn ghost" data-ex="y = 1/x&#10;y = -x + 1&#10;x: -5..5">1/x</button>
+          <button class="btn ghost" data-ex="y = x^3 - 3x&#10;y = 0.5x&#10;x: -3..3&#10;M = (1; -2)">кубична</button>
+          <button class="btn ghost" data-ex="y = sqrt(x)&#10;y = |x|/2&#10;x: -1..9">корен</button>
+        </div>
+        <div class="err" id="plotErr"></div>
+      </div>
+      <div class="plot-wrap"><svg id="plot" viewBox="0 0 600 380" aria-label="Графика"></svg></div>
+    </div>
+  </div>
+  <aside class="notes">В платформата графиката се чертае на сървъра като SVG, без JavaScript, с ограничения за дължина и брой точки. Тук е опростено копие, работещо в браузъра.</aside>
+</section>
+
+<!-- ════════════════════════════ ПЪТ НА УРОКА ════════════════════════════ -->
+<section id="s-path" data-section="library">
+  <div class="inner">
+    <div class="kicker">1 · Библиотека</div>
+    <h2>Пътека на урока</h2>
+    <p class="lead">Учителят нарежда до 30 стъпки — ресурси, файлове, упражнения и изпити. Ученикът минава по ред, без да търси връзки. Опитайте:</p>
+    <div class="body">
+      <div class="path" id="path"></div>
+      <div class="card stepview" id="stepview"></div>
+      <div class="navrow"><button class="btn ghost" id="pathPrev">← Назад</button><button class="btn" id="pathNext">Напред →</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ РАЗДЕЛ: ЧЕТЦИ ════════════════════════════ -->
+<section id="readers" data-section="readers">
+  <div class="inner">
+    <div class="kicker">2 · Четци</div>
+    <h2>Четене в браузъра — и на телефон</h2>
+    <div class="tabs" data-tabs="rd">
+      <button class="tab on" data-tab="0">PDF</button>
+      <button class="tab" data-tab="1">EPUB</button>
+      <button class="tab" data-tab="2">Четене на глас</button>
+      <button class="tab" data-tab="3">На телефон</button>
+    </div>
+    <div class="body">
+      <div class="tabpane on split rev" data-pane="rd-0">
+        <img class="shot" src="img/08-pdf-reader.webp" alt="PDF четецът">
+        <ul class="tick-list"><li>По ширина или по страница, мащаб</li><li>Текстът може да се маркира и копира</li><li>Тъмни страници и цял екран</li><li>Корицата в каталога е първата страница, начертана в браузъра</li></ul>
+      </div>
+      <div class="tabpane split rev" data-pane="rd-1">
+        <img class="shot" src="img/09-epub-reader.webp" alt="EPUB четецът с настройки на текста">
+        <ul class="tick-list"><li>Шрифт, разстояние, двустранен изглед, сричкопренасяне</li><li>Отметки и търсене в целия текст</li><li>Подчертаване в 4 цвята с бележки</li><li>Бележките се изтеглят като Markdown</li></ul>
+      </div>
+      <div class="tabpane split rev" data-pane="rd-2">
+        <img class="shot" src="img/10-read-aloud.webp" alt="Четене на глас с осветено изречение">
+        <ul class="tick-list"><li>Във всички три четеца</li><li>Текущото изречение се осветява, страницата го следва</li><li>Избор на глас и скорост</li><li>Текстът не напуска браузъра</li></ul>
+      </div>
+      <div class="tabpane split rev" data-pane="rd-3">
+        <div style="display:flex;gap:14px;align-items:flex-start"><img class="shot" style="width:44%" src="img/28-mobile.webp" alt="EPUB четец на телефон"><img class="shot" style="width:52%" src="img/28-mobile2.webp" alt="Начална страница на телефон, хоризонтално"></div>
+        <ul class="tick-list"><li>Адаптивен дизайн за телефон и таблет</li><li>Мястото, където сте спрели, се помни — в профила (на всяко устройство) или в браузъра за гости</li><li>Четири цветни теми: Светла, Тъмна, Дракула, Сахара</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ЧЕТЕНЕ НА ГЛАС (живо) ════════════════════════════ -->
+<section id="s-tts" data-section="readers">
+  <div class="inner">
+    <div class="kicker">2 · Четци · на живо</div>
+    <h2>Чуйте как работи четенето на глас</h2>
+    <div class="body split">
+      <div>
+        <div class="reader" id="ttsText"></div>
+        <div class="tts-bar">
+          <button class="btn" id="ttsPlay"><svg class="ico"><use href="#i-play"/></svg> Чети</button>
+          <button class="btn ghost" id="ttsStop">Спри</button>
+          <select id="ttsVoice" aria-label="Глас"></select>
+          <select id="ttsRate" aria-label="Скорост"><option value="0.8">0.8×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option><option value="1.5">1.5×</option></select>
+        </div>
+        <div class="status" id="ttsStatus"></div>
+      </div>
+      <div class="card">
+        <h3 style="display:flex;gap:8px;align-items:center"><svg class="ico" style="color:var(--primary)"><use href="#i-sound"/></svg> А ако няма български глас?</h3>
+        <p>Четците ползват гласовете на браузъра (Web Speech API). Много системи нямат хубав български глас — тук идва <b>BGMTTS</b>.</p>
+        <p><b>BGMTTS</b> е офлайн български глас („Симона“ и „Симеон“), базиран на отворения модел <i>bgmtts</i> на monydochev (MIT):</p>
+        <ul style="font-size:.58em">
+          <li>разширения за <b>Chrome</b> и <b>Firefox</b></li>
+          <li>системен глас за <b>Windows</b> (SAPI 5); прототипи за macOS и Android</li>
+          <li>всичко работи <b>локално</b> — текстът не отива към сървър</li>
+        </ul>
+        <p class="muted" style="font-size:.5em">текст → нормализация → ударения → фонеми → звук 24 kHz</p>
+        <a class="btn ghost" style="display:inline-block;margin-top:.4em" href="https://github.com/Bradara/bgmtts-tools" target="_blank" rel="noopener">bgmtts-tools в GitHub ↗</a>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Ако браузърът има български глас (напр. с инсталиран BGMTTS за Windows във Firefox), изберете го от списъка. Иначе ще прозвучи глас по подразбиране.</aside>
+</section>
+
+<!-- ════════════════════════════ РАЗДЕЛ: ТЕСТОВЕ ════════════════════════════ -->
+<section id="quizzes" data-section="quizzes">
+  <div class="inner">
+    <div class="kicker">3 · Тестове и изпити</div>
+    <h2>Банка с въпроси</h2>
+    <div class="body split rev">
+      <div><img class="shot" src="img/13-question-bank.webp" alt="Банката с въпроси с раздели"><div class="shot-cap">Раздели и подраздели в банката с въпроси</div></div>
+      <div>
+        <ul class="tick-list">
+          <li>Въпросите се пазят в <b>дърво от теми</b> и се ползват в колкото тестове трябва</li>
+          <li>Тестът се сглобява от закачени въпроси и „изтегли N случайни от раздел“</li>
+          <li>Разбъркване на въпроси и отговори; всичко на една страница или по един въпрос</li>
+          <li>Картинки в условието (до 10 на въпрос)</li>
+        </ul>
+        <div class="note-box"><b>Съвместимост с Moodle:</b> внос от Aiken и Moodle XML, износ на раздел или тест обратно към Moodle — въпросите не са заключени в платформата.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ МИНИ-ТЕСТ ════════════════════════════ -->
+<section id="s-quiz" data-section="quizzes">
+  <div class="inner">
+    <div class="kicker">3 · Тестове · опитайте</div>
+    <h2>Осем типа въпроси — решете кратък тест</h2>
+    <div class="body quiz">
+      <div class="qnav" id="qnav"></div>
+      <div>
+        <div class="qcard" id="qcard"></div>
+        <div class="total" id="qtotal"></div>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Типове: единичен избор, вярно/невярно, множествен избор с дялове, кратък отговор (със заместващ символ *), числов (с толеранс), съпоставяне, описание (без точки) и програмиране. Тук оценяването е в браузъра само за демонстрация – в платформата верните отговори никога не стигат до страницата.</aside>
+</section>
+
+<!-- ════════════════════════════ КОД ════════════════════════════ -->
+<section id="s-code" data-section="quizzes">
+  <div class="inner">
+    <div class="kicker">3 · Тестове и изпити</div>
+    <h2>Въпроси с програмиране</h2>
+    <div class="body split rev">
+      <div><img class="shot" src="img/17-code-question.webp" alt="Въпрос с код, проверка и разлики"><div class="shot-cap">Редактор с подсказки, „Провери“ и „Покажи разликите“</div></div>
+      <div>
+        <p class="small">Ученикът пише на <b>Python</b> или <b>C#</b>, а програмата се проверява с тестове:</p>
+        <div class="flow" id="codeFlow" style="flex-direction:column;gap:6px">
+          <div class="st lit"><span class="who s">Ученик</span><b>Пише и натиска „Провери“</b></div>
+          <div class="st"><span class="who v">SchoolLibrary</span><b>Изпраща кода и входовете</b>не изпълнява нищо само</div>
+          <div class="st"><span class="who t">Jobe пясъчник</span><b>Пуска всеки тест</b>лимит на време, CPU и изход</div>
+          <div class="st"><span class="who s">Резултат</span><b>✓ / ✗ по тестове</b>скритите тестове казват само „минал/неминал“</div>
+        </div>
+        <button class="btn" id="codeFlowBtn" style="margin-top:10px">Следваща стъпка ▸</button>
+        <p class="muted" style="font-size:.48em;margin-top:.4em">Наказание в % за всяка грешна проверка · внос/износ във формат CodeRunner на Moodle.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ КЛАСЕН ИЗПИТ ════════════════════════════ -->
+<section id="s-exam" data-section="quizzes">
+  <div class="inner">
+    <div class="kicker">3 · Тестове и изпити</div>
+    <h2>Класен изпит с код — без акаунт</h2>
+    <div class="body">
+      <div class="flow" id="examFlow">
+        <div class="st"><span class="who t">Учител</span><b>Възлага тест на клас</b>време, лимит на напускания, метод за оценка</div><div class="ar">›</div>
+        <div class="st"><span class="who t">Учител</span><b>Отваря изпита</b>и казва кода в час</div><div class="ar">›</div>
+        <div class="st"><span class="who s">Ученик</span><b>Код + име + номер</b>един опит на номер</div><div class="ar">›</div>
+        <div class="st"><span class="who s">Ученик</span><b>Решава</b>таймер, навигатор, наблюдение</div><div class="ar">›</div>
+        <div class="st"><span class="who t">Учител</span><b>Преглежда</b>точки, оценка, време, напускания</div><div class="ar">›</div>
+        <div class="st"><span class="who s">Ученик</span><b>Вижда резултата</b>когато учителят го освободи</div>
+      </div>
+      <div style="display:flex;gap:10px;margin:14px 0"><button class="btn" id="examFlowBtn">Следваща стъпка ▸</button><button class="btn ghost" id="examFlowReset">Отначало</button></div>
+      <div class="grid g2" style="gap:16px">
+        <img class="shot" src="img/19-exam-details.webp" alt="Настройки на изпит">
+        <img class="shot" src="img/18-exam-taking.webp" alt="Ученик решава изпит с таймер">
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Времето, единственият опит и лимитът на напускания се проверяват на сървъра. Незавършен опит се продължава само в браузъра, в който е започнат – съученик, който знае името и номера, не може да го поеме.</aside>
+</section>
+
+<!-- ════════════════════════════ НАБЛЮДЕНИЕ (живо) ════════════════════════════ -->
+<section id="s-proctor" data-section="quizzes">
+  <div class="inner">
+    <div class="kicker">3 · Изпити · на живо</div>
+    <h2>Леко наблюдение (proctoring)</h2>
+    <div class="body proc">
+      <div class="exam-mock">
+        <div class="bar"><b style="font-size:.6em">Демо изпит</b><span class="timer" id="pTimer">10:00</span></div>
+        <div class="alert info">👁 Изпитът следи напускането на страницата. Разрешени напускания: <b>3</b>. При повече изпитът се предава принудително.</div>
+        <div class="leaves" id="pLeaves"></div>
+        <div class="alert danger" id="pWarn" style="display:none"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn" id="pStart">Започни демото</button>
+          <button class="btn teal" id="pFull">⛶ Цял екран</button>
+          <button class="btn ghost" id="pReset">Отначало</button>
+        </div>
+        <div class="submitted" id="pDone">
+          <div style="font-size:2em">📨</div>
+          <b>Изпитът е предаден автоматично</b>
+          <div style="font-size:.5em">Лимитът на напускания е надвишен. Учителят вижда броя напускания до опита.</div>
+          <button class="btn" id="pAgain" style="margin-top:14px">Още веднъж</button>
+        </div>
+      </div>
+      <div>
+        <p class="small"><b>Опитайте:</b> натиснете „Започни“, после превключете към друг раздел или прозорец (<kbd>Alt</kbd>+<kbd>Tab</kbd>) и се върнете.</p>
+        <div class="log" id="pLog">— дневник на събитията —</div>
+        <div class="warn-box">Честно: уеб страница не може напълно да забрани смяната на раздели. Затова броят се записва, а таймерът и лимитът се пазят на <b>сървъра</b>, не в браузъра.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ОЦЕНЯВАНЕ (калкулатор) ════════════════════════════ -->
+<section id="s-grade" data-section="quizzes">
+  <div class="inner">
+    <div class="kicker">3 · Изпити · оценяване</div>
+    <h2>От точки към оценка от 2 до 6</h2>
+    <div class="body calc">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:.55em">
+          <span>Точки: <b id="gPts">14</b> от <input type="number" id="gMax" value="20" min="1" max="200" style="width:80px;font-size:1em"></span>
+          <span class="muted" id="gPct">70%</span>
+        </div>
+        <input type="range" class="range" id="gRange" min="0" max="20" step="0.5" value="14">
+        <div class="methods" id="gMethods" style="margin-top:8px">
+          <label class="method on"><input type="radio" name="gm" value="scale" checked> <span><b>Скала на учителя</b> — прагове в % за 3, 4, 5 и 6</span></label>
+          <label class="method"><input type="radio" name="gm" value="x6"> <span><b>Формула</b> <code>точки ÷ максимум × 6</code></span></label>
+          <label class="method"><input type="radio" name="gm" value="2p4"> <span><b>Формула</b> <code>2 + 4 × точки ÷ максимум</code></span></label>
+        </div>
+        <div class="thr" id="gThr" style="margin-top:10px">Прагове: 3 ≥ <input type="number" data-t="3" value="30">% 4 ≥ <input type="number" data-t="4" value="50">% 5 ≥ <input type="number" data-t="5" value="70">% 6 ≥ <input type="number" data-t="6" value="85">%</div>
+      </div>
+      <div class="gradebox">
+        <div class="g" id="gGrade">5</div>
+        <div class="w" id="gWord">Много добър</div>
+        <div class="d" id="gDesc"></div>
+        <div class="scale-bar" id="gBar"></div>
+      </div>
+    </div>
+    <p class="small muted">При формула оценката е с два знака след запетаята, а под 3,00 е Слаб 2. Изпитът сочи към скалата — промяна в скалата преоценява изпитите. Учителят може ръчно да промени точките на всеки отговор и да остави коментар.</p>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ПРЕГЛЕД НА ОПИТ ════════════════════════════ -->
+<section id="s-review" data-section="quizzes">
+  <div class="inner">
+    <div class="kicker">3 · Изпити</div>
+    <h2>Преглед на опит и обратна връзка</h2>
+    <div class="body grid g2">
+      <div><img class="shot" src="img/20-attempt-review.webp" alt="Преглед на опит с ръчни точки"><div class="shot-cap">Учителят: тестове по програма, наказания, ръчни точки и коментар</div></div>
+      <div><img class="shot" src="img/16-practice-feedback.webp" alt="Обратна връзка след упражнение"><div class="shot-cap">Ученикът: незабавна обратна връзка в упражненията</div></div>
+    </div>
+    <div class="grid g3" style="margin-top:14px">
+      <div class="card"><h3>Упражнения</h3><p>Отворени за всеки, без ограничение на опитите, веднага с обратна връзка.</p></div>
+      <div class="card"><h3>Изпити</h3><p>Резултатите се виждат, когато учителят ги освободи — точки, оценка и отговори.</p></div>
+      <div class="card"><h3>Справедливост</h3><p>Оценява се само на сървъра; страницата никога не съдържа верните отговори.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ РАЗДЕЛ: АДМИНИСТРАЦИЯ ════════════════════════════ -->
+<section id="admin" data-section="admin">
+  <div class="inner">
+    <div class="kicker">4 · Администрация</div>
+    <h2>Зона за администратори</h2>
+    <p class="lead" style="margin-bottom:.8em">Щракнете върху снимка за увеличение.</p>
+    <div class="body thumbs" style="flex:none">
+      <figure><img src="img/22-admin-dashboard.webp" alt="Табло на администратора"><figcaption>Табло</figcaption></figure>
+      <figure><img src="img/23-admin-users.webp" alt="Потребители и роли, учител чака одобрение"><figcaption>Потребители и одобряване на учители</figcaption></figure>
+      <figure><img src="img/24-admin-import.webp" alt="Преглед преди импорт от CSV"><figcaption>Импорт от CSV с преглед</figcaption></figure>
+      <figure><img src="img/25-admin-reports.webp" alt="Модериране на сигнали"><figcaption>Сигнали и модериране</figcaption></figure>
+      <figure><img src="img/26-admin-subject-picker.webp" alt="Избор на икона и цвят на предмет"><figcaption>Предмети: икона и цвят</figcaption></figure>
+      <figure><img src="img/21-grade-scales.webp" alt="Скали за оценяване"><figcaption>Скали за оценяване</figcaption></figure>
+      <figure><img src="img/14-question-editor-code.webp" alt="Редактор на въпрос с код"><figcaption>Редактор на въпрос с код</figcaption></figure>
+      <figure><img src="img/15-quiz-details.webp" alt="Тест от случайни въпроси"><figcaption>Тест от случайни въпроси</figcaption></figure>
+      <figure><img src="img/05-theme-dark.webp" alt="Каталогът в тъмна тема"><figcaption>Тъмна тема</figcaption></figure>
+      <figure><img src="img/27-error-404.webp" alt="Собствена страница за грешка 404"><figcaption>Собствени страници за грешки</figcaption></figure>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><h3>Роли</h3><p>Първият регистриран става администратор. Учителските заявки чакат одобрение.</p></div>
+      <div class="card"><h3>Сигнали</h3><p>Авторски права, неподходящо съдържание, счупена връзка — модерират се централно.</p></div>
+      <div class="card"><h3>Справочни данни</h3><p>31 предмета, класове V–XII, 17 лиценза, онлайн библиотеки.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ СИГУРНОСТ ════════════════════════════ -->
+<section id="s-security" data-section="admin">
+  <div class="inner">
+    <div class="kicker">4 · Сигурност</div>
+    <h2>Сигурност по подразбиране</h2>
+    <p class="lead" style="margin-bottom:.7em">Щракнете върху карта, за да я обърнете.</p>
+    <div class="body grid g4" id="secGrid" style="gap:12px"></div>
+  </div>
+  <aside class="notes">Подходящо за часовете по информатика: всяка карта е реална атака и реална защита в кода.</aside>
+</section>
+
+<!-- ════════════════════════════ АРХИТЕКТУРА ════════════════════════════ -->
+<section id="s-arch" data-section="admin">
+  <div class="inner">
+    <div class="kicker">4 · Под капака</div>
+    <h2>Архитектура</h2>
+    <div class="body arch">
+      <div class="arch-map" id="archMap">
+        <svg id="archsvg"></svg>
+        <div class="node" data-k="browser" style="left:0;top:0;width:192px"><b>Браузър</b><span class="tag">компютър · телефон</span></div>
+        <div class="node" data-k="nginx" style="left:256px;top:0;width:192px"><b>nginx</b><span class="tag">HTTPS · Let's Encrypt</span></div>
+        <div class="node group" style="left:230px;top:109px;width:384px;height:320px"><span class="tag">Docker · OCI Ampere (ARM64)</span></div>
+        <div class="node" data-k="web" style="left:256px;top:147px;width:154px"><b>Web</b><span class="tag">MVC · Razor</span></div>
+        <div class="node" data-k="services" style="left:256px;top:243px;width:154px"><b>Services</b><span class="tag">бизнес логика</span></div>
+        <div class="node" data-k="data" style="left:256px;top:339px;width:154px"><b>Data</b><span class="tag">EF Core</span></div>
+        <div class="node" data-k="pg" style="left:448px;top:339px;width:147px"><b>PostgreSQL</b><span class="tag">база данни</span></div>
+        <div class="node" data-k="jobe" style="left:448px;top:147px;width:147px"><b>Jobe</b><span class="tag">пясъчник за код</span></div>
+        <div class="node" data-k="storage" style="left:0;top:339px;width:192px"><b>Файлово хранилище</b><span class="tag">диск или OCI bucket</span></div>
+        <div class="node" data-k="tests" style="left:0;top:192px;width:192px"><b>Tests</b><span class="tag">xUnit · Moq</span></div>
+        <div class="node" data-k="ext" style="left:256px;top:461px;width:339px"><b>Външни източници</b><span class="tag">Wikipedia · PhET · Gutenberg · YouTube…</span></div>
+      </div>
+      <div class="card arch-info" id="archInfo"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ В ЧИСЛА ════════════════════════════ -->
+<section id="s-stats" data-section="admin">
+  <div class="inner">
+    <div class="kicker">4 · Качество</div>
+    <h2>SchoolLibrary в числа</h2>
+    <div class="body" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="grid g4" style="gap:22px">
+        <div class="card stat"><div class="n" data-count="3267">0</div><div class="l">автоматични теста</div></div>
+        <div class="card stat"><div class="n" data-count="97" data-suffix="%">0</div><div class="l">покритие на услугите с тестове</div></div>
+        <div class="card stat"><div class="n" data-count="8">0</div><div class="l">типа въпроси</div></div>
+        <div class="card stat"><div class="n" data-count="3">0</div><div class="l">вградени четеца</div></div>
+        <div class="card stat"><div class="n" data-count="31">0</div><div class="l">предмета</div></div>
+        <div class="card stat"><div class="n" data-count="17">0</div><div class="l">лиценза</div></div>
+        <div class="card stat"><div class="n" data-count="4">0</div><div class="l">цветни теми</div></div>
+        <div class="card stat"><div class="n" data-count="0" data-text=".NET 10">0</div><div class="l">ASP.NET Core MVC</div></div>
+      </div>
+      <p class="small muted" style="text-align:center;margin-top:1em">Интерфейсът е на български; кодът и документацията — на английски, с отворен код в GitHub.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ РАЗДЕЛ: НАПРЕД ════════════════════════════ -->
+<section id="future" data-section="future">
+  <div class="inner">
+    <div class="kicker">Напред</div>
+    <h2>Какво следва</h2>
+    <div class="body road">
+      <div class="card">
+        <div class="when">Сега</div>
+        <h3>Работеща платформа</h3>
+        <ul style="font-size:.55em"><li>Каталог, четци, тестове, изпити</li><li>Живо на собствен сървър</li><li>Отворен код</li></ul>
+      </div>
+      <div class="card next">
+        <div class="when">Следва</div>
+        <h3>Български глас и интерактивни уроци</h3>
+        <ul style="font-size:.55em"><li>BGMTTS за естествено четене на книгите</li><li>Интерактивни уроци от LessonsFramework като ресурси в каталога</li></ul>
+      </div>
+      <div class="card later">
+        <div class="when">По-нататък</div>
+        <h3>Асистент по документите</h3>
+        <ul style="font-size:.55em"><li>Въпроси и отговори върху материалите в библиотеката</li><li>Търсене по смисъл (pgvector)</li></ul>
+      </div>
+    </div>
+    <div class="note-box" style="margin-top:16px">Принцип: каталогът държи основно връзки и вградено съдържание с ясно посочен автор и лиценз; качените материали са изцяло авторски на качилия ги.</div>
+  </div>
+</section>
+
+<!-- ════════════════════════════ ФИНАЛ ════════════════════════════ -->
+<section id="s-end" data-section="future">
+  <div class="blob" style="width:420px;height:420px;background:#f2b36b;right:-100px;top:-120px"></div>
+  <div class="final">
+    <div>
+      <div class="kicker">Благодаря!</div>
+      <h1 style="font-size:2em">Опитайте сами</h1>
+      <p class="lead" style="margin:.6em 0 1em">Ресурсите и тестовете за упражнение са достъпни и без регистрация. Учителите могат да заявят учителски профил.</p>
+      <div class="actions" style="display:flex;gap:12px;flex-wrap:wrap">
+        <a class="btn" href="https://pmglibrary.duckdns.org/" target="_blank" rel="noopener">pmglibrary.duckdns.org ↗</a>
+        <a class="btn ghost" href="https://github.com/Bradara/SchoolLibrary" target="_blank" rel="noopener">SchoolLibrary ↗</a>
+        <a class="btn ghost" href="https://github.com/Bradara/bgmtts-tools" target="_blank" rel="noopener">bgmtts-tools ↗</a>
+      </div>
+      <p class="keys">Върнете се към <a href="#" data-go="intro">началото</a> или натиснете <kbd>Esc</kbd> за преглед на всички слайдове.</p>
+    </div>
+    <div class="qr" title="pmglibrary.duckdns.org"><svg role="img" aria-label="QR код към pmglibrary.duckdns.org" version="1.1" viewBox="0 0 33 33" xmlns="http://www.w3.org/2000/svg"><path d="M2,2H3V3H2zM3,2H4V3H3zM4,2H5V3H4zM5,2H6V3H5zM6,2H7V3H6zM7,2H8V3H7zM8,2H9V3H8zM11,2H12V3H11zM12,2H13V3H12zM13,2H14V3H13zM14,2H15V3H14zM16,2H17V3H16zM19,2H20V3H19zM20,2H21V3H20zM21,2H22V3H21zM24,2H25V3H24zM25,2H26V3H25zM26,2H27V3H26zM27,2H28V3H27zM28,2H29V3H28zM29,2H30V3H29zM30,2H31V3H30zM2,3H3V4H2zM8,3H9V4H8zM13,3H14V4H13zM14,3H15V4H14zM18,3H19V4H18zM22,3H23V4H22zM24,3H25V4H24zM30,3H31V4H30zM2,4H3V5H2zM4,4H5V5H4zM5,4H6V5H5zM6,4H7V5H6zM8,4H9V5H8zM12,4H13V5H12zM14,4H15V5H14zM16,4H17V5H16zM17,4H18V5H17zM19,4H20V5H19zM21,4H22V5H21zM24,4H25V5H24zM26,4H27V5H26zM27,4H28V5H27zM28,4H29V5H28zM30,4H31V5H30zM2,5H3V6H2zM4,5H5V6H4zM5,5H6V6H5zM6,5H7V6H6zM8,5H9V6H8zM11,5H12V6H11zM12,5H13V6H12zM14,5H15V6H14zM15,5H16V6H15zM18,5H19V6H18zM20,5H21V6H20zM21,5H22V6H21zM24,5H25V6H24zM26,5H27V6H26zM27,5H28V6H27zM28,5H29V6H28zM30,5H31V6H30zM2,6H3V7H2zM4,6H5V7H4zM5,6H6V7H5zM6,6H7V7H6zM8,6H9V7H8zM12,6H13V7H12zM13,6H14V7H13zM14,6H15V7H14zM20,6H21V7H20zM24,6H25V7H24zM26,6H27V7H26zM27,6H28V7H27zM28,6H29V7H28zM30,6H31V7H30zM2,7H3V8H2zM8,7H9V8H8zM10,7H11V8H10zM12,7H13V8H12zM17,7H18V8H17zM18,7H19V8H18zM20,7H21V8H20zM21,7H22V8H21zM24,7H25V8H24zM30,7H31V8H30zM2,8H3V9H2zM3,8H4V9H3zM4,8H5V9H4zM5,8H6V9H5zM6,8H7V9H6zM7,8H8V9H7zM8,8H9V9H8zM10,8H11V9H10zM12,8H13V9H12zM14,8H15V9H14zM16,8H17V9H16zM18,8H19V9H18zM20,8H21V9H20zM22,8H23V9H22zM24,8H25V9H24zM25,8H26V9H25zM26,8H27V9H26zM27,8H28V9H27zM28,8H29V9H28zM29,8H30V9H29zM30,8H31V9H30zM15,9H16V10H15zM17,9H18V10H17zM18,9H19V10H18zM19,9H20V10H19zM22,9H23V10H22zM2,10H3V11H2zM5,10H6V11H5zM7,10H8V11H7zM8,10H9V11H8zM10,10H11V11H10zM14,10H15V11H14zM16,10H17V11H16zM18,10H19V11H18zM22,10H23V11H22zM23,10H24V11H23zM25,10H26V11H25zM6,11H7V12H6zM9,11H10V12H9zM10,11H11V12H10zM11,11H12V12H11zM12,11H13V12H12zM14,11H15V12H14zM15,11H16V12H15zM17,11H18V12H17zM18,11H19V12H18zM22,11H23V12H22zM23,11H24V12H23zM24,11H25V12H24zM27,11H28V12H27zM30,11H31V12H30zM2,12H3V13H2zM4,12H5V13H4zM5,12H6V13H5zM6,12H7V13H6zM8,12H9V13H8zM9,12H10V13H9zM11,12H12V13H11zM15,12H16V13H15zM16,12H17V13H16zM17,12H18V13H17zM19,12H20V13H19zM21,12H22V13H21zM22,12H23V13H22zM24,12H25V13H24zM26,12H27V13H26zM27,12H28V13H27zM28,12H29V13H28zM29,12H30V13H29zM5,13H6V14H5zM6,13H7V14H6zM9,13H10V14H9zM10,13H11V14H10zM11,13H12V14H11zM14,13H15V14H14zM15,13H16V14H15zM18,13H19V14H18zM21,13H22V14H21zM25,13H26V14H25zM26,13H27V14H26zM28,13H29V14H28zM29,13H30V14H29zM4,14H5V15H4zM5,14H6V15H5zM7,14H8V15H7zM8,14H9V15H8zM9,14H10V15H9zM12,14H13V15H12zM13,14H14V15H13zM16,14H17V15H16zM17,14H18V15H17zM19,14H20V15H19zM22,14H23V15H22zM23,14H24V15H23zM24,14H25V15H24zM27,14H28V15H27zM29,14H30V15H29zM30,14H31V15H30zM5,15H6V16H5zM7,15H8V16H7zM11,15H12V16H11zM12,15H13V16H12zM14,15H15V16H14zM15,15H16V16H15zM16,15H17V16H16zM17,15H18V16H17zM18,15H19V16H18zM19,15H20V16H19zM20,15H21V16H20zM21,15H22V16H21zM22,15H23V16H22zM23,15H24V16H23zM2,16H3V17H2zM5,16H6V17H5zM6,16H7V17H6zM8,16H9V17H8zM10,16H11V17H10zM13,16H14V17H13zM15,16H16V17H15zM16,16H17V17H16zM20,16H21V17H20zM24,16H25V17H24zM27,16H28V17H27zM28,16H29V17H28zM29,16H30V17H29zM30,16H31V17H30zM4,17H5V18H4zM6,17H7V18H6zM9,17H10V18H9zM17,17H18V18H17zM19,17H20V18H19zM20,17H21V18H20zM22,17H23V18H22zM23,17H24V18H23zM24,17H25V18H24zM27,17H28V18H27zM29,17H30V18H29zM2,18H3V19H2zM4,18H5V19H4zM5,18H6V19H5zM8,18H9V19H8zM9,18H10V19H9zM10,18H11V19H10zM12,18H13V19H12zM15,18H16V19H15zM19,18H20V19H19zM20,18H21V19H20zM22,18H23V19H22zM23,18H24V19H23zM29,18H30V19H29zM3,19H4V20H3zM6,19H7V20H6zM7,19H8V20H7zM9,19H10V20H9zM15,19H16V20H15zM16,19H17V20H16zM17,19H18V20H17zM18,19H19V20H18zM19,19H20V20H19zM22,19H23V20H22zM24,19H25V20H24zM25,19H26V20H25zM27,19H28V20H27zM30,19H31V20H30zM2,20H3V21H2zM5,20H6V21H5zM8,20H9V21H8zM9,20H10V21H9zM10,20H11V21H10zM11,20H12V21H11zM13,20H14V21H13zM14,20H15V21H14zM16,20H17V21H16zM17,20H18V21H17zM18,20H19V21H18zM19,20H20V21H19zM24,20H25V21H24zM25,20H26V21H25zM26,20H27V21H26zM29,20H30V21H29zM30,20H31V21H30zM4,21H5V22H4zM10,21H11V22H10zM11,21H12V22H11zM12,21H13V22H12zM13,21H14V22H13zM14,21H15V22H14zM16,21H17V22H16zM19,21H20V22H19zM23,21H24V22H23zM26,21H27V22H26zM29,21H30V22H29zM30,21H31V22H30zM2,22H3V23H2zM4,22H5V23H4zM6,22H7V23H6zM7,22H8V23H7zM8,22H9V23H8zM9,22H10V23H9zM10,22H11V23H10zM11,22H12V23H11zM13,22H14V23H13zM17,22H18V23H17zM18,22H19V23H18zM21,22H22V23H21zM22,22H23V23H22zM23,22H24V23H23zM24,22H25V23H24zM25,22H26V23H25zM26,22H27V23H26zM28,22H29V23H28zM10,23H11V24H10zM12,23H13V24H12zM13,23H14V24H13zM14,23H15V24H14zM16,23H17V24H16zM17,23H18V24H17zM22,23H23V24H22zM26,23H27V24H26zM28,23H29V24H28zM29,23H30V24H29zM30,23H31V24H30zM2,24H3V25H2zM3,24H4V25H3zM4,24H5V25H4zM5,24H6V25H5zM6,24H7V25H6zM7,24H8V25H7zM8,24H9V25H8zM18,24H19V25H18zM19,24H20V25H19zM22,24H23V25H22zM24,24H25V25H24zM26,24H27V25H26zM29,24H30V25H29zM2,25H3V26H2zM8,25H9V26H8zM10,25H11V26H10zM12,25H13V26H12zM13,25H14V26H13zM14,25H15V26H14zM16,25H17V26H16zM18,25H19V26H18zM20,25H21V26H20zM22,25H23V26H22zM26,25H27V26H26zM27,25H28V26H27zM28,25H29V26H28zM30,25H31V26H30zM2,26H3V27H2zM4,26H5V27H4zM5,26H6V27H5zM6,26H7V27H6zM8,26H9V27H8zM11,26H12V27H11zM13,26H14V27H13zM17,26H18V27H17zM18,26H19V27H18zM19,26H20V27H19zM22,26H23V27H22zM23,26H24V27H23zM24,26H25V27H24zM25,26H26V27H25zM26,26H27V27H26zM29,26H30V27H29zM2,27H3V28H2zM4,27H5V28H4zM5,27H6V28H5zM6,27H7V28H6zM8,27H9V28H8zM10,27H11V28H10zM15,27H16V28H15zM18,27H19V28H18zM19,27H20V28H19zM20,27H21V28H20zM22,27H23V28H22zM24,27H25V28H24zM25,27H26V28H25zM26,27H27V28H26zM27,27H28V28H27zM28,27H29V28H28zM30,27H31V28H30zM2,28H3V29H2zM4,28H5V29H4zM5,28H6V29H5zM6,28H7V29H6zM8,28H9V29H8zM12,28H13V29H12zM13,28H14V29H13zM14,28H15V29H14zM16,28H17V29H16zM20,28H21V29H20zM26,28H27V29H26zM27,28H28V29H27zM28,28H29V29H28zM30,28H31V29H30zM2,29H3V30H2zM8,29H9V30H8zM11,29H12V30H11zM12,29H13V30H12zM13,29H14V30H13zM14,29H15V30H14zM16,29H17V30H16zM18,29H19V30H18zM19,29H20V30H19zM22,29H23V30H22zM23,29H24V30H23zM25,29H26V30H25zM29,29H30V30H29zM2,30H3V31H2zM3,30H4V31H3zM4,30H5V31H4zM5,30H6V31H5zM6,30H7V31H6zM7,30H8V31H7zM8,30H9V31H8zM10,30H11V31H10zM11,30H12V31H11zM12,30H13V31H12zM14,30H15V31H14zM15,30H16V31H15zM16,30H17V31H16zM19,30H20V31H19zM22,30H23V31H22zM23,30H24V31H23zM26,30H27V31H26zM29,30H30V31H29z" id="qr-path" fill="#000000" fill-opacity="1" fill-rule="nonzero" stroke="none"/></svg></div>
+  </div>
+</section>
+
+</div>
+</div>
+
+<script src="../lib/reveal/dist/reveal.js"></script>
+<script src="../lib/reveal/plugin/notes/notes.js"></script>
+<script>
+/* ═════════════════════════════════ Помощни ═════════════════════════════════ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (html) e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d = 2) => n.toFixed(d).replace('.', ',');
+
+/* ═════════════════════════════════ Reveal ═════════════════════════════════ */
+Reveal.initialize({
+  hash: true, controls: true, progress: true, slideNumber: 'c/t', center: false,
+  width: 1280, height: 720, margin: 0.03,
+  transition: 'slide', backgroundTransition: 'fade',
+  plugins: [RevealNotes]
+});
+
+/* Горна навигация */
+function goSection(id) {
+  const target = document.getElementById(id === 'intro' ? 's-title' : id);
+  if (!target) return;
+  const idx = Reveal.getIndices(target);
+  Reveal.slide(idx.h, idx.v);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (b) { e.preventDefault(); goSection(b.dataset.go); }
+});
+/* Кратки етикети на под-хапчетата (иначе се взима заглавието на слайда) */
+const PILL = {
+  's-title': 'Заглавие', 's-problem': 'Защо?', 's-pillars': 'Четири части', 's-roles': 'За кого',
+  'library': 'Каталог', 's-visibility': 'Видимост', 's-embed': 'Вграждане', 's-docs': 'Документи', 's-path': 'Пътека на урока',
+  'readers': 'Четци', 's-tts': 'Четене на глас',
+  'quizzes': 'Банка с въпроси', 's-quiz': 'Типове въпроси', 's-code': 'Програмиране', 's-exam': 'Класен изпит',
+  's-proctor': 'Наблюдение', 's-grade': 'Оценка', 's-review': 'Преглед на опит',
+  'admin': 'Администратори', 's-security': 'Сигурност', 's-arch': 'Архитектура', 's-stats': 'В числа',
+  'future': 'Какво следва', 's-end': 'Благодаря'
+};
+const pillLabel = s => s.dataset.pill || PILL[s.id] || ($('h2, h1', s)?.textContent.trim() ?? s.id);
+let subSec = null;
+function renderSubnav(sec) {
+  const nav = $('#subnav');
+  subSec = sec;
+  nav.innerHTML = '';
+  if (!sec) return;
+  $$(`.reveal .slides > section[data-section="${sec}"]`).forEach((s, i) => {
+    const b = el('button', { 'data-slide': s.id, title: $('h2, h1', s)?.textContent.trim() || '' },
+      `<i>${i + 1}</i><span>${esc(pillLabel(s))}</span>`);
+    nav.append(b);
+  });
+}
+$('#subnav').addEventListener('click', e => {
+  const b = e.target.closest('[data-slide]');
+  if (!b) return;
+  const idx = Reveal.getIndices(document.getElementById(b.dataset.slide));
+  Reveal.slide(idx.h, idx.v);
+});
+function syncNav() {
+  const s = Reveal.getCurrentSlide();
+  const sec = s && s.dataset.section;
+  $$('#topnav button').forEach(b => b.classList.toggle('on', b.dataset.go === sec));
+  if (sec !== subSec) renderSubnav(sec);
+  $$('#subnav button').forEach(b => b.classList.toggle('on', s && b.dataset.slide === s.id));
+  $('#topnav').classList.toggle('hidden', Reveal.isOverview());
+  $('#subnav').classList.toggle('hidden', Reveal.isOverview());
+}
+Reveal.on('ready', syncNav);
+Reveal.on('slidechanged', syncNav);
+Reveal.on('overviewshown', syncNav);
+Reveal.on('overviewhidden', syncNav);
+
+/* ═════════════════════════════════ Лайтбокс ═════════════════════════════════ */
+const lb = $('#lightbox');
+document.addEventListener('click', e => {
+  const img = e.target.closest('img.shot, .thumbs img');
+  if (img && !Reveal.isOverview()) {
+    $('img', lb).src = img.src; $('img', lb).alt = img.alt; $('p', lb).textContent = img.alt;
+    lb.classList.add('show');
+  }
+});
+lb.addEventListener('click', () => lb.classList.remove('show'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && lb.classList.contains('show')) { lb.classList.remove('show'); e.stopPropagation(); } }, true);
+
+/* ═════════════════════════════════ Табове ═════════════════════════════════ */
+$$('[data-tabs]').forEach(bar => {
+  const name = bar.dataset.tabs;
+  bar.addEventListener('click', e => {
+    const t = e.target.closest('.tab'); if (!t) return;
+    $$('.tab', bar).forEach(x => x.classList.toggle('on', x === t));
+    $$(`[data-pane^="${name}-"]`).forEach(p => p.classList.toggle('on', p.dataset.pane === `${name}-${t.dataset.tab}`));
+  });
+});
+
+/* ═════════════════════════════════ Проблем → решение ═════════════════════════════════ */
+$('#gatherBtn').addEventListener('click', () => {
+  const sc = $('#scatter'); sc.classList.toggle('gathered');
+  $('#gatherBtn').textContent = sc.classList.contains('gathered') ? 'Покажи пак хаоса' : 'Събери всичко на едно място';
+});
+
+/* ═════════════════════════════════ Роли ═════════════════════════════════ */
+const CAPS = [
+  ['Разглеждане на каталога и четене', 'guest student parent teacher admin'],
+  ['Тестове за упражнение', 'guest student parent teacher admin'],
+  ['Класен изпит с код (без акаунт)', 'guest student'],
+  ['Любими, коментари, сигнали', 'student parent teacher admin'],
+  ['Отметки и бележки, синхронизирани в профила', 'student parent teacher admin'],
+  ['Добавяне на свои ресурси и файлове', 'teacher'],
+  ['Документи с формули и графики', 'teacher'],
+  ['„Намери ресурси“ в отворени източници', 'teacher'],
+  ['Пътеки на уроци', 'teacher'],
+  ['Банка с въпроси, тестове, внос от Moodle', 'teacher admin'],
+  ['Класове, изпити, скали, оценяване', 'teacher'],
+  ['Предмети, лицензи, потребители, импорт, сигнали', 'admin'],
+];
+const ROLES = [
+  ['guest', 'Гост', 'Без регистрация: разглежда видимите за гости ресурси и решава упражнения. За класен изпит стига кодът от учителя.'],
+  ['student', 'Ученик', 'Регистрира се веднага. Чете, пази любими, коментира и решава упражнения и изпити.'],
+  ['parent', 'Родител', 'Вижда ресурсите, отворени за родители, и може да следи материалите за класа.'],
+  ['teacher', 'Учител', 'След одобрение от администратор: създава и подрежда съдържание, тестове и изпити — само своите.'],
+  ['admin', 'Администратор', 'Поддържа справочните данни и модерира. Може да изтрие чужд ресурс, но не и да го редактира.'],
+];
+function renderRole(r) {
+  $$('.role-btn').forEach(b => b.classList.toggle('on', b.dataset.r === r));
+  $('#roleDesc').textContent = ROLES.find(x => x[0] === r)[2];
+  $('#caps').innerHTML = CAPS.map(([t, who]) => {
+    const yes = who.split(' ').includes(r);
+    return `<div class="cap ${yes ? 'yes' : 'no'}"><span class="dot">${yes ? '✓' : '–'}</span><span>${t}</span></div>`;
+  }).join('');
+}
+ROLES.forEach(([k, n]) => {
+  const b = el('button', {class: 'role-btn', 'data-r': k}, `<svg class="ico"><use href="#i-user"/></svg>${n}`);
+  b.addEventListener('click', () => renderRole(k));
+  $('#roles').append(b);
+});
+renderRole('student');
+
+/* ═════════════════════════════════ Видимост ═════════════════════════════════ */
+const AUD = [[1, 'Гости', '🌍'], [2, 'Ученици', '🎒'], [4, 'Родители', '👪'], [8, 'Учители', '🧑‍🏫']];
+let audMask = 15;
+const PRESETS = [['Всички', 15], ['Само влезли', 14], ['Само учители', 8], ['Само аз', 0]];
+function renderAud() {
+  $('#audGrid').innerHTML = AUD.map(([bit, n, ic]) => {
+    const on = (audMask & bit) !== 0;
+    return `<div class="aud ${on ? 'on' : ''}" data-bit="${bit}"><div style="font-size:1.1em">${ic}</div><div class="nm">${n}</div><div class="bit">бит ${bit}</div><div class="st">${on ? '✓ виждат' : '✗ ресурсът „не съществува“ (404)'}</div></div>`;
+  }).join('');
+  const bin = audMask.toString(2).padStart(4, '0');
+  const label = PRESETS.find(p => p[1] === audMask);
+  $('#bits').innerHTML = `<span>Audience = <b>${audMask}</b> &nbsp;=&nbsp; 0b<b>${bin}</b></span><span>${label ? 'бърз избор: ' + label[0] : 'собствена комбинация'}</span>`;
+  $$('#presets .btn').forEach(b => b.classList.toggle('ghost', +b.dataset.v !== audMask));
+}
+$('#audGrid').addEventListener('click', e => { const a = e.target.closest('.aud'); if (a) { audMask ^= +a.dataset.bit; renderAud(); } });
+PRESETS.forEach(([n, v]) => { const b = el('button', {class: 'btn ghost', 'data-v': v}, n); b.onclick = () => { audMask = v; renderAud(); }; $('#presets').append(b); });
+renderAud();
+
+/* ═════════════════════════════════ Графики (безопасен парсер — само изчислява) ═════════════════════════════════ */
+const FUN = {sin: Math.sin, cos: Math.cos, tg: Math.tan, tan: Math.tan, sqrt: Math.sqrt, abs: Math.abs, ln: Math.log, lg: Math.log10, log: Math.log10, exp: Math.exp};
+function compile(src) {
+  const toks = []; let i = 0;
+  src = src.replace(/\s+/g, '').replace(/,/g, '.').replace(/π/g, 'pi');
+  while (i < src.length) {
+    const c = src[i];
+    if (/[0-9.]/.test(c)) { let j = i; while (j < src.length && /[0-9.]/.test(src[j])) j++; toks.push({t: 'n', v: parseFloat(src.slice(i, j))}); i = j; }
+    else if (/[a-zа-я]/i.test(c)) { let j = i; while (j < src.length && /[a-z]/i.test(src[j])) j++; let w = src.slice(i, j).toLowerCase();
+      if (j === i) throw new Error('Непознат символ „' + c + '“');
+      // разделяме „2pix“, „xsin“ и т.н.
+      while (w.length) {
+        const f = Object.keys(FUN).concat(['pi', 'x', 'e']).sort((a, b) => b.length - a.length).find(k => w.startsWith(k));
+        if (!f) throw new Error('Непозната дума „' + w + '“');
+        toks.push(FUN[f] ? {t: 'f', v: f} : f === 'x' ? {t: 'x'} : {t: 'n', v: f === 'pi' ? Math.PI : Math.E});
+        w = w.slice(f.length);
+      }
+      i = j; }
+    else if ('+-*/^()|'.includes(c)) { toks.push({t: c}); i++; }
+    else throw new Error('Непознат символ „' + c + '“');
+  }
+  if (toks.length > 200) throw new Error('Изразът е твърде дълъг');
+  // имплицитно умножение: 2x, 2(…), x(…), )(…), 2sin
+  const out = [];
+  let bars = 0;
+  toks.forEach(t => {
+    const p = out[out.length - 1];
+    if (t.t === '|') {
+      const afterVal = p && (p.t === 'n' || p.t === 'x' || p.t === ')' || (p.t === '|' && p.close));
+      t.close = bars > 0 && afterVal; bars += t.close ? -1 : 1;
+    }
+    const endsVal = p && (p.t === 'n' || p.t === 'x' || p.t === ')' || (p.t === '|' && p.close));
+    const startsVal = t.t === 'n' || t.t === 'x' || t.t === 'f' || t.t === '(' || (t.t === '|' && !t.close);
+    if (endsVal && startsVal) out.push({t: '*'});
+    out.push(t);
+  });
+  let pos = 0, absDepth = 0;
+  const peek = () => out[pos], take = () => out[pos++];
+  function expr() { let n = term(); while (peek() && (peek().t === '+' || peek().t === '-')) { const o = take().t, r = term(), l = n; n = o === '+' ? x => l(x) + r(x) : x => l(x) - r(x); } return n; }
+  function term() { let n = unary(); while (peek() && (peek().t === '*' || peek().t === '/')) { const o = take().t, r = unary(), l = n; n = o === '*' ? x => l(x) * r(x) : x => l(x) / r(x); } return n; }
+  function unary() { if (peek() && peek().t === '-') { take(); const a = unary(); return x => -a(x); } if (peek() && peek().t === '+') { take(); return unary(); } return power(); }
+  function power() { const b = prim(); if (peek() && peek().t === '^') { take(); const e = unary(); return x => Math.pow(b(x), e(x)); } return b; }
+  function prim() {
+    const t = take(); if (!t) throw new Error('Незавършен израз');
+    if (t.t === 'n') return () => t.v;
+    if (t.t === 'x') return x => x;
+    if (t.t === 'f') { const f = FUN[t.v]; const a = power(); return x => f(a(x)); }
+    if (t.t === '(') { const e = expr(); if (!peek() || take().t !== ')') throw new Error('Липсва „)“'); return e; }
+    if (t.t === '|') { absDepth++; const e = expr(); const c = take(); if (!c || c.t !== '|') throw new Error('Липсва затварящо „|“'); absDepth--; return x => Math.abs(e(x)); }
+    throw new Error('Неочакван символ „' + t.t + '“');
+  }
+  const f = expr(); if (pos < out.length) throw new Error('Неочакван символ „' + out[pos].t + '“');
+  return f;
+}
+const COLORS = ['#a8571a', '#17605c', '#2563a6', '#b3362b', '#7a4fb5'];
+function plot() {
+  const svg = $('#plot'), W = 600, H = 380, errEl = $('#plotErr');
+  errEl.textContent = '';
+  const lines = $('#plotSrc').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 12);
+  let x0 = -5, x1 = 5; const fns = [], pts = [];
+  try {
+    for (const ln of lines) {
+      let m;
+      if ((m = ln.match(/^x\s*:\s*(.+?)\s*\.\.\s*(.+)$/i))) { x0 = compile(m[1])(0); x1 = compile(m[2])(0); if (!(x1 > x0)) throw new Error('Обхватът на x е невалиден'); }
+      else if ((m = ln.match(/^([A-ZА-Я][0-9']*)\s*=\s*\(\s*([^;]+);\s*([^)]+)\)$/))) pts.push({n: m[1], x: compile(m[2])(0), y: compile(m[3])(0)});
+      else if ((m = ln.match(/^(y|[a-z]\s*\(\s*x\s*\))\s*=\s*(.+)$/i))) fns.push({n: m[1].replace(/\s/g, ''), f: compile(m[2]), src: m[2]});
+      else if ((m = ln.match(/^x\s*=\s*(.+)$/i))) fns.push({n: 'x', vert: compile(m[1])(0)});
+      else throw new Error('Не разбирам реда „' + ln + '“');
+    }
+  } catch (e) { errEl.textContent = e.message; return; }
+  // Обхват по y от стойностите
+  const N = 600, samples = fns.map(fn => { if (fn.vert !== undefined) return null; const a = []; for (let k = 0; k <= N; k++) { const x = x0 + (x1 - x0) * k / N; const y = fn.f(x); a.push([x, isFinite(y) ? y : NaN]); } return a; });
+  let ys = []; samples.forEach(s => s && s.forEach(p => !isNaN(p[1]) && ys.push(p[1]))); pts.forEach(p => ys.push(p.y));
+  ys.sort((a, b) => a - b);
+  let y0 = ys.length ? ys[Math.floor(ys.length * .03)] : -5, y1 = ys.length ? ys[Math.ceil(ys.length * .97) - 1] : 5;
+  y0 = Math.min(y0, 0); y1 = Math.max(y1, 0); if (y1 - y0 < 1) { y0 -= 1; y1 += 1; }
+  const pad = (y1 - y0) * .1; y0 -= pad; y1 += pad;
+  const sx = x => 40 + (x - x0) / (x1 - x0) * (W - 60), sy = y => 20 + (y1 - y) / (y1 - y0) * (H - 50);
+  const nice = r => { const s = Math.pow(10, Math.floor(Math.log10(r / 8))); return [1, 2, 5, 10].map(m => m * s).find(v => r / v <= 10); };
+  let g = '';
+  const isPi = /pi/i.test($('#plotSrc').value) && (x1 - x0) > 3;
+  const dx = isPi ? Math.PI / 2 : nice(x1 - x0), dy = nice(y1 - y0);
+  for (let x = Math.ceil(x0 / dx) * dx; x <= x1 + 1e-9; x += dx) { const X = sx(x); g += `<line x1="${X}" y1="20" x2="${X}" y2="${H - 30}" stroke="#efe3d1"/>`;
+    const lab = isPi ? piLabel(Math.round(x / (Math.PI / 2))) : +x.toFixed(6); g += `<text x="${X}" y="${H - 12}" font-size="11" text-anchor="middle" fill="#8a7863">${lab}</text>`; }
+  for (let y = Math.ceil(y0 / dy) * dy; y <= y1 + 1e-9; y += dy) { const Y = sy(y); g += `<line x1="40" y1="${Y}" x2="${W - 20}" y2="${Y}" stroke="#efe3d1"/><text x="34" y="${Y + 4}" font-size="11" text-anchor="end" fill="#8a7863">${+y.toFixed(6)}</text>`; }
+  if (x0 <= 0 && x1 >= 0) g += `<line x1="${sx(0)}" y1="20" x2="${sx(0)}" y2="${H - 30}" stroke="#2b2118" stroke-width="1.4"/>`;
+  g += `<line x1="40" y1="${sy(0)}" x2="${W - 20}" y2="${sy(0)}" stroke="#2b2118" stroke-width="1.4"/>`;
+  let legend = '', li = 0;
+  fns.forEach((fn, i) => {
+    const col = COLORS[i % COLORS.length];
+    if (fn.vert !== undefined) { g += `<line x1="${sx(fn.vert)}" y1="20" x2="${sx(fn.vert)}" y2="${H - 30}" stroke="${col}" stroke-width="2.5" stroke-dasharray="6 4"/>`; }
+    else {
+      let d = '', pen = false;
+      samples[i].forEach(([x, y], k) => {
+        const prev = samples[i][k - 1];
+        if (isNaN(y) || y < y0 - (y1 - y0) * 3 || y > y1 + (y1 - y0) * 3 || (prev && Math.abs(y - prev[1]) > (y1 - y0) * 2)) { pen = false; return; }
+        d += (pen ? 'L' : 'M') + sx(x).toFixed(1) + ' ' + sy(Math.max(y0 - (y1 - y0), Math.min(y1 + (y1 - y0), y))).toFixed(1) + ' '; pen = true;
+      });
+      g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linejoin="round"/>`;
+    }
+    legend += `<g transform="translate(${W - 175},${28 + li * 20})"><rect width="14" height="4" y="-4" fill="${col}"/><text x="20" y="0" font-size="12" fill="#2b2118">${esc(fn.vert !== undefined ? 'x = ' + fmt(fn.vert, 2) : fn.n + ' = ' + fn.src)}</text></g>`; li++;
+  });
+  pts.forEach(p => { g += `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="5" fill="#2b2118"/><text x="${sx(p.x) + 8}" y="${sy(p.y) - 8}" font-size="13" font-weight="700" fill="#2b2118">${esc(p.n)}(${+p.x.toFixed(2)}; ${+p.y.toFixed(2)})</text>`; });
+  svg.innerHTML = `<defs><clipPath id="clip"><rect x="40" y="20" width="${W - 60}" height="${H - 50}"/></clipPath></defs><g>${g.replace(/<path/g, '<path clip-path="url(#clip)"')}</g>` + `<rect x="${W - 185}" y="14" width="175" height="${li * 20 + 8}" rx="6" fill="#fffaf1" opacity=".9"/>` + legend;
+}
+function piLabel(k) { if (k === 0) return '0'; const s = k < 0 ? '−' : ''; k = Math.abs(k); if (k % 2 === 0) return s + (k / 2 === 1 ? '' : k / 2) + 'π'; return s + (k === 1 ? '' : k) + 'π/2'; }
+$('#plotBtn').addEventListener('click', plot);
+$$('[data-ex]').forEach(b => b.addEventListener('click', () => { $('#plotSrc').value = b.dataset.ex; plot(); }));
+plot();
+
+/* ═════════════════════════════════ Пътека на урока ═════════════════════════════════ */
+const STEPS = [
+  {t: 'Видео урок', icon: 'i-video', bg: '#fde3d3', col: '#b3362b', kind: 'Свободен ресурс · YouTube', d: 'Кратко видео въведение в квадратните уравнения, вградено в страницата.', note: 'Гледайте до 5:30 мин.'},
+  {t: 'Теория', icon: 'i-doc', bg: 'var(--primary-soft)', col: 'var(--primary)', kind: 'Документ на учителя · Markdown', d: 'Формули с KaTeX: x₁,₂ = (−b ± √D) / 2a, графика на параболата, решени примери.', note: ''},
+  {t: 'Симулация', icon: 'i-flask', bg: 'var(--teal-soft)', col: 'var(--teal)', kind: 'Свободен ресурс · PhET / GeoGebra', d: 'Плъзгайте коефициентите a, b и c и наблюдавайте как се мени параболата.', note: 'Запишете кога D = 0.'},
+  {t: 'Упражнение', icon: 'i-quiz', bg: '#e3ecf8', col: 'var(--blue)', kind: 'Тест за упражнение', d: '10 случайни въпроса от раздел „Квадратни уравнения“, веднага с обратна връзка. Колкото опита искате.', note: ''},
+  {t: 'Класен изпит', icon: 'i-lock', bg: '#f6e7c6', col: 'var(--gold)', kind: 'Класен изпит', d: 'Стъпката води към страницата за въвеждане на код. Кодът не се показва — учителят го казва в час.', note: 'Изпитът е затворен — показва се избледнял.', faded: true},
+];
+let stepCur = 0; const stepDone = new Set([0]);
+function renderPath() {
+  $('#path').innerHTML = STEPS.map((s, i) => (i ? '<div class="link"></div>' : '') +
+    `<div class="stop ${stepDone.has(i) ? 'done' : ''} ${i === stepCur ? 'cur' : ''} ${s.faded ? 'faded' : ''}" data-i="${i}"><div class="c">${stepDone.has(i) && i !== stepCur ? '✓' : i + 1}</div><div class="t">${s.t}</div></div>`).join('');
+  const s = STEPS[stepCur];
+  $('#stepview').innerHTML = `<div class="big" style="background:${s.bg};color:${s.col}"><svg class="ico" style="width:60px;height:60px"><use href="#${s.icon}"/></svg></div>
+    <div><div class="qtype">Стъпка ${stepCur + 1} от ${STEPS.length} · ${s.kind}</div><h3 style="font-size:.85em;margin:.2em 0">${s.t}</h3><p style="font-size:.58em">${s.d}</p>${s.note ? `<p class="muted" style="font-size:.5em">📝 Бележка от учителя: ${s.note}</p>` : ''}</div>`;
+  $('#pathPrev').disabled = stepCur === 0; $('#pathNext').disabled = stepCur === STEPS.length - 1;
+}
+$('#path').addEventListener('click', e => { const s = e.target.closest('.stop'); if (s) { stepCur = +s.dataset.i; stepDone.add(stepCur); renderPath(); } });
+$('#pathPrev').onclick = () => { stepCur--; renderPath(); };
+$('#pathNext').onclick = () => { stepCur++; stepDone.add(stepCur); renderPath(); };
+renderPath();
+
+/* ═════════════════════════════════ Четене на глас ═════════════════════════════════ */
+const TTS_TEXT = 'Библиотеката е място, където книгите чакат своите читатели. В SchoolLibrary всяка книга може да бъде прочетена на глас. Текущото изречение се осветява, а страницата го следва. Така учениците могат да слушат и да четат едновременно. Опитайте с различни гласове и скорости.';
+const ttsSentences = TTS_TEXT.match(/[^.!?]+[.!?]+/g).map(s => s.trim());
+$('#ttsText').innerHTML = ttsSentences.map((s, i) => `<span class="s" data-i="${i}">${esc(s)}</span>`).join(' ');
+const synth = window.speechSynthesis; let ttsVoices = [], ttsRun = 0;
+function loadVoices() {
+  if (!synth) { $('#ttsStatus').textContent = 'Този браузър не поддържа Web Speech API.'; $('#ttsPlay').disabled = true; return; }
+  ttsVoices = synth.getVoices();
+  const bg = ttsVoices.filter(v => /^bg/i.test(v.lang)), rest = ttsVoices.filter(v => !/^bg/i.test(v.lang));
+  $('#ttsVoice').innerHTML = (bg.length ? '<optgroup label="Български">' + bg.map(v => `<option value="${esc(v.name)}">${esc(v.name)}</option>`).join('') + '</optgroup>' : '') +
+    (rest.length ? '<optgroup label="Други">' + rest.map(v => `<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('') + '</optgroup>' : '');
+  $('#ttsStatus').innerHTML = bg.length ? `✓ Намерени български гласове: ${bg.length}.` : (ttsVoices.length ? '⚠ Няма български глас в браузъра — ще прозвучи друг. Решение: <b>BGMTTS</b> →' : 'Зареждане на гласовете…');
+}
+if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+function ttsMark(i) { $$('#ttsText .s').forEach(s => s.classList.toggle('now', +s.dataset.i === i)); }
+function ttsStop() { ttsRun++; if (synth) synth.cancel(); ttsMark(-1); }
+$('#ttsPlay').addEventListener('click', () => {
+  ttsStop(); const run = ttsRun; const voice = ttsVoices.find(v => v.name === $('#ttsVoice').value); const rate = +$('#ttsRate').value;
+  const speak = i => {
+    if (run !== ttsRun || i >= ttsSentences.length) { if (run === ttsRun) ttsMark(-1); return; }
+    const u = new SpeechSynthesisUtterance(ttsSentences[i]); u.lang = 'bg-BG'; if (voice) u.voice = voice; u.rate = rate;
+    u.onstart = () => ttsMark(i); u.onend = () => speak(i + 1); u.onerror = () => { if (run === ttsRun) ttsMark(-1); };
+    synth.speak(u);
+  };
+  speak(0);
+});
+$('#ttsStop').addEventListener('click', ttsStop);
+Reveal.on('slidechanged', ttsStop);
+
+/* ═════════════════════════════════ Мини-тест ═════════════════════════════════ */
+// Латински букви, които изглеждат като кирилски, се четат като кирилица (както в платформата)
+const LOOK = {a:'а',e:'е',o:'о',p:'р',c:'с',y:'у',x:'х',k:'к',m:'м',t:'т',h:'н',b:'в',A:'А',E:'Е',O:'О',P:'Р',C:'С',Y:'У',X:'Х',K:'К',M:'М',T:'Т',H:'Н',B:'В'};
+const toCyr = s => /[а-яА-Я]/.test(s) ? s.replace(/[aeopcyxkmthbAEOPCYXKMTHB]/g, c => LOOK[c]) : s;
+const QS = [
+  {type: 'Единичен избор', pts: 1, text: 'Как ученик влиза в класен изпит?', kind: 'single',
+   opts: [['С код от учителя, име и номер в класа', 100], ['С акаунт на училището', 0], ['С имейл и парола', 0], ['Чрез връзка, изпратена на родителя', 0]],
+   expl: 'Изпитите се решават анонимно с код — не е нужен акаунт. Всеки номер в класа има един опит.'},
+  {type: 'Множествен избор', pts: 2, text: 'Кои видове файлове може да качи учителят? (може повече от един)', kind: 'multi',
+   opts: [['PDF', 100 / 3], ['EPUB', 100 / 3], ['Markdown', 100 / 3], ['DOCX', -50], ['MP3', -50]],
+   expl: 'Всеки отговор носи дял от точките; грешните отнемат. Сборът се ограничава между 0 и 100%, затова „отметни всичко“ не носи точки.'},
+  {type: 'Кратък отговор', pts: 1, text: 'Как се нарича най-високата оценка в българското училище? (с думи)', kind: 'short', accept: ['отличен*'],
+   expl: 'Приет отговор: „отличен*“ — звездата е заместващ символ, затова минава и „Отличен 6“. Латинските букви, които приличат на кирилски, се четат като кирилски.'},
+  {type: 'Числов', pts: 1, text: 'Скала с прагове 30/50/70/85%. Поне колко процента трябват за оценка 5?', kind: 'num', answer: 70, tol: 0, expl: 'Прагът за 5 е 70%. Числовите въпроси приемат „,“ или „.“ и могат да имат толеранс (±).'},
+  {type: 'Съпоставяне', pts: 2, text: 'Свържете функционалността с библиотеката, която я прави възможна.', kind: 'match',
+   pairs: [['PDF четец', 'pdf.js'], ['EPUB четец', 'epub.js'], ['Формули в документите', 'KaTeX'], ['Диаграми в документите', 'Mermaid']], extra: ['Jobe'],
+   expl: 'Точките са делът на верните двойки. „Jobe“ е отговор-примамка — той проверява програми, не рисува нищо.'},
+  {type: 'Описание', pts: 0, text: 'Това е „описание“ — текст между въпросите, без точки и без номер. Удобно е за инструкции или откъс за четене. Тук ще намерите и останалите два типа: <b>Вярно/невярно</b> (като единичен избор) и <b>Програмиране</b> (виж следващия слайд).', kind: 'desc'},
+];
+const qState = QS.map(() => ({ans: null, score: null}));
+let qCur = 0;
+function qScoreOf(q, a) {
+  if (q.kind === 'single') return a == null ? 0 : q.opts[a][1] / 100;
+  if (q.kind === 'multi') { const s = (a || []).reduce((t, i) => t + q.opts[i][1], 0); return Math.max(0, Math.min(100, s)) / 100; }
+  if (q.kind === 'short') { const v = toCyr((a || '').trim()); return q.accept.some(p => new RegExp('^' + p.split('*').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i').test(v)) ? 1 : 0; }
+  if (q.kind === 'num') { const v = parseFloat(String(a || '').replace(',', '.')); return !isNaN(v) && Math.abs(v - q.answer) <= q.tol ? 1 : 0; }
+  if (q.kind === 'match') { const ok = q.pairs.filter(([l, r], i) => (a || {})[i] === r).length; return ok / q.pairs.length; }
+  return 0;
+}
+function renderQuiz() {
+  const total = QS.reduce((t, q) => t + q.pts, 0);
+  $('#qnav').innerHTML = QS.map((q, i) => { const st = qState[i]; const cls = st.score == null ? '' : st.score >= .999 ? 'ok' : st.score > 0 ? 'part' : 'bad';
+    return `<button class="${i === qCur ? 'on' : ''} ${q.kind === 'desc' ? '' : cls}" data-i="${i}"><span>${q.kind === 'desc' ? 'ⓘ ' : (QS.slice(0, i).filter(x => x.kind !== 'desc').length + 1) + '. '}${q.type}</span><span class="sc">${q.pts ? (st.score == null ? '–' : fmt(st.score * q.pts, 1)) + '/' + q.pts : ''}</span></button>`; }).join('');
+  const q = QS[qCur], st = qState[qCur], done = st.score != null;
+  let body = '';
+  if (q.kind === 'single' || q.kind === 'multi') {
+    body = q.opts.map(([t, s], i) => { const chk = q.kind === 'single' ? st.ans === i : (st.ans || []).includes(i);
+      const cls = done ? (s > 0 ? 'good' : chk ? 'wrong' : '') : '';
+      return `<label class="opt ${cls}"><input type="${q.kind === 'single' ? 'radio' : 'checkbox'}" name="q${qCur}" value="${i}" ${chk ? 'checked' : ''} ${done ? 'disabled' : ''}> ${t}${done && q.kind === 'multi' ? `<span class="share">${s > 0 ? '+' : ''}${fmt(s, 1)}%</span>` : ''}</label>`; }).join('');
+  } else if (q.kind === 'short' || q.kind === 'num') {
+    body = `<input type="text" id="qInput" placeholder="${q.kind === 'num' ? 'Число…' : 'Отговор…'}" value="${esc(st.ans || '')}" ${done ? 'disabled' : ''} style="width:60%;font-size:.6em">`;
+  } else if (q.kind === 'match') {
+    const choices = q.pairs.map(p => p[1]).concat(q.extra).sort((a, b) => a.localeCompare(b));
+    body = q.pairs.map(([l, r], i) => { const v = (st.ans || {})[i] || ''; const mark = done ? (v === r ? '✅' : '❌') : '';
+      return `<div class="match-row"><span>${l}</span><select data-m="${i}" ${done ? 'disabled' : ''}><option value="">— избери —</option>${choices.map(c => `<option ${c === v ? 'selected' : ''}>${c}</option>`).join('')}</select><span>${mark}</span></div>`; }).join('');
+  }
+  const fbCls = !done ? '' : st.score >= .999 ? 'ok' : st.score > 0 ? 'part' : 'bad';
+  const fbHead = !done ? '' : st.score >= .999 ? '✓ Вярно!' : st.score > 0 ? `◐ Частично: ${fmt(st.score * 100, 0)}% от точките.` : '✗ Не съвсем.';
+  $('#qcard').innerHTML = `<div class="qtype">${q.type}${q.pts ? ' · ' + q.pts + (q.pts === 1 ? ' точка' : ' точки') : ''}</div><div class="qtext">${q.text}</div>${body}
+    ${q.kind !== 'desc' ? `<div style="display:flex;gap:8px;margin-top:10px">${done ? '<button class="btn ghost" id="qRetry">Опитай пак</button>' : '<button class="btn" id="qCheck">Провери</button>'}${qCur < QS.length - 1 ? '<button class="btn ghost" id="qNext">Следващ →</button>' : ''}</div>` : ''}
+    <div class="feedback ${fbCls} ${done ? 'show' : ''}"><b>${fbHead}</b> ${q.expl || ''}</div>`;
+  const got = QS.reduce((t, q, i) => t + (qState[i].score || 0) * q.pts, 0);
+  const pct = got / total * 100; const grade = gradeByScale(pct, [30, 50, 70, 85]);
+  $('#qtotal').innerHTML = `<span>Резултат: <b>${fmt(got, 1)}</b> от ${total} точки (${fmt(pct, 0)}%) — с частични точки</span><span>Оценка по скала 30/50/70/85: <b>${grade}</b></span>`;
+}
+function readAnswer() {
+  const q = QS[qCur], card = $('#qcard');
+  if (q.kind === 'single') { const c = $('input:checked', card); return c ? +c.value : null; }
+  if (q.kind === 'multi') return $$('input:checked', card).map(c => +c.value);
+  if (q.kind === 'short' || q.kind === 'num') return $('#qInput').value;
+  if (q.kind === 'match') { const m = {}; $$('select[data-m]', card).forEach(s => m[s.dataset.m] = s.value); return m; }
+}
+$('#qnav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { qCur = +b.dataset.i; renderQuiz(); } });
+$('#qcard').addEventListener('click', e => {
+  if (e.target.id === 'qCheck') { const a = readAnswer(); qState[qCur] = {ans: a, score: qScoreOf(QS[qCur], a)}; renderQuiz(); }
+  if (e.target.id === 'qRetry') { qState[qCur] = {ans: null, score: null}; renderQuiz(); }
+  if (e.target.id === 'qNext') { qCur++; renderQuiz(); }
+});
+$('#qcard').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'qInput') $('#qCheck') && $('#qCheck').click(); });
+renderQuiz();
+
+/* ═════════════════════════════════ Потоци по стъпки ═════════════════════════════════ */
+function stepper(flowSel, btnSel, resetSel, startLit) {
+  const steps = $$(flowSel + ' .st'); let n = startLit;
+  const draw = () => steps.forEach((s, i) => s.classList.toggle('lit', i < n));
+  $(btnSel).addEventListener('click', () => { n = n >= steps.length ? 1 : n + 1; draw(); });
+  if (resetSel) $(resetSel).addEventListener('click', () => { n = 0; draw(); });
+  draw();
+}
+stepper('#codeFlow', '#codeFlowBtn', null, 1);
+stepper('#examFlow', '#examFlowBtn', '#examFlowReset', 0);
+
+/* ═════════════════════════════════ Наблюдение ═════════════════════════════════ */
+const P_LIMIT = 3; let pOn = false, pCount = 0, pLeftAt = 0, pT = 600, pTimerId = null, pAway = false;
+function pLog(msg) { const t = new Date().toLocaleTimeString('bg-BG'); const l = $('#pLog'); if (l.dataset.fresh !== '1') { l.textContent = ''; l.dataset.fresh = '1'; } l.textContent += `[${t}] ${msg}\n`; l.scrollTop = l.scrollHeight; }
+function pDraw() {
+  $('#pLeaves').innerHTML = Array.from({length: P_LIMIT + 1}, (_, i) => `<div class="l ${i < pCount ? 'hit' : ''}">${i < P_LIMIT ? i + 1 : '!'}</div>`).join('');
+  $('#pWarn').style.display = pCount ? 'block' : 'none';
+  $('#pWarn').textContent = `Напусна изпита ${pCount} път(и). Това се записва.`;
+  $('#pTimer').textContent = `${String(Math.floor(pT / 60)).padStart(2, '0')}:${String(pT % 60).padStart(2, '0')}`;
+  $('#pStart').disabled = pOn;
+}
+function pReset() { pOn = false; pCount = 0; pT = 600; pAway = false; clearInterval(pTimerId); $('#pDone').classList.remove('show'); pDraw(); }
+function pLeave(why) {
+  if (!pOn || pAway) return; pAway = true; pLeftAt = Date.now(); pCount++;
+  pLog(`напускане #${pCount} (${why})`);
+  if (pCount > P_LIMIT) { pOn = false; clearInterval(pTimerId); pLog('лимитът е надвишен → изпитът е предаден'); $('#pDone').classList.add('show'); }
+  pDraw();
+}
+function pBack() { if (!pAway) return; pAway = false; if (pOn || pCount > P_LIMIT) pLog(`върна се след ${((Date.now() - pLeftAt) / 1000).toFixed(1)} s`); }
+document.addEventListener('visibilitychange', () => document.hidden ? pLeave('смяна на раздел') : pBack());
+window.addEventListener('blur', () => pLeave('прозорецът загуби фокус'));
+window.addEventListener('focus', pBack);
+$('#pStart').addEventListener('click', () => { pReset(); pOn = true; pLog('изпитът започна'); pTimerId = setInterval(() => { if (pT > 0) pT--; pDraw(); }, 1000); pDraw(); });
+$('#pReset').addEventListener('click', () => { pReset(); pLog('нулирано'); });
+$('#pAgain').addEventListener('click', () => $('#pStart').click());
+$('#pFull').addEventListener('click', () => { const d = document.documentElement; if (!document.fullscreenElement) (d.requestFullscreen || d.webkitRequestFullscreen || (() => {})).call(d); else document.exitFullscreen(); });
+Reveal.on('slidechanged', e => { if (e.currentSlide.id !== 's-proctor' && pOn) { pReset(); pLog('демото спря — смяна на слайда'); } });
+pDraw();
+
+/* ═════════════════════════════════ Калкулатор на оценки ═════════════════════════════════ */
+function gradeByScale(pct, t) { return pct >= t[3] ? 6 : pct >= t[2] ? 5 : pct >= t[1] ? 4 : pct >= t[0] ? 3 : 2; }
+function gradeWord(g) { return g < 3 ? 'Слаб' : g < 3.5 ? 'Среден' : g < 4.5 ? 'Добър' : g < 5.5 ? 'Много добър' : 'Отличен'; }
+const GCOL = {2: '#b3362b', 3: '#c8921e', 4: '#8a9a2a', 5: '#2f7d4a', 6: '#17605c'};
+function gCalc() {
+  const max = Math.max(1, +$('#gMax').value || 1); const r = $('#gRange'); r.max = max; if (+r.value > max) r.value = max;
+  const pts = +r.value, pct = pts / max * 100, m = $('input[name=gm]:checked').value;
+  const t = $$('#gThr input').map(i => +i.value);
+  let g, desc;
+  if (m === 'scale') { g = gradeByScale(pct, t); desc = `${fmt(pct, 1)}% → праг за ${g === 2 ? 'Слаб' : g}: ${g === 2 ? 'под ' + t[0] + '%' : '≥ ' + t[g - 3] + '%'}`; }
+  else { const raw = m === 'x6' ? pts / max * 6 : 2 + 4 * pts / max; g = raw < 3 ? 2 : Math.round(raw * 100) / 100; desc = (m === 'x6' ? `${fmt(pts, 1)} ÷ ${max} × 6` : `2 + 4 × ${fmt(pts, 1)} ÷ ${max}`) + ` = ${fmt(raw)}` + (raw < 3 ? ' → под 3,00 е Слаб 2' : ''); }
+  $('#gPts').textContent = fmt(pts, 1).replace(',0', ''); $('#gPct').textContent = fmt(pct, 0) + '%';
+  $('#gGrade').textContent = (m === 'scale' || g === 2) ? g : fmt(g); $('#gGrade').style.color = GCOL[Math.max(2, Math.min(6, Math.round(g)))];
+  $('#gWord').textContent = gradeWord(g); $('#gDesc').textContent = desc;
+  $$('#gMethods .method').forEach(l => l.classList.toggle('on', $('input', l).checked));
+  $('#gThr').style.opacity = m === 'scale' ? 1 : .35;
+  // лента на скалата
+  let segs;
+  if (m === 'scale') { const b = [0, ...t, 100]; segs = [2, 3, 4, 5, 6].map((gr, i) => [gr, Math.max(0, b[i + 1] - b[i])]); }
+  else if (m === 'x6') segs = [[2, 50], [3, 8.33], [4, 16.67], [5, 16.67], [6, 8.33]];
+  else segs = [[2, 25], [3, 12.5], [4, 25], [5, 25], [6, 12.5]];
+  $('#gBar').innerHTML = segs.map(([gr, w]) => `<div style="flex:${w};background:${GCOL[gr]}">${w > 4 ? gr : ''}</div>`).join('') + `<span class="mark" style="left:calc(${Math.min(100, pct)}% - 1.5px)"></span>`;
+}
+['#gRange', '#gMax'].forEach(s => $(s).addEventListener('input', gCalc));
+$$('input[name=gm], #gThr input').forEach(i => i.addEventListener('input', gCalc));
+gCalc();
+
+/* ═════════════════════════════════ Сигурност ═════════════════════════════════ */
+const SEC = [
+  ['🧪', 'Код на ученици', 'Може ли програма да навреди?', 'Приложението никога не изпълнява код. Програмите отиват в отделен Jobe пясъчник с лимити за време, CPU и изход; до 4 едновременно и до 30 проверки на въпрос.'],
+  ['🙈', 'Верните отговори', 'Могат ли да се видят в кода на страницата?', 'Не. Оценява се само на сървъра. Страницата не съдържа приетите отговори, числа, толеранси или скритите тестове; съпоставянето показва отговорите по азбучен ред.'],
+  ['🧼', 'XSS', 'Може ли документ да вмъкне скрипт?', 'Razor кодира всичко. Markdown се рендира без суров HTML и минава през HtmlSanitizer; KaTeX и Mermaid са в строг режим, без външни връзки.'],
+  ['📄', 'Качени файлове', 'А ако exe се преименува на .pdf?', 'Типът се определя от съдържанието (magic bytes), не от името. Ключовете за съхранение се генерират, сървърът праща nosniff.'],
+  ['🌐', 'SSRF', 'Може ли сървърът да бъде накаран да „звънне“ вътре в мрежата?', 'Сървърът вика само фиксирани източници. PublicNetworkGuard пуска само публични IP адреси и портове 80/443 — проверено след DNS и при всяко пренасочване.'],
+  ['📦', 'XXE', 'Опасен ли е внос от Moodle XML?', 'XML (Moodle, Gutenberg каталог, EPUB метаданни) се чете със забранени DTD — никакви външни файлове или адреси.'],
+  ['🎫', 'Чужд опит', 'Може ли съученик да поеме изпита ми?', 'Всеки опит има неотгатваем GUID; незавършен опит се продължава само в браузъра, в който е започнат (HttpOnly бисквитка).'],
+  ['🔐', 'Акаунти и CSRF', 'Груба сила и фалшиви формуляри?', 'Заключване за 5 минути след 5 грешни опита. Antiforgery токен за всяка промяна; Content-Security-Policy и защитни заглавки.'],
+];
+$('#secGrid').innerHTML = SEC.map(([ic, t, q, a]) => `<div class="flip"><div class="in"><div class="f"><div style="font-size:1.1em">${ic}</div><b>${t}</b><span>${q}</span></div><div class="b">${a}</div></div></div>`).join('');
+$('#secGrid').addEventListener('click', e => { const f = e.target.closest('.flip'); if (f) f.classList.toggle('on'); });
+
+/* ═════════════════════════════════ Архитектура ═════════════════════════════════ */
+const ARCH = {
+  browser: ['Браузър', 'Bootstrap 5.3, четири теми, четците (pdf.js, epub.js), CodeMirror, KaTeX и Mermaid. Работи и на телефон.'],
+  nginx: ['nginx (обратен прокси)', 'Приема HTTPS със сертификат от Let\'s Encrypt и препраща към приложението. Безплатен поддомейн чрез DuckDNS.'],
+  web: ['SchoolLibrary.Web', 'ASP.NET Core MVC (.NET 10): тънки контролери, Razor изгледи, Admin зона, Identity. Формите се свързват с модели за изглед, не с обекти от базата.'],
+  services: ['SchoolLibrary.Services', 'Цялата бизнес логика: каталог, качване, четци, банка с въпроси, оценяване, изпити, внос/износ. Връща ServiceResult с българско съобщение.'],
+  data: ['SchoolLibrary.Data', 'Entity Framework Core: обекти, миграции, ограничения в базата (уникални индекси, check constraints) и начални данни.'],
+  pg: ['PostgreSQL', 'Безплатна, бърза и работи на ARM. Видимостта и броячите се филтрират директно в базата.'],
+  jobe: ['Jobe', 'Отделен пясъчник, който изпълнява програмите на учениците с лимити. Приложението само изпраща кода и чете резултата.'],
+  storage: ['Файлово хранилище', 'Файловете не са в базата. Локален том в Docker или S3-съвместим bucket (OCI Object Storage). Дубликатите се хващат по SHA-256.'],
+  tests: ['SchoolLibrary.Tests', '3267 теста с xUnit, Moq и EF Core InMemory; 97,9% покритие на услугите.'],
+  ext: ['Външни източници', 'Само фиксиран списък за „Намери ресурси“; иконите на онлайн библиотеките се свалят веднъж и се сервират от платформата — браузърите на учениците не контактуват с чужди сайтове.'],
+};
+const EDGES = [['browser', 'nginx'], ['nginx', 'web'], ['web', 'services'], ['services', 'data'], ['data', 'pg'], ['services', 'jobe'], ['services', 'storage'], ['tests', 'services'], ['services', 'ext']];
+function archShow(k) { $$('#archMap .node[data-k]').forEach(n => n.classList.toggle('on', n.dataset.k === k)); const [t, d] = ARCH[k]; $('#archInfo').innerHTML = `<h3>${t}</h3><p>${d}</p><p class="muted" style="font-size:.45em;margin-top:1em">Щракнете друг блок от схемата.</p>`; }
+function archLines() {
+  const map = $('#archMap'), svg = $('#archsvg'); const mr = map.getBoundingClientRect(); if (!mr.width) return;
+  const sc = mr.width / map.offsetWidth;
+  const c = k => { const n = $(`.node[data-k="${k}"]`, map); return {x: n.offsetLeft + n.offsetWidth / 2, y: n.offsetTop + n.offsetHeight / 2}; };
+  svg.setAttribute('viewBox', `0 0 ${map.offsetWidth} ${map.offsetHeight}`);
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c9ae8a"/></marker></defs>' +
+    EDGES.map(([a, b]) => { const p = c(a), q = c(b); const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2; return `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#c9ae8a" stroke-width="2"/><circle cx="${mx}" cy="${my}" r="3" fill="#c9ae8a"/>`; }).join('');
+}
+$('#archMap').addEventListener('click', e => { const n = e.target.closest('.node[data-k]'); if (n) archShow(n.dataset.k); });
+archShow('services');
+
+/* ═════════════════════════════════ Броячи ═════════════════════════════════ */
+function runCounters(slide) {
+  $$('[data-count]', slide).forEach(n => {
+    if (n.dataset.text) { n.textContent = n.dataset.text; return; }
+    const to = +n.dataset.count, suf = n.dataset.suffix || '', t0 = performance.now(), dur = 1200;
+    const tick = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(to * (1 - Math.pow(1 - k, 3))); n.textContent = v.toLocaleString('bg-BG') + suf; if (k < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+}
+function onSlide(s) { if (!s) return; if (s.id === 's-stats') runCounters(s); if (s.id === 's-arch') requestAnimationFrame(archLines); }
+Reveal.on('ready', e => onSlide(e.currentSlide));
+Reveal.on('slidechanged', e => onSlide(e.currentSlide));
+Reveal.on('resize', () => onSlide(Reveal.getCurrentSlide()));
+</script>
+</body>
+</html>
