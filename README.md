@@ -4,6 +4,8 @@ A web application for sharing learning resources between teachers, students and 
 
 Live version: https://pmglibrary.duckdns.org/
 
+Interactive presentation (in Bulgarian, built with reveal.js): https://pmglibrary.duckdns.org/presentation/index.html — also linked from the "About" page.
+
 Test accounts for the administrator, teacher and student roles are provided to the reviewers with the submission. Resources and practice quizzes can also be browsed without an account.
 
 Built with ASP.NET Core MVC (.NET 10), Entity Framework Core, PostgreSQL and ASP.NET Core Identity. The user interface is in Bulgarian; code, comments and documentation are in English.
