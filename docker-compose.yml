@@ -8,7 +8,11 @@ services:
     image: schoollibrary:latest
     container_name: schoollibrary
     restart: unless-stopped
-    env_file: .env                       # ConnectionStrings__DefaultConnection lives here
+    # Memory cap: the server also runs PostgreSQL, Moodle and Jobe. With a cap the .NET garbage collector
+    # keeps the heap below it (75% by default), and a runaway app is restarted alone instead of the kernel
+    # killing whatever is biggest on the host.
+    mem_limit: 2g
+    env_file: .env                      # ConnectionStrings__DefaultConnection lives here
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       DataProtection__KeysPath: /keys
