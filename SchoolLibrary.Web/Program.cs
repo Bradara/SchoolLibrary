@@ -49,13 +49,9 @@ namespace SchoolLibrary
                 options.KnownProxies.Clear();
             });
 
-            // Enable retry on failure for PostgreSQL connection (database may start after the app in Docker)
+            // PostgreSQL with retries and split queries (see DatabaseOptions)
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseNpgsql(connectionString, npgsqlOptions =>
-                    npgsqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 6,
-                        maxRetryDelay: TimeSpan.FromSeconds(30),
-                        errorCodesToAdd: null)));
+                options.UseSchoolLibraryDatabase(connectionString));
 
             builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
