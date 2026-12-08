@@ -10,9 +10,13 @@
     <button type="button" class="btn btn-sm btn-outline-secondary" id="@(Model)-stop" aria-label="Спри четенето" disabled>
         <i class="bi bi-stop-fill" aria-hidden="true"></i>
     </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary d-none text-nowrap" id="@(Model)-timer-badge"
+            title="Таймер за спиране — изключи" aria-label="Изключи таймера">
+        <i class="bi bi-stopwatch" aria-hidden="true"></i> <span></span>
+    </button>
     <div class="btn-group" role="group">
         <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" id="@(Model)-settings-btn"
-                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Глас и скорост">
+                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Глас, скорост и таймер">
             <i class="bi bi-gear" aria-hidden="true"></i>
         </button>
         <div class="dropdown-menu dropdown-menu-end p-3 sl-epub-settings" aria-labelledby="@(Model)-settings-btn">
@@ -29,6 +33,19 @@
                 <option value="1.5">1,5×</option>
                 <option value="2">2×</option>
             </select>
+            <label class="form-label small mb-1 mt-3" for="@(Model)-timer">Спри четенето след</label>
+            <select class="form-select form-select-sm" id="@(Model)-timer">
+                <option value="" selected>Без таймер</option>
+                <option value="5">5 минути</option>
+                <option value="10">10 минути</option>
+                <option value="15">15 минути</option>
+                <option value="30">30 минути</option>
+                <option value="45">45 минути</option>
+                <option value="60">1 час</option>
+                <option value="section">До края на главата</option>
+            </select>
+            <div class="form-text d-none" id="@(Model)-timer-hint"></div>
+            <div class="form-text">Спира в края на изречението; „Продължи“ продължава оттам.</div>
         </div>
     </div>
 </div>

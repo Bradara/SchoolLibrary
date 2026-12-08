@@ -167,6 +167,8 @@
     var RATE_KEY = "sl-epub-speech-rate";
     var VOICES_KEY = "sl-epub-speech-voices"; // the chosen voice per language: { "bg": "<voice id>" }
     var RATES = ["0.75", "1", "1.25", "1.5", "2"];
+    var TIMER_KEY = "sl-speech-timer"; // the sleep timer: minutes, "section" or "" (off); the same in all readers
+    var TIMER_TICK_MS = 1000;
     var VOICES_WAIT_MS = 2000;
     var QUEUE_AHEAD = 2;         // sentences given to the browser ahead of the one being read
 
@@ -233,6 +235,9 @@
     //                        sentence is gone, nothing when all is as it was
     //   isStale(sentence)  (optional) → true when the sentence is no longer on the page (rendered again)
     //   noVoiceMessage     (optional) the message without a voice for the language
+    //   sectionEnd         (optional) { endsAt(chunk) → true when the chunk is the end of a chapter,
+    //                        available() → whether "до края на главата" can be used now, hint: why not }
+    //                        without it the sleep timer offers only minutes
     function createPlayer(prefix, source) {
         var synth = window.speechSynthesis;
         function el(name) {
@@ -247,6 +252,9 @@
         var voiceHint = el("-voice-hint");
         var settingsButton = el("-settings-btn");
         var status = el("-status");
+        var timerSelect = el("-timer");
+        var timerHint = el("-timer-hint");
+        var timerBadge = el("-timer-badge");
         if (!group || !playButton || !stopButton || !rateSelect || !voiceSelect) {
             return null;
         }
@@ -264,6 +272,15 @@
         var utterances = [];    // kept, so that the browser does not drop them before they end
         var queuedUpTo = 0;     // the next sentence to put in the browser's queue
         var voiceList = [];     // the voices offered in the settings for their language
+
+        // The sleep timer: it runs only while reading (a pause holds it); when the time is up the reading stops at
+        // the end of the sentence being read, as a pause, so that "Продължи" goes on from the next one
+        var timerLeft = null;   // ms left (null = not set for this reading)
+        var timerDeadline = 0;  // when it runs: the time it ends
+        var timerTicking = null;
+        var stopAtSection = false;   // "до края на главата" is set for this reading
+        var stopAfterSentence = false; // the time is up: stop when the sentence ends
+        var sectionDone = null; // the chapter whose end stopped the reading: "Продължи" goes on past it
 
         function chosenVoices() {
             try {
@@ -320,6 +337,8 @@
 
         function stop(message) {
             silence();
+            disarmTimer();
+            sectionDone = null;
             source.clear();
             playing = false;
             chunk = null;
@@ -330,6 +349,12 @@
 
         // The end of a chunk: the source finds the next one (the next chapter, the next page)
         function advance() {
+            if (stopAtSection && chunk !== sectionDone && source.sectionEnd && source.sectionEnd.endsAt(chunk)) {
+                var ended = chunk;
+                stopByTimer("Краят на главата — таймерът спря четенето.");
+                sectionDone = ended;
+                return;
+            }
             var mine = ++generation;
             var from = chunk;
             Promise.resolve(source.next(from)).then(function (result) {
@@ -342,6 +367,10 @@
                 }
                 chunk = result;
                 index = 0;
+                if (stopAfterSentence) {
+                    stopByTimer(); // the time was up while the next part was being found
+                    return;
+                }
                 speakCurrent();
             }, function () {
                 if (mine === generation) {
@@ -410,6 +439,10 @@
                     return;
                 }
                 index = i + 1;
+                if (stopAfterSentence) {
+                    stopByTimer();
+                    return;
+                }
                 if (index >= mineChunk.sentences.length) {
                     advance();
                     return;
@@ -429,6 +462,141 @@
                 utterances.shift();
             }
             synth.speak(u);
+        }
+
+        function timerValue() {
+            return timerSelect ? timerSelect.value : "";
+        }
+
+        function sectionAvailable() {
+            return !!(source.sectionEnd && source.sectionEnd.available());
+        }
+
+        // Set for the reading when it starts (or goes on after the timer stopped it); a pause keeps what is left
+        function startTimer() {
+            if (timerLeft === null && !stopAtSection) {
+                var value = timerValue();
+                var minutes = parseInt(value, 10);
+                if (minutes > 0) {
+                    timerLeft = minutes * 60000;
+                } else if (value === "section" && sectionAvailable()) {
+                    stopAtSection = true;
+                }
+            }
+            if (timerLeft !== null && timerTicking === null) {
+                timerDeadline = Date.now() + timerLeft;
+                timerTicking = window.setInterval(tick, TIMER_TICK_MS);
+            }
+            renderTimer();
+        }
+
+        function holdTimer() {
+            if (timerTicking !== null) {
+                window.clearInterval(timerTicking);
+                timerTicking = null;
+                timerLeft = Math.max(0, timerDeadline - Date.now());
+            }
+            renderTimer();
+        }
+
+        function disarmTimer() {
+            if (timerTicking !== null) {
+                window.clearInterval(timerTicking);
+                timerTicking = null;
+            }
+            timerLeft = null;
+            stopAtSection = false;
+            stopAfterSentence = false;
+            renderTimer();
+        }
+
+        function tick() {
+            timerLeft = Math.max(0, timerDeadline - Date.now());
+            if (timerLeft === 0) {
+                window.clearInterval(timerTicking);
+                timerTicking = null;
+                stopAfterSentence = true; // the sentence being read ends first
+            }
+            renderTimer();
+        }
+
+        // The timer stops the reading as a pause: the mark stays and "Продължи" goes on from the next sentence
+        function stopByTimer(message) {
+            silence();
+            playing = false;
+            disarmTimer();
+            setStatus(message || "Таймерът спря четенето.");
+            render();
+        }
+
+        function renderTimer() {
+            if (!timerBadge) {
+                return;
+            }
+            var text = "";
+            if (stopAfterSentence) {
+                text = "спира след изречението";
+            } else if (timerLeft !== null) {
+                var seconds = Math.ceil(timerLeft / 1000);
+                var m = Math.floor(seconds / 60);
+                var sec = seconds % 60;
+                text = m + ":" + (sec < 10 ? "0" : "") + sec;
+            } else if (stopAtSection) {
+                text = "до края на главата";
+            }
+            timerBadge.querySelector("span").textContent = text;
+            timerBadge.classList.toggle("d-none", !text);
+        }
+
+        // The choice in the settings; "до края на главата" only where the reader has chapters
+        function fillTimer() {
+            if (!timerSelect) {
+                return;
+            }
+            var sectionOption = timerSelect.querySelector('option[value="section"]');
+            if (sectionOption && !source.sectionEnd) {
+                sectionOption.remove();
+                sectionOption = null;
+            }
+            var available = sectionAvailable();
+            if (sectionOption) {
+                sectionOption.disabled = !available;
+            }
+            if (timerHint) {
+                timerHint.textContent = sectionOption && !available && source.sectionEnd.hint ? source.sectionEnd.hint : "";
+                timerHint.classList.toggle("d-none", !timerHint.textContent);
+            }
+        }
+
+        if (timerSelect) {
+            var storedTimer = load(TIMER_KEY, "");
+            fillTimer();
+            var known = Array.prototype.some.call(timerSelect.options, function (option) {
+                return option.value === storedTimer;
+            });
+            timerSelect.value = known ? storedTimer : "";
+
+            timerSelect.addEventListener("change", function () {
+                save(TIMER_KEY, timerSelect.value);
+                if (chunk === null) {
+                    return;
+                }
+                // a new choice counts from now
+                disarmTimer();
+                if (playing) {
+                    startTimer();
+                }
+            });
+        }
+
+        if (timerBadge) {
+            timerBadge.addEventListener("click", function () {
+                if (timerSelect) {
+                    timerSelect.value = "";
+                    save(TIMER_KEY, "");
+                }
+                disarmTimer();
+            });
         }
 
         function begin() {
@@ -455,6 +623,8 @@
                     index = Math.max(0, found.index || 0);
                     playing = true;
                     setStatus("");
+                    disarmTimer();
+                    startTimer();
                     render();
                     speakCurrent();
                 });
@@ -468,9 +638,16 @@
             if (playing) {
                 silence();
                 playing = false;
+                if (stopAfterSentence) {
+                    disarmTimer(); // paused in the last sentence: the timer has done its work
+                } else {
+                    holdTimer();
+                }
                 render();
             } else if (chunk !== null) {
                 playing = true;
+                setStatus("");
+                startTimer();
                 render();
                 speakCurrent();
             } else {
@@ -520,7 +697,10 @@
         }
 
         if (settingsButton) {
-            settingsButton.addEventListener("show.bs.dropdown", fillVoices);
+            settingsButton.addEventListener("show.bs.dropdown", function () {
+                fillVoices();
+                fillTimer();
+            });
         }
 
         voiceSelect.addEventListener("change", function () {

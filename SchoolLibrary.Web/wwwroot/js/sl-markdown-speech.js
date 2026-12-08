@@ -385,7 +385,9 @@
                 return at.top > place.top || at.offset >= place.offset;
             });
             if (sentences.length) {
-                return { sentences: sentences, next: to };
+                // chapterEnd: the chunk ends its chapter (for the sleep timer "до края на главата")
+                var chapterEnd = chapter !== null && (to >= blocks.length || blocks[to].closest('.sl-md-chapter') !== chapter);
+                return { sentences: sentences, next: to, chapterEnd: chapterEnd };
             }
             top = to;
             place = { top: to, offset: 0 };
@@ -524,6 +526,11 @@
         },
         isStale: function (sentence) {
             return !sentence.startNode.isConnected || !sentence.endNode.isConnected;
+        },
+        sectionEnd: {
+            endsAt: function (chunk) { return !!chunk.chapterEnd; },
+            available: function () { return article.querySelectorAll('.sl-md-chapter').length >= 2; },
+            hint: 'Документът няма глави.'
         },
         noVoiceMessage: function (lang) {
             return 'В този браузър няма глас за езика на документа (' + lang + '). ' +

@@ -298,6 +298,11 @@
                 var found = place ? sentencesFromPage(place).rest : [];
                 return place && found.length ? languageOf(place, found) : null;
             },
+            // a chunk is a whole chapter, so its end is the end of the chapter
+            sectionEnd: {
+                endsAt: function () { return true; },
+                available: function () { return true; }
+            },
             noVoiceMessage: function (language) {
                 return "В този браузър няма глас за езика на книгата (" + language + "). " +
                     "Опитайте с Microsoft Edge или инсталирайте глас в настройките на системата.";
