@@ -25,7 +25,7 @@ public class QuizManagementControllerTests
     }
 
     private QuizManagementController Controller(string userId, params string[] roles) =>
-        new QuizManagementController(_service.Object, _items.Object, _sections.Object, _bank.Object).WithUser(userId, roles);
+        new QuizManagementController(_service.Object, _items.Object, _sections.Object, _bank.Object, Mock.Of<SchoolLibrary.Services.GradeLevels.IGradeLevelService>()).WithUser(userId, roles);
 
     private static PagedResult<QuizListItem> EmptyPage() =>
         new(new List<QuizListItem>(), totalCount: 0, page: 1, pageSize: 10);
@@ -95,6 +95,24 @@ public class QuizManagementControllerTests
 
         var model = Assert.IsType<QuizManageViewModel>(Assert.IsType<ViewResult>(result).Model);
         Assert.Equal(5, model.Quiz.Id);
+        Assert.False(model.BankFiltered);
+    }
+
+    [Fact]
+    public async Task Details_WithABankFilter_OffersOnlyThoseSections()
+    {
+        _service.Setup(s => s.GetByIdAsync(5)).ReturnsAsync(new Quiz { Id = 5, OwnerId = "t1", Title = "Тест" });
+        _sections.Setup(x => x.GetAllForOwnerAsync("t1", 7, 2)).ReturnsAsync(new List<Section>());
+        _sections.Setup(x => x.GetAllForOwnerAsync("t1", null, null)).ReturnsAsync(new List<Section> { new() { Id = 1, Name = "Друг" } });
+
+        var result = await Controller("t1", Roles.Teacher).Details(5, bankSubject: 7, bankGrade: 2);
+
+        var model = Assert.IsType<QuizManageViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Empty(model.Sections);
+        Assert.True(model.HasSections); // the teacher has sections, only not with this subject and grade
+        Assert.True(model.BankFiltered);
+        Assert.Equal(7, model.BankSubject);
+        Assert.Equal(2, model.BankGrade);
     }
 
     [Fact]
@@ -455,6 +473,34 @@ public class QuizManagementControllerTests
         Assert.Equal("Details", redirect.ActionName);
         Assert.Equal(5, redirect.RouteValues!["id"]);
         _items.Verify(i => i.AddRandomSectionAsync(5, 3, 4, "t1", false), Times.Once);
+    }
+
+    [Fact]
+    public async Task AddRandomItem_WithABankFilter_KeepsItAndOpensTheBank()
+    {
+        _items.Setup(i => i.AddRandomSectionAsync(5, 3, 4, "t1", false))
+            .ReturnsAsync(ServiceResult<QuizItem>.Success(new QuizItem()));
+
+        var result = await Controller("t1", Roles.Teacher).AddRandomItem(5, 3, 4, bankSubject: 7, bankGrade: 2);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal("Details", redirect.ActionName);
+        Assert.Equal("bank", redirect.Fragment);
+        Assert.Equal(7, redirect.RouteValues!["bankSubject"]);
+        Assert.Equal(2, redirect.RouteValues["bankGrade"]);
+    }
+
+    [Fact]
+    public async Task AddFixedItem_WithABankFilter_KeepsIt()
+    {
+        _items.Setup(i => i.AddFixedQuestionAsync(5, 9, "t1", false))
+            .ReturnsAsync(ServiceResult<QuizItem>.Success(new QuizItem()));
+
+        var result = await Controller("t1", Roles.Teacher).AddFixedItem(5, 9, bankSubject: 7);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal("bank", redirect.Fragment);
+        Assert.Equal(7, redirect.RouteValues!["bankSubject"]);
     }
 
     [Fact]

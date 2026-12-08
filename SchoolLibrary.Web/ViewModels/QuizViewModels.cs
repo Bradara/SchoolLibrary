@@ -329,6 +329,21 @@ public class QuizManageViewModel
 
     /// <summary>The teacher's bank questions (with section), for the "pin a question" picker.</summary>
     public IReadOnlyList<Question> BankQuestions { get; set; } = new List<Question>();
+
+    /// <summary>Whether the teacher has any section at all (the pickers may be empty only because of the filter).</summary>
+    public bool HasSections { get; set; }
+
+    /// <summary>The subjects of the teacher's sections, for the bank filter.</summary>
+    public IReadOnlyList<SchoolLibrary.Services.Resources.SubjectFacet> BankSubjects { get; set; } = new List<SchoolLibrary.Services.Resources.SubjectFacet>();
+
+    public IReadOnlyList<GradeLevel> BankGrades { get; set; } = new List<GradeLevel>();
+
+    /// <summary>The chosen bank filter (null = all).</summary>
+    public int? BankSubject { get; set; }
+
+    public int? BankGrade { get; set; }
+
+    public bool BankFiltered => BankSubject != null || BankGrade != null;
 }
 
 /// <summary>The new/edit section form. <see cref="ParentId"/> is set when creating a subsection.</summary>
@@ -348,6 +363,21 @@ public class SectionFormViewModel
 
     /// <summary>The parent's name, shown on the create form (not posted back).</summary>
     public string? ParentName { get; set; }
+
+    /// <summary>The subjects of a top-level section (a subsection takes those of its root).</summary>
+    [Display(Name = "Предмети")]
+    public List<int> SelectedCategoryIds { get; set; } = new();
+
+    /// <summary>The grades of a top-level section.</summary>
+    [Display(Name = "Класове")]
+    public List<int> SelectedGradeLevelIds { get; set; } = new();
+
+    /// <summary>The choices for the checkboxes (not posted back).</summary>
+    [BindNever]
+    public IReadOnlyList<Category> AllCategories { get; set; } = new List<Category>();
+
+    [BindNever]
+    public IReadOnlyList<GradeLevel> AllGradeLevels { get; set; } = new List<GradeLevel>();
 }
 
 /// <summary>The section page: the section, its subsections and bank questions, plus an add-question form.</summary>

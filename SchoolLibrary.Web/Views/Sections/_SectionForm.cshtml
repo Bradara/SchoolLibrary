@@ -13,3 +13,37 @@
     <textarea asp-for="Description" class="form-control" rows="3"></textarea>
     <span asp-validation-for="Description" class="text-danger small"></span>
 </div>
+
+@if (Model.ParentId == null)
+{
+    @* Toggle buttons like the resource form: a hidden checkbox (btn-check) posts the value, the label is the button *@
+    <div class="mb-3">
+        <span class="form-label d-block">@Html.DisplayNameFor(m => m.SelectedCategoryIds)</span>
+        <div class="border rounded p-2 d-flex flex-wrap gap-2" style="max-height: 16rem; overflow-y: auto;" role="group"
+             aria-label="Предмети">
+            @foreach (var c in Model.AllCategories)
+            {
+                <input class="btn-check" type="checkbox" name="SelectedCategoryIds" autocomplete="off"
+                       value="@c.Id" id="section-category-@c.Id" checked="@Model.SelectedCategoryIds.Contains(c.Id)" />
+                <label class="btn btn-sm btn-outline-primary" for="section-category-@c.Id">@c.Name</label>
+            }
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <span class="form-label d-block">@Html.DisplayNameFor(m => m.SelectedGradeLevelIds)</span>
+        <div class="border rounded p-2 d-flex flex-wrap gap-2" role="group" aria-label="Класове">
+            @foreach (var g in Model.AllGradeLevels)
+            {
+                <input class="btn-check" type="checkbox" name="SelectedGradeLevelIds" autocomplete="off"
+                       value="@g.Id" id="section-grade-@g.Id" checked="@Model.SelectedGradeLevelIds.Contains(g.Id)" />
+                <label class="btn btn-sm btn-outline-primary" for="section-grade-@g.Id">@g.Name</label>
+            }
+        </div>
+        <div class="form-text">Подразделите ползват предметите и класовете на този раздел. По тях се филтрира банката и изборът на въпроси при съставяне на тест.</div>
+    </div>
+}
+else
+{
+    <p class="form-text">Подразделът ползва предметите и класовете на основния раздел.</p>
+}

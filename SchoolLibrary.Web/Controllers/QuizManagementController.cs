@@ -5,6 +5,7 @@ using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.GradeLevels;
 using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.ViewModels;
 
@@ -18,13 +19,16 @@ namespace SchoolLibrary.Controllers
         private readonly IQuizItemService _items;
         private readonly ISectionService _sections;
         private readonly IQuestionBankService _bank;
+        private readonly IGradeLevelService _gradeLevels;
 
-        public QuizManagementController(IQuizService quizzes, IQuizItemService items, ISectionService sections, IQuestionBankService bank)
+        public QuizManagementController(IQuizService quizzes, IQuizItemService items, ISectionService sections,
+            IQuestionBankService bank, IGradeLevelService gradeLevels)
         {
             _quizzes = quizzes;
             _items = items;
             _sections = sections;
             _bank = bank;
+            _gradeLevels = gradeLevels;
         }
 
         private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
@@ -74,8 +78,9 @@ namespace SchoolLibrary.Controllers
             return File(System.Text.Encoding.UTF8.GetBytes(file.Content), "application/xml", file.FileName);
         }
 
-        // GET: QuizManagement/Details/5 — the hub for managing one quiz
-        public async Task<IActionResult> Details(int id)
+        // GET: QuizManagement/Details/5 — the hub for managing one quiz; bankSubject and bankGrade narrow the
+        // sections and questions offered from the bank
+        public async Task<IActionResult> Details(int id, int? bankSubject = null, int? bankGrade = null)
         {
             var quiz = await _quizzes.GetByIdAsync(id);
             if (quiz == null)
@@ -88,39 +93,47 @@ namespace SchoolLibrary.Controllers
                 return Forbid();
             }
 
-            return View(await BuildManageAsync(quiz));
+            return View(await BuildManageAsync(quiz, null, bankSubject, bankGrade));
         }
 
-        private async Task<QuizManageViewModel> BuildManageAsync(Quiz quiz, QuestionFormViewModel? newQuestion = null)
+        private async Task<QuizManageViewModel> BuildManageAsync(Quiz quiz, QuestionFormViewModel? newQuestion = null,
+            int? bankSubject = null, int? bankGrade = null)
         {
             // An administrator editing someone else's quiz sees that owner's bank
             var ownerScope = IsAdministrator ? quiz.OwnerId : CurrentUserId;
+            var filtered = bankSubject != null || bankGrade != null;
+            var sections = await _sections.GetAllForOwnerAsync(ownerScope, bankSubject, bankGrade);
             return new QuizManageViewModel
             {
                 Quiz = quiz,
                 NewQuestion = newQuestion ?? new QuestionFormViewModel(),
                 Items = await _items.GetItemsAsync(quiz.Id),
-                Sections = SectionPaths.Build(await _sections.GetAllForOwnerAsync(ownerScope)),
-                BankQuestions = await _bank.GetForOwnerAsync(ownerScope)
+                Sections = SectionPaths.Build(sections),
+                BankQuestions = await _bank.GetForOwnerAsync(ownerScope),
+                HasSections = filtered ? (await _sections.GetAllForOwnerAsync(ownerScope)).Count > 0 : sections.Count > 0,
+                BankSubjects = await _sections.GetSubjectFacetsAsync(ownerScope),
+                BankGrades = await _gradeLevels.GetAllAsync(),
+                BankSubject = bankSubject,
+                BankGrade = bankGrade
             };
         }
 
         // POST: QuizManagement/AddRandomItem/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddRandomItem(int id, int sectionId, int pickCount)
+        public async Task<IActionResult> AddRandomItem(int id, int sectionId, int pickCount, int? bankSubject = null, int? bankGrade = null)
         {
             var result = await _items.AddRandomSectionAsync(id, sectionId, pickCount, CurrentUserId, IsAdministrator);
-            return AfterItemChange(id, result, "Добавен е произволен раздел към състава.");
+            return AfterItemChange(id, result, "Добавен е произволен раздел към състава.", bankSubject, bankGrade);
         }
 
         // POST: QuizManagement/AddFixedItem/5
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddFixedItem(int id, int questionId)
+        public async Task<IActionResult> AddFixedItem(int id, int questionId, int? bankSubject = null, int? bankGrade = null)
         {
             var result = await _items.AddFixedQuestionAsync(id, questionId, CurrentUserId, IsAdministrator);
-            return AfterItemChange(id, result, "Въпросът е добавен към състава.");
+            return AfterItemChange(id, result, "Въпросът е добавен към състава.", bankSubject, bankGrade);
         }
 
         // POST: QuizManagement/MoveItem/5
@@ -142,7 +155,9 @@ namespace SchoolLibrary.Controllers
         }
 
         // Shared handling for composition changes: map the outcome to a response
-        private IActionResult AfterItemChange(int quizId, ServiceResult<SchoolLibrary.Data.Models.QuizItem> result, string? successMessage)
+        // Back to the quiz; after adding from the bank the bank filter stays and the page opens at the bank pickers
+        private IActionResult AfterItemChange(int quizId, ServiceResult<SchoolLibrary.Data.Models.QuizItem> result, string? successMessage,
+            int? bankSubject = null, int? bankGrade = null)
         {
             if (result.Error == ServiceError.NotFound)
             {
@@ -164,6 +179,11 @@ namespace SchoolLibrary.Controllers
             else
             {
                 TempData["ErrorMessage"] = result.Message;
+            }
+
+            if (bankSubject != null || bankGrade != null)
+            {
+                return RedirectToAction(nameof(Details), null, new { id = quizId, bankSubject, bankGrade }, "bank");
             }
 
             return RedirectToAction(nameof(Details), new { id = quizId });

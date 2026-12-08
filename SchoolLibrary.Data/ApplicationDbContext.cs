@@ -315,6 +315,18 @@ namespace SchoolLibrary.Data
                 .HasForeignKey(s => s.OwnerId)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            // The subjects and grades of a bank section (many-to-many, without a navigation back from the
+            // subject or the grade); deleting either side removes only the link
+            builder.Entity<Section>()
+                .HasMany(s => s.Categories)
+                .WithMany()
+                .UsingEntity("SectionCategories");
+
+            builder.Entity<Section>()
+                .HasMany(s => s.GradeLevels)
+                .WithMany()
+                .UsingEntity("SectionGradeLevels");
+
             // Sections form a tree; a section cannot be deleted while it has subsections (enforced in
             // the service and by Restrict here)
             builder.Entity<Section>()

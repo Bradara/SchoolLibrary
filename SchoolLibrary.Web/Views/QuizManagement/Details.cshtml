@@ -116,15 +116,60 @@
     </ol>
 }
 
-@if (Model.Sections.Count == 0)
+@if (!Model.HasSections)
 {
     <div class="alert alert-light border">Създай раздели и въпроси в <a asp-controller="Sections" asp-action="Index">Банката с въпроси</a>, за да съставяш оттам.</div>
 }
 else
 {
+    @* The bank filter: the subjects and grades of the top-level sections (a subsection goes with its root) *@
+    <form method="get" asp-action="Details" asp-route-id="@quiz.Id" asp-fragment="bank" id="bank"
+          class="d-flex flex-wrap align-items-end gap-2 mb-2" aria-label="Филтър на банката">
+        <div>
+            <label class="form-label small mb-1" for="bankSubject">Предмет</label>
+            <select id="bankSubject" name="bankSubject" class="form-select form-select-sm">
+                <option value="">Всички предмети</option>
+                @foreach (var subject in Model.BankSubjects)
+                {
+                    <option value="@subject.CategoryId" selected="@(Model.BankSubject == subject.CategoryId)">@subject.Name (@subject.Count)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="form-label small mb-1" for="bankGrade">Клас</label>
+            <select id="bankGrade" name="bankGrade" class="form-select form-select-sm">
+                <option value="">Всички класове</option>
+                @foreach (var grade in Model.BankGrades)
+                {
+                    <option value="@grade.Id" selected="@(Model.BankGrade == grade.Id)">@grade.Name</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-funnel" aria-hidden="true"></i> Филтрирай</button>
+        @if (Model.BankFiltered)
+        {
+            <a asp-action="Details" asp-route-id="@quiz.Id" asp-fragment="bank" class="btn btn-sm btn-link">Всички раздели</a>
+        }
+    </form>
+}
+
+@if (Model.HasSections && Model.Sections.Count == 0)
+{
+    <div class="alert alert-light border">Няма раздели с избрания предмет и клас. Предметите и класовете се задават в <a asp-controller="Sections" asp-action="Index">Банката с въпроси</a> (редакция на раздела).</div>
+}
+else if (Model.HasSections)
+{
     <div class="row g-2 mb-2">
         <div class="col-md-6">
             <form method="post" asp-action="AddRandomItem" asp-route-id="@quiz.Id" class="card h-100">
+                @if (Model.BankSubject != null)
+                {
+                    <input type="hidden" name="bankSubject" value="@Model.BankSubject" />
+                }
+                @if (Model.BankGrade != null)
+                {
+                    <input type="hidden" name="bankGrade" value="@Model.BankGrade" />
+                }
                 <div class="card-body">
                     <h3 class="h6">Произволни от раздел</h3>
                     <div class="input-group">
@@ -142,6 +187,14 @@ else
         </div>
         <div class="col-md-6">
             <form method="post" asp-action="AddFixedItem" asp-route-id="@quiz.Id" class="card h-100">
+                @if (Model.BankSubject != null)
+                {
+                    <input type="hidden" name="bankSubject" value="@Model.BankSubject" />
+                }
+                @if (Model.BankGrade != null)
+                {
+                    <input type="hidden" name="bankGrade" value="@Model.BankGrade" />
+                }
                 <div class="card-body">
                     <h3 class="h6">Конкретен въпрос</h3>
                     @if (Model.BankQuestions.Count == 0)

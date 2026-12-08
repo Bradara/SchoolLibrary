@@ -1,0 +1,59 @@
+@* A bank section as a card, with the same parts as a resource card (so the list view works the same): a band in the
+   color of its first subject with the name, then the description, the subjects and grades, and the meta line. The
+   name link covers the whole card; the edit button sits above it *@
+@model SchoolLibrary.ViewModels.SectionCardModel
+@using SchoolLibrary.ViewModels
+@{
+    var topic = Model.Section;
+}
+<article class="res-card" style="--subj:@Model.Color">
+    <div class="band">
+        <i class="bi @Model.HeaderIcon wm" aria-hidden="true"></i>
+        <div class="top">
+            <span class="media-tag"><i class="bi bi-question-circle" aria-hidden="true"></i> @Model.QuestionCountText</span>
+            @if (Model.ChildCountText != null)
+            {
+                <span class="top-end"><span class="license">@Model.ChildCountText</span></span>
+            }
+        </div>
+
+        <a class="title" asp-action="Details" asp-route-id="@topic.Id">@topic.Name</a>
+    </div>
+
+    <div class="body">
+        @if (!string.IsNullOrWhiteSpace(topic.Description))
+        {
+            <p class="desc">@topic.Description</p>
+        }
+
+        @if (Model.Subjects.Count > 0 || Model.Grades.Count > 0)
+        {
+            <div class="tags">
+                @foreach (var subject in Model.Subjects)
+                {
+                    var (icon, color) = SubjectLook.Of(subject);
+                    <span class="subj-tag" style="--subj:@color"><i class="bi @icon" aria-hidden="true"></i> @subject.Name</span>
+                }
+                @foreach (var grade in Model.Grades)
+                {
+                    <span class="grade-tag">@grade.Name</span>
+                }
+            </div>
+        }
+
+        <div class="meta">
+            <span class="by">
+                @if (Model.ShowOwner)
+                {
+                    @(topic.Owner?.FullName ?? "Изтрит профил")
+                    @(" · ")
+                }
+                <time datetime="@topic.CreatedOn.ToString("yyyy-MM-dd")">@topic.CreatedOn.ToString("dd.MM.yyyy")</time>
+            </span>
+            <span class="actions">
+                <a asp-action="Edit" asp-route-id="@topic.Id" class="icon-btn"
+                   data-sl-tip="Редактирай" data-sl-placement="top" aria-label="Редактирай: @topic.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+            </span>
+        </div>
+    </div>
+</article>

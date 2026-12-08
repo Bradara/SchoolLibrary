@@ -1,5 +1,6 @@
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Resources;
 
 namespace SchoolLibrary.Services.Quizzes;
 
@@ -10,15 +11,25 @@ public interface ISectionService
     /// One page of sections, by name. A null <paramref name="ownerId"/> returns every section (for an
     /// administrator); otherwise only that teacher's sections. Each item carries its question count.
     /// </summary>
-    Task<PagedResult<SectionListItem>> GetManagedAsync(string? ownerId, int page, int pageSize = 10);
+    /// <remarks>Only top-level sections, each with its subjects and grades; <paramref name="filter"/> narrows them.</remarks>
+    Task<PagedResult<SectionListItem>> GetManagedAsync(string? ownerId, int page, int pageSize = 10, SectionFilter? filter = null);
+
+    /// <summary>
+    /// The subjects of the owner's top-level sections with the number of sections in each, by Bulgarian name
+    /// order; the filter applies without its subject (so the tiles show what each subject would give).
+    /// </summary>
+    Task<IReadOnlyList<SubjectFacet>> GetSubjectFacetsAsync(string? ownerId, SectionFilter? filter = null);
 
     /// <summary>The direct subsections of a section, by name, each with its counts.</summary>
     Task<IReadOnlyList<SectionListItem>> GetChildrenAsync(int parentId);
 
-    /// <summary>Every section of the owner (flat, by name), for pickers. Null owner returns all.</summary>
-    Task<IReadOnlyList<Section>> GetAllForOwnerAsync(string? ownerId);
+    /// <summary>
+    /// Every section of the owner (flat, by name), for pickers. Null owner returns all. A subject or a grade keeps
+    /// the top-level sections that have it together with all their subsections.
+    /// </summary>
+    Task<IReadOnlyList<Section>> GetAllForOwnerAsync(string? ownerId, int? categoryId = null, int? gradeLevelId = null);
 
-    /// <summary>A section by id, or null when it does not exist.</summary>
+    /// <summary>A section by id with its subjects and grades, or null when it does not exist.</summary>
     Task<Section?> GetByIdAsync(int id);
 
     /// <summary>The ancestors of a section from the root down to its parent (empty for a root), for a breadcrumb.</summary>

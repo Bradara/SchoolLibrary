@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Data.Constants;
+using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.GradeLevels;
 using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.ViewModels;
 
@@ -20,23 +22,43 @@ namespace SchoolLibrary.Controllers
 
         private const long MaxImportBytes = MaxImportMegabytes * 1024L * 1024L;
 
+        /// <summary>Cards on one page: 12 fill rows of 4, 3, 2 and 1 columns, like the catalog.</summary>
+        public const int PageSize = 12;
+
         private readonly ISectionService _sections;
         private readonly IQuestionBankService _questions;
+        private readonly ICategoryService _categories;
+        private readonly IGradeLevelService _gradeLevels;
 
-        public SectionsController(ISectionService sections, IQuestionBankService questions)
+        public SectionsController(ISectionService sections, IQuestionBankService questions,
+            ICategoryService categories, IGradeLevelService gradeLevels)
         {
             _sections = sections;
             _questions = questions;
+            _categories = categories;
+            _gradeLevels = gradeLevels;
         }
 
         private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
         private bool IsAdministrator => User.IsInRole(Roles.Administrator);
 
-        // GET: Sections — the sections the teacher owns (an administrator sees all)
-        public async Task<IActionResult> Index(int page = 1)
+        // GET: Sections — the sections the teacher owns (an administrator sees all), as cards with the subject
+        // tiles, the grade chips and a search
+        public async Task<IActionResult> Index(string? search = null, int? categoryId = null, int? gradeLevelId = null, int page = 1)
         {
             var ownerId = IsAdministrator ? null : CurrentUserId;
-            return View(await _sections.GetManagedAsync(ownerId, page));
+            var query = new SectionQuery(SectionService.NormalizeSearch(search) == null ? null : search!.Trim(), categoryId, gradeLevelId);
+            var filter = query.ToFilter();
+
+            return View(new SectionIndexViewModel
+            {
+                Sections = await _sections.GetManagedAsync(ownerId, page, PageSize, filter),
+                Query = query,
+                Subjects = await _sections.GetSubjectFacetsAsync(ownerId, filter),
+                GradeLevels = await _gradeLevels.GetAllAsync(),
+                Categories = await _categories.GetOptionsAsync(),
+                ShowOwner = IsAdministrator
+            });
         }
 
         // GET: Sections/Details/5 — a section with its questions
@@ -60,6 +82,7 @@ namespace SchoolLibrary.Controllers
         public async Task<IActionResult> Create(int? parentId)
         {
             var vm = new SectionFormViewModel { ParentId = parentId };
+            await FillChoicesAsync(vm);
             if (parentId != null)
             {
                 var parent = await _sections.GetByIdAsync(parentId.Value);
@@ -103,13 +126,15 @@ namespace SchoolLibrary.Controllers
 
             if (!ModelState.IsValid)
             {
+                await FillChoicesAsync(vm);
                 return View(vm);
             }
 
-            var result = await _sections.CreateAsync(new SectionInput(vm.Name, vm.Description), CurrentUserId, vm.ParentId);
+            var result = await _sections.CreateAsync(ToInput(vm), CurrentUserId, vm.ParentId);
             if (!result.Succeeded)
             {
                 ModelState.AddModelError(string.Empty, result.Message!);
+                await FillChoicesAsync(vm);
                 return View(vm);
             }
 
@@ -132,12 +157,16 @@ namespace SchoolLibrary.Controllers
             }
 
             ViewBag.ParentChoices = SectionPaths.Build(await _sections.GetParentCandidatesAsync(id, section.OwnerId));
-            return View(new SectionFormViewModel
+            var vm = new SectionFormViewModel
             {
                 Name = section.Name,
                 Description = section.Description,
-                ParentId = section.ParentId
-            });
+                ParentId = section.ParentId,
+                SelectedCategoryIds = section.Categories.Select(c => c.Id).ToList(),
+                SelectedGradeLevelIds = section.GradeLevels.Select(g => g.Id).ToList()
+            };
+            await FillChoicesAsync(vm);
+            return View(vm);
         }
 
         // POST: Sections/Edit/5
@@ -148,10 +177,11 @@ namespace SchoolLibrary.Controllers
             if (!ModelState.IsValid)
             {
                 await PopulateParentChoicesAsync(id);
+                await FillChoicesAsync(vm);
                 return View(vm);
             }
 
-            var result = await _sections.UpdateAsync(id, new SectionInput(vm.Name, vm.Description), CurrentUserId, IsAdministrator, vm.ParentId);
+            var result = await _sections.UpdateAsync(id, ToInput(vm), CurrentUserId, IsAdministrator, vm.ParentId);
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
@@ -166,11 +196,22 @@ namespace SchoolLibrary.Controllers
             {
                 ModelState.AddModelError(string.Empty, result.Message!);
                 await PopulateParentChoicesAsync(id);
+                await FillChoicesAsync(vm);
                 return View(vm);
             }
 
             TempData["SuccessMessage"] = "Промените са записани.";
             return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // The subjects and grades count only for a top-level section; a subsection posts none and takes its root's
+        private static SectionInput ToInput(SectionFormViewModel vm)
+            => new(vm.Name, vm.Description, vm.SelectedCategoryIds, vm.SelectedGradeLevelIds);
+
+        private async Task FillChoicesAsync(SectionFormViewModel vm)
+        {
+            vm.AllCategories = await _categories.GetOptionsAsync();
+            vm.AllGradeLevels = await _gradeLevels.GetAllAsync();
         }
 
         private async Task PopulateParentChoicesAsync(int sectionId)

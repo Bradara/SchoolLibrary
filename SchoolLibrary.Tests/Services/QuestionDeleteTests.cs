@@ -170,7 +170,7 @@ public class QuestionDeleteTests
     // ---------- The controller ----------
 
     private static SectionsController Controller(Mock<IQuestionBankService> questions)
-        => new SectionsController(Mock.Of<ISectionService>(), questions.Object).WithUser("t1", Roles.Teacher);
+        => new SectionsController(Mock.Of<ISectionService>(), questions.Object, Mock.Of<SchoolLibrary.Services.Categories.ICategoryService>(), Mock.Of<SchoolLibrary.Services.GradeLevels.IGradeLevelService>()).WithUser("t1", Roles.Teacher);
 
     [Fact]
     public async Task DeleteQuestion_Solved_ShowsTheReason()

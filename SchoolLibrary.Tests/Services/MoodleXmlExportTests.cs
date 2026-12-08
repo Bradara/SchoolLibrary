@@ -333,7 +333,7 @@ public class MoodleXmlExportTests
         var export = new Mock<IQuestionExportService>();
         export.Setup(e => e.ExportSectionAsync(5, "t1", false))
             .ReturnsAsync(ServiceResult<QuestionExport>.Success(new QuestionExport("Тема.xml", "<quiz />", 0)));
-        var controller = new SectionsController(Mock.Of<ISectionService>(), Mock.Of<IQuestionBankService>()).WithUser("t1", Roles.Teacher);
+        var controller = new SectionsController(Mock.Of<ISectionService>(), Mock.Of<IQuestionBankService>(), Mock.Of<SchoolLibrary.Services.Categories.ICategoryService>(), Mock.Of<SchoolLibrary.Services.GradeLevels.IGradeLevelService>()).WithUser("t1", Roles.Teacher);
 
         var file = Assert.IsType<FileContentResult>(await controller.Export(5, export.Object));
 
@@ -353,7 +353,7 @@ public class MoodleXmlExportTests
         export.Setup(e => e.ExportQuizAsync(3, "t1", false))
             .ReturnsAsync(ServiceResult<QuestionExport>.Success(new QuestionExport("Тест.xml", "<quiz />", 0)));
         var controller = new QuizManagementController(Mock.Of<IQuizService>(), Mock.Of<IQuizItemService>(),
-            Mock.Of<ISectionService>(), Mock.Of<IQuestionBankService>()).WithUser("t1", Roles.Teacher);
+            Mock.Of<ISectionService>(), Mock.Of<IQuestionBankService>(), Mock.Of<SchoolLibrary.Services.GradeLevels.IGradeLevelService>()).WithUser("t1", Roles.Teacher);
 
         Assert.IsType<NotFoundResult>(await controller.Export(1, export.Object));
         Assert.IsType<ForbidResult>(await controller.Export(2, export.Object));
@@ -368,7 +368,7 @@ public class MoodleXmlExportTests
             .ReturnsAsync(ServiceResult<QuestionExport>.Failure(ServiceError.NotFound, "Няма"));
         export.Setup(e => e.ExportSectionAsync(2, "t1", false))
             .ReturnsAsync(ServiceResult<QuestionExport>.Failure(ServiceError.Forbidden, "Не"));
-        var controller = new SectionsController(Mock.Of<ISectionService>(), Mock.Of<IQuestionBankService>()).WithUser("t1", Roles.Teacher);
+        var controller = new SectionsController(Mock.Of<ISectionService>(), Mock.Of<IQuestionBankService>(), Mock.Of<SchoolLibrary.Services.Categories.ICategoryService>(), Mock.Of<SchoolLibrary.Services.GradeLevels.IGradeLevelService>()).WithUser("t1", Roles.Teacher);
 
         Assert.IsType<NotFoundResult>(await controller.Export(1, export.Object));
         Assert.IsType<ForbidResult>(await controller.Export(2, export.Object));

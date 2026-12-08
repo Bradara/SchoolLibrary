@@ -32,5 +32,14 @@ namespace SchoolLibrary.Data.Models
         public ICollection<Section> Children { get; set; } = new List<Section>();
 
         public ICollection<Question> Questions { get; set; } = new List<Question>();
+
+        /// <summary>
+        /// The subjects of a top-level section; a subsection has none of its own and takes those of its root
+        /// (kept in the service).
+        /// </summary>
+        public ICollection<Category> Categories { get; set; } = new List<Category>();
+
+        /// <summary>The grades of a top-level section; a subsection takes those of its root, like the subjects.</summary>
+        public ICollection<GradeLevel> GradeLevels { get; set; } = new List<GradeLevel>();
     }
 }

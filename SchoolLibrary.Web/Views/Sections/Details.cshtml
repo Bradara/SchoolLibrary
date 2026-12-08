@@ -38,6 +38,26 @@
     <p class="text-body-secondary">@topic.Description</p>
 }
 
+@{
+    // A subsection shows the subjects and grades of its root
+    var root = Model.Ancestors.Count > 0 ? Model.Ancestors[0] : topic;
+    var bulgarian = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("bg-BG"), ignoreCase: true);
+}
+@if (root.Categories.Count > 0 || root.GradeLevels.Count > 0)
+{
+    <div class="tags d-flex flex-wrap gap-1 mb-2" aria-label="Предмети и класове">
+        @foreach (var subject in root.Categories.OrderBy(c => c.Name, bulgarian))
+        {
+            var (icon, color) = SchoolLibrary.ViewModels.SubjectLook.Of(subject);
+            <span class="subj-tag" style="--subj:@color"><i class="bi @icon" aria-hidden="true"></i> @subject.Name</span>
+        }
+        @foreach (var grade in root.GradeLevels.OrderBy(g => g.Number))
+        {
+            <span class="grade-tag">@grade.Name</span>
+        }
+    </div>
+}
+
 <div class="d-flex justify-content-between align-items-center mt-4">
     <h2 class="h5 mb-0">Подраздели (@Model.Subsections.Count)</h2>
     <a asp-action="Create" asp-route-parentId="@topic.Id" class="btn btn-sm btn-outline-primary">+ Нов подраздел</a>

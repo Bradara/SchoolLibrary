@@ -13,6 +13,8 @@ public class SectionsControllerTests
 {
     private readonly Mock<ISectionService> _sections = new();
     private readonly Mock<IQuestionBankService> _questions = new();
+    private readonly Mock<SchoolLibrary.Services.Categories.ICategoryService> _categories = new();
+    private readonly Mock<SchoolLibrary.Services.GradeLevels.IGradeLevelService> _gradeLevels = new();
 
     public SectionsControllerTests()
     {
@@ -21,7 +23,7 @@ public class SectionsControllerTests
     }
 
     private SectionsController Controller(string userId, params string[] roles) =>
-        new SectionsController(_sections.Object, _questions.Object).WithUser(userId, roles);
+        new SectionsController(_sections.Object, _questions.Object, _categories.Object, _gradeLevels.Object).WithUser(userId, roles);
 
     private static PagedResult<SectionListItem> EmptyPage() =>
         new(new List<SectionListItem>(), totalCount: 0, page: 1, pageSize: 10);
@@ -31,19 +33,53 @@ public class SectionsControllerTests
     [Fact]
     public async Task Index_ForATeacher_ListsOnlyTheirSections()
     {
-        _sections.Setup(s => s.GetManagedAsync("t1", It.IsAny<int>(), It.IsAny<int>())).ReturnsAsync(EmptyPage());
+        _sections.Setup(s => s.GetManagedAsync("t1", It.IsAny<int>(), It.IsAny<int>(), It.IsAny<SectionFilter?>())).ReturnsAsync(EmptyPage());
 
         Assert.IsType<ViewResult>(await Controller("t1", Roles.Teacher).Index());
-        _sections.Verify(s => s.GetManagedAsync("t1", 1, It.IsAny<int>()), Times.Once);
+        _sections.Verify(s => s.GetManagedAsync("t1", 1, SectionsController.PageSize, SectionFilter.None), Times.Once);
     }
 
     [Fact]
     public async Task Index_ForAnAdministrator_ListsEverySection()
     {
-        _sections.Setup(s => s.GetManagedAsync(null, It.IsAny<int>(), It.IsAny<int>())).ReturnsAsync(EmptyPage());
+        _sections.Setup(s => s.GetManagedAsync(null, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<SectionFilter?>())).ReturnsAsync(EmptyPage());
 
-        Assert.IsType<ViewResult>(await Controller("admin", Roles.Administrator).Index());
-        _sections.Verify(s => s.GetManagedAsync(null, 1, It.IsAny<int>()), Times.Once);
+        var result = await Controller("admin", Roles.Administrator).Index();
+
+        Assert.True(Assert.IsType<SectionIndexViewModel>(Assert.IsType<ViewResult>(result).Model).ShowOwner);
+        _sections.Verify(s => s.GetManagedAsync(null, 1, It.IsAny<int>(), It.IsAny<SectionFilter?>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Index_WithFilters_PassesThemToTheListAndTheTiles()
+    {
+        var expected = new SectionFilter("дроби", 3, 5);
+        _sections.Setup(s => s.GetManagedAsync("t1", 2, It.IsAny<int>(), expected)).ReturnsAsync(EmptyPage());
+        _sections.Setup(s => s.GetSubjectFacetsAsync("t1", expected)).ReturnsAsync(new List<SchoolLibrary.Services.Resources.SubjectFacet>
+        {
+            new(3, "Математика", "bi-calculator", "#1d4ed8", 4)
+        });
+        _categories.Setup(c => c.GetOptionsAsync()).ReturnsAsync(new List<Category> { new() { Id = 3, Name = "Математика" } });
+        _gradeLevels.Setup(g => g.GetAllAsync()).ReturnsAsync(new List<GradeLevel> { new() { Id = 5, Number = 5 } });
+
+        var result = await Controller("t1", Roles.Teacher).Index("  дроби ", 3, 5, 2);
+
+        var model = Assert.IsType<SectionIndexViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(new SectionQuery("дроби", 3, 5), model.Query);
+        Assert.False(model.ShowTiles); // a subject is chosen
+        Assert.False(model.ShowOwner);
+        Assert.Equal(new[] { "„дроби“", "Математика", "V клас" }, model.ActiveFilters.Select(f => f.Label));
+        Assert.Equal(new SectionQuery("дроби", null, 5), model.ActiveFilters[1].Without);
+    }
+
+    [Fact]
+    public async Task Index_BlankSearch_IsNoFilter()
+    {
+        _sections.Setup(s => s.GetManagedAsync("t1", 1, It.IsAny<int>(), SectionFilter.None)).ReturnsAsync(EmptyPage());
+
+        var result = await Controller("t1", Roles.Teacher).Index("   ");
+
+        Assert.False(Assert.IsType<SectionIndexViewModel>(Assert.IsType<ViewResult>(result).Model).Query.HasFilters);
     }
 
     // ---------- Details ----------
@@ -137,6 +173,38 @@ public class SectionsControllerTests
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal("Details", redirect.ActionName);
         Assert.Equal(7, redirect.RouteValues!["id"]);
+    }
+
+    [Fact]
+    public async Task Create_Post_PassesTheChosenSubjectsAndGrades()
+    {
+        _sections.Setup(s => s.CreateAsync(It.IsAny<SectionInput>(), "t1", null))
+            .ReturnsAsync(ServiceResult<Section>.Success(new Section { Id = 7, Name = "Дроби" }));
+
+        await Controller("t1", Roles.Teacher).Create(new SectionFormViewModel
+        {
+            Name = "Дроби",
+            SelectedCategoryIds = [3, 4],
+            SelectedGradeLevelIds = [5]
+        });
+
+        _sections.Verify(s => s.CreateAsync(It.Is<SectionInput>(i =>
+            i.CategoryIds!.SequenceEqual(new[] { 3, 4 }) && i.GradeLevelIds!.SequenceEqual(new[] { 5 })), "t1", null), Times.Once);
+    }
+
+    [Fact]
+    public async Task Create_Post_ServiceRefuses_RedisplaysTheFormWithTheChoices()
+    {
+        _sections.Setup(s => s.CreateAsync(It.IsAny<SectionInput>(), "t1", null))
+            .ReturnsAsync(ServiceResult<Section>.Failure(ServiceError.Invalid, "Избран е непознат предмет."));
+        _categories.Setup(c => c.GetOptionsAsync()).ReturnsAsync(new List<Category> { new() { Id = 3, Name = "Математика" } });
+
+        var controller = Controller("t1", Roles.Teacher);
+        var result = await controller.Create(new SectionFormViewModel { Name = "Дроби", SelectedCategoryIds = [999] });
+
+        var model = Assert.IsType<SectionFormViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Single(model.AllCategories);
+        Assert.False(controller.ModelState.IsValid);
     }
 
     [Fact]

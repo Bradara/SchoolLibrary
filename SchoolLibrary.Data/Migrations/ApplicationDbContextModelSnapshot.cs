@@ -1569,6 +1569,36 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("Sections");
                 });
 
+            modelBuilder.Entity("SectionCategories", b =>
+                {
+                    b.Property<int>("CategoriesId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CategoriesId", "SectionId");
+
+                    b.HasIndex("SectionId");
+
+                    b.ToTable("SectionCategories");
+                });
+
+            modelBuilder.Entity("SectionGradeLevels", b =>
+                {
+                    b.Property<int>("GradeLevelsId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("GradeLevelsId", "SectionId");
+
+                    b.HasIndex("SectionId");
+
+                    b.ToTable("SectionGradeLevels");
+                });
+
             modelBuilder.Entity("CategoryResource", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.Category", null)
@@ -2093,6 +2123,36 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("SectionCategories", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.Section", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SectionGradeLevels", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.GradeLevel", null)
+                        .WithMany()
+                        .HasForeignKey("GradeLevelsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.Section", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.AttemptAnswer", b =>
