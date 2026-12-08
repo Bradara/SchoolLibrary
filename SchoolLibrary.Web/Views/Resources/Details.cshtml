@@ -161,6 +161,13 @@
                 <partial name="_ReaderSpeech" model="@("sl-md-speech")" />
                 <span class="small text-body-secondary" data-md-chapter-label aria-live="polite"></span>
                 <span class="small text-body-secondary ms-auto" data-md-sync></span>
+                @* Text size (sl-markdown-font.js), kept in this browser *@
+                <div class="btn-group btn-group-sm" role="group" aria-label="Размер на текста" data-md-font hidden>
+                    <button type="button" class="btn btn-outline-secondary" data-md-font-dec aria-label="По-дребен текст" title="По-дребен текст">A−</button>
+                    <button type="button" class="btn btn-outline-secondary sl-md-font-reset" data-md-font-reset
+                            aria-label="Обичаен размер на текста" title="Обичаен размер">100%</button>
+                    <button type="button" class="btn btn-outline-secondary" data-md-font-inc aria-label="По-едър текст" title="По-едър текст">A+</button>
+                </div>
                 <button type="button" class="btn btn-sm btn-outline-secondary sl-viewer-toggle"
                         aria-label="На цял екран" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
             </div>
@@ -422,6 +429,7 @@ else
     @if (Model.MarkdownHtml != null)
     {
         <script src="~/js/sl-markdown-reader.js" asp-append-version="true"></script>
+        <script src="~/js/sl-markdown-font.js" asp-append-version="true"></script>
         <script src="~/js/sl-markdown-bookmarks.js" asp-append-version="true"></script>
         <script src="~/js/sl-markdown-search.js" asp-append-version="true"></script>
         <script src="~/js/sl-markdown-highlights.js" asp-append-version="true"></script>

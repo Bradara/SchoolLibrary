@@ -590,6 +590,22 @@ body.sl-maximized-open {
   margin-top: 0;
 }
 
+/* Text size chosen with A− / A+ (sl-markdown-font.js); the line length in "ch" grows with it, so the
+   width of the text keeps the same number of letters per line */
+.sl-md-reader [data-md-article] {
+  font-size: calc(1rem * var(--sl-md-font-scale, 1));
+}
+
+.sl-md-font-reset {
+  min-width: 3.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The bar keeps the reset button readable when the size is back to normal */
+.sl-md-font-reset:disabled {
+  opacity: 1;
+}
+
 /* The reader's bar stays at the top while the page scrolls: a block brought into view stops below it */
 .sl-md-reader [data-md-article],
 .sl-md-reader [data-md-article] > *,
