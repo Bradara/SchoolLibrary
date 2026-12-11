@@ -31,49 +31,56 @@
     }
     else
     {
-        <ol class="lesson-path-steps">
-            <li>
-                <a href="@lessonUrl" class="lesson-step" aria-current="@(Model.Current == 1 ? "step" : null)" data-lesson-key="lesson">
-                    <span class="num">1</span>
-                    <i class="bi @LessonStepLooks.LessonIcon" aria-hidden="true"></i>
-                    <span class="title">Урокът</span>
-                </a>
-            </li>
-            @foreach (var step in path.Steps)
-            {
-                var url = LessonLinks.Step(Url, path, step);
-                var isCurrent = step.Number == Model.Current;
-                var muted = step.HiddenFromStudents || step.IsClosed || !step.IsAvailable;
-                var hint = step.Label
-                    + (step.ClassName != null ? " · " + step.ClassName : "")
-                    + (step.IsClosed ? " · приключил" : "")
-                    + (step.HiddenFromStudents ? " · скрито за учениците" : "")
-                    + ": " + step.Title;
+        @* The full-screen button is shown by sl-lesson-path.js only when the page has a preview (.sl-viewer) *@
+        <div class="lesson-path-row">
+            <ol class="lesson-path-steps">
                 <li>
-                    @if (url == null)
-                    {
-                        <span class="lesson-step is-muted" title="Вече не е достъпен: @step.Title">
-                            <span class="num">@step.Number</span>
-                            <i class="bi @step.Icon" aria-hidden="true"></i>
-                            <span class="title">@step.Title</span>
-                        </span>
-                    }
-                    else
-                    {
-                        <a href="@url" class="lesson-step @(muted ? "is-muted" : "")" title="@hint"
-                           aria-current="@(isCurrent ? "step" : null)" data-lesson-key="@LessonLinks.Key(step)">
-                            <span class="num">@step.Number</span>
-                            <i class="bi @step.Icon" aria-hidden="true"></i>
-                            <span class="title">@step.Title</span>
-                            @if (step.Kind == LessonStepKind.Exam && !path.CanEdit)
-                            {
-                                <i class="bi bi-lock" aria-label="вход с код"></i>
-                            }
-                        </a>
-                    }
+                    <a href="@lessonUrl" class="lesson-step" aria-current="@(Model.Current == 1 ? "step" : null)" data-lesson-key="lesson">
+                        <span class="num">1</span>
+                        <i class="bi @LessonStepLooks.LessonIcon" aria-hidden="true"></i>
+                        <span class="title">Урокът</span>
+                    </a>
                 </li>
-            }
-        </ol>
+                @foreach (var step in path.Steps)
+                {
+                    var url = LessonLinks.Step(Url, path, step);
+                    var isCurrent = step.Number == Model.Current;
+                    var muted = step.HiddenFromStudents || step.IsClosed || !step.IsAvailable;
+                    var hint = step.Label
+                        + (step.ClassName != null ? " · " + step.ClassName : "")
+                        + (step.IsClosed ? " · приключил" : "")
+                        + (step.HiddenFromStudents ? " · скрито за учениците" : "")
+                        + ": " + step.Title;
+                    <li>
+                        @if (url == null)
+                        {
+                            <span class="lesson-step is-muted" title="Вече не е достъпен: @step.Title">
+                                <span class="num">@step.Number</span>
+                                <i class="bi @step.Icon" aria-hidden="true"></i>
+                                <span class="title">@step.Title</span>
+                            </span>
+                        }
+                        else
+                        {
+                            <a href="@url" class="lesson-step @(muted ? "is-muted" : "")" title="@hint"
+                               aria-current="@(isCurrent ? "step" : null)" data-lesson-key="@LessonLinks.Key(step)">
+                                <span class="num">@step.Number</span>
+                                <i class="bi @step.Icon" aria-hidden="true"></i>
+                                <span class="title">@step.Title</span>
+                                @if (step.Kind == LessonStepKind.Exam && !path.CanEdit)
+                                {
+                                    <i class="bi bi-lock" aria-label="вход с код"></i>
+                                }
+                            </a>
+                        }
+                    </li>
+                }
+            </ol>
+            <button type="button" class="btn btn-sm btn-outline-secondary lesson-path-fullscreen" hidden
+                    aria-pressed="false" aria-label="На цял екран" title="На цял екран">
+                <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+            </button>
+        </div>
 
         @if (current?.Note != null)
         {

@@ -159,7 +159,9 @@ body {
   /* leave the compact sidebar (4.5rem) visible on the left so navigation stays reachable */
   inset: 0 0 0 4.5rem;
   z-index: 1050;
-  margin: 0;
+  /* !important: the viewer's mb-3 / mb-4 utility is !important too and would cut the overlay short at
+     the bottom, letting the page's footer show through */
+  margin: 0 !important;
   display: flex;
   flex-direction: column;
   background: var(--bs-body-bg);
@@ -2078,6 +2080,35 @@ a.subject-tile:focus-visible {
   font-size: .8rem;
   color: var(--bs-secondary-color);
   white-space: nowrap;
+}
+
+/* The row of stops and, on its right, the full-screen button of the preview */
+.lesson-path-row {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.lesson-path-row .lesson-path-steps {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lesson-path-fullscreen {
+  flex: none;
+}
+
+/* Maximized from the lesson: the stops stay on top of the preview, so the student can go on to the
+   next stop without leaving full screen (the note and "Назад/Напред" are left out to keep the room) */
+.sl-viewer.sl-maximized > .lesson-path {
+  flex: none;
+  margin-bottom: .5rem;
+  padding: .4rem .6rem .3rem;
+}
+
+.sl-viewer.sl-maximized > .lesson-path .lesson-path-note,
+.sl-viewer.sl-maximized > .lesson-path .lesson-path-nav {
+  display: none;
 }
 
 /* One row of stops; on a narrow screen it scrolls sideways */

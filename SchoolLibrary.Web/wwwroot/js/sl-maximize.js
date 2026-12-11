@@ -3,8 +3,16 @@
 (function () {
     "use strict";
 
-    function toggle(viewer) {
-        var on = viewer.classList.toggle("sl-maximized");
+    // on: true / false, or leave it out to switch. Tells the page with a "sl-maximize" event on the viewer
+    // (the lesson path moves itself into the maximized viewer and back).
+    function toggle(viewer, on) {
+        if (typeof on !== "boolean") {
+            on = !viewer.classList.contains("sl-maximized");
+        }
+        if (on === viewer.classList.contains("sl-maximized")) {
+            return;
+        }
+        viewer.classList.toggle("sl-maximized", on);
         document.body.classList.toggle("sl-maximized-open", on);
 
         var btn = viewer.querySelector(".sl-viewer-toggle");
@@ -17,9 +25,13 @@
             }
         }
 
+        viewer.dispatchEvent(new CustomEvent("sl-maximize", { bubbles: true, detail: { on: on } }));
+
         // Let a viewer that measures its own box (epub.js) re-layout to the new size
         window.dispatchEvent(new Event("resize"));
     }
+
+    window.SlMaximize = { toggle: toggle };
 
     document.addEventListener("click", function (e) {
         var btn = e.target.closest(".sl-viewer-toggle");
