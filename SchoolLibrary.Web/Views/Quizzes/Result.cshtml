@@ -17,6 +17,9 @@
     <partial name="_LessonPath" model="lessonPath" />
 }
 
+@* In a lesson the stop can be shown in full screen with the path on top (sl-lesson-path.js) *@
+<div class="sl-viewer sl-lesson-stage">
+<div class="sl-viewer-body">
 <partial name="_GradeSummary" model="Model" />
 
 <partial name="_ExamAnswers" model="Model" view-data='new ViewDataDictionary(ViewData) { ["ChosenLabel"] = "вашият отговор" }' />
@@ -26,5 +29,7 @@
 {
     <a asp-action="Index" class="btn btn-link">← Към упражненията</a>
 }
+</div>
+</div>
 
 <partial name="_LessonPathFooter" model="lessonPath" />

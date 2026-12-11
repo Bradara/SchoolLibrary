@@ -31,7 +31,8 @@
     }
     else
     {
-        @* The full-screen button is shown by sl-lesson-path.js only when the page has a preview (.sl-viewer) *@
+        @* The full-screen button is shown by sl-lesson-path.js only when the page has a preview (.sl-viewer)
+   or a stage for the stop (.sl-lesson-stage: a practice, its result, the entry of an exam) *@
         <div class="lesson-path-row">
             <ol class="lesson-path-steps">
                 <li>
@@ -91,4 +92,5 @@
     }
 </nav>
 
+<script src="~/js/sl-maximize.js" asp-append-version="true" defer></script>
 <script src="~/js/sl-lesson-path.js" asp-append-version="true" defer></script>

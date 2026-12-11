@@ -2106,6 +2106,11 @@ a.subject-tile:focus-visible {
   padding: .4rem .6rem .3rem;
 }
 
+/* A practice or an exam's entry in full screen: the stop scrolls under the path */
+.sl-lesson-stage.sl-maximized .sl-viewer-body {
+  padding: .25rem .5rem;
+}
+
 .sl-viewer.sl-maximized > .lesson-path .lesson-path-note,
 .sl-viewer.sl-maximized > .lesson-path .lesson-path-nav {
   display: none;

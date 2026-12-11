@@ -18,6 +18,9 @@
 {
     <partial name="_LessonPath" model="lessonPath" />
 }
+@* In a lesson the stop can be shown in full screen with the path on top (sl-lesson-path.js) *@
+<div class="sl-viewer sl-lesson-stage">
+<div class="sl-viewer-body">
 @if (!string.IsNullOrEmpty(quiz.Description))
 {
     <p class="lead">@quiz.Description</p>
@@ -55,6 +58,8 @@ else
         }
     </form>
 }
+</div>
+</div>
 
 <partial name="_LessonPathFooter" model="lessonPath" />
 

@@ -114,9 +114,16 @@
 
         if (focus) {
             var legend = pages[current].querySelector("legend");
-            var top = pager.getBoundingClientRect().top + window.scrollY - 16;
-            if (window.scrollY > top) {
-                window.scrollTo({ top: top });
+            var box = pager.getBoundingClientRect();
+            // In full screen (a lesson's stage) the questions scroll inside the stage, not the page
+            var stage = pager.closest(".sl-viewer.sl-maximized .sl-viewer-body");
+            if (stage) {
+                var stageTop = stage.getBoundingClientRect().top;
+                if (box.top < stageTop) {
+                    stage.scrollTop += box.top - stageTop - 16;
+                }
+            } else if (box.top < 16) {
+                window.scrollTo({ top: box.top + window.scrollY - 16 });
             }
             if (legend) {
                 legend.focus({ preventScroll: true });

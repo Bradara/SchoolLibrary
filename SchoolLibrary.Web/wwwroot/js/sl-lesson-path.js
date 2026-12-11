@@ -86,6 +86,7 @@
 
     function setupFullscreen(bar, lessonId) {
         const button = bar.querySelector('.lesson-path-fullscreen');
+        // A preview (video, PDF, book, document) or, on a practice or an exam's entry, the whole stop
         const viewer = document.querySelector('.sl-viewer');
         if (!button || !viewer || !window.SlMaximize) {
             return;

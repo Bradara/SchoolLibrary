@@ -1,7 +1,12 @@
 // Maximizes a preview container (.sl-viewer) to a full-window overlay and back.
 // Works for any content inside .sl-viewer-body: a PDF iframe, the EPUB reader or rendered Markdown.
+// Loaded by the preview pages and by the lesson path; only the first copy runs.
 (function () {
     "use strict";
+
+    if (window.SlMaximize) {
+        return;
+    }
 
     // on: true / false, or leave it out to switch. Tells the page with a "sl-maximize" event on the viewer
     // (the lesson path moves itself into the maximized viewer and back).
