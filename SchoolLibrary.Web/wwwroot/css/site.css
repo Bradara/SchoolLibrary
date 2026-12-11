@@ -1107,6 +1107,12 @@ body.sl-maximized-open {
   overflow: hidden;
 }
 
+/* An editable box can be made taller or shorter like a textarea; the read-only view grows with its text */
+.sl-code-editor.form-control.CodeMirror {
+  resize: vertical;
+  min-height: 6em;
+}
+
 .sl-code-editor.CodeMirror-focused {
   border-color: #86b7fe;
   box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);

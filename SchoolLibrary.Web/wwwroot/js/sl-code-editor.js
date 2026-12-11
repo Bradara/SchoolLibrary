@@ -88,19 +88,24 @@
     };
 
     // CodeMirror measures itself when created; one created inside a hidden block (a closed <details>,
-    // an inactive question type) is redrawn when the block becomes visible
+    // an inactive question type) is redrawn when the block becomes visible, and an editable box is
+    // redrawn when the user drags its corner to a new height (CSS resize: vertical)
     function refreshWhenShown(editor) {
         if (!window.ResizeObserver) {
             return;
         }
         var wrapper = editor.getWrapperElement();
         var visible = wrapper.offsetParent !== null;
+        var height = wrapper.offsetHeight;
         new ResizeObserver(function () {
             var now = wrapper.offsetParent !== null;
-            if (now && !visible) {
+            if (now && (!visible || wrapper.offsetHeight !== height)) {
                 editor.refresh();
             }
             visible = now;
+            if (now) {
+                height = wrapper.offsetHeight;
+            }
         }).observe(wrapper);
     }
 
