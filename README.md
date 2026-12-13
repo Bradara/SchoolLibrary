@@ -386,7 +386,7 @@ Requires Docker with Compose.
    ```
 
 3. Open http://localhost:8081
-4. Register. The first user becomes the administrator at the next start of the app, so restart the `web` container once after the first registration.
+4. Register. The first registered user becomes the administrator right away; no restart is needed.
 
 ### dotnet run
 
