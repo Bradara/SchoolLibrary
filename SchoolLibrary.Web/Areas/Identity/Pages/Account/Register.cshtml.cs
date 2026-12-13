@@ -35,11 +35,11 @@ namespace SchoolLibrary.Areas.Identity.Pages.Account
 
         public class InputModel
         {
-            [Required]
+            [Required(ErrorMessage = "Въведете име.")]
             [Display(Name = "Име")]
             public string FirstName { get; set; }
 
-            [Required]
+            [Required(ErrorMessage = "Въведете фамилия.")]
             [Display(Name = "Фамилия")]
             public string LastName { get; set; }
 

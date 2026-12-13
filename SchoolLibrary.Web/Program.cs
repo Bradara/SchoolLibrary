@@ -66,6 +66,7 @@ namespace SchoolLibrary
                     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
                 })
                 .AddRoles<IdentityRole>()
+                .AddErrorDescriber<BulgarianIdentityErrorDescriber>()
                 .AddEntityFrameworkStores<ApplicationDbContext>();
             builder.Services.AddControllersWithViews(options =>
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
