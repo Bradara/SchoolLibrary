@@ -324,6 +324,10 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<bool>("CodeCheckPending")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("CodeLanguage")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("CodeResults")
                         .HasColumnType("text");
 

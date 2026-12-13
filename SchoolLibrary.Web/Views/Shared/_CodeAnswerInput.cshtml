@@ -1,10 +1,11 @@
 ﻿@using SchoolLibrary.Services.CodeRunning
 @model SchoolLibrary.Data.Models.Question
-@* The answer box of a code question while solving, posted as code[questionId]. Only the tests marked as
+@* The answer box of a code question while solving, posted as code[questionId], with the language the
+   student picked as codeLanguage[questionId]. Only the tests marked as
    examples are shown (input and expected output); the other tests, hidden or not, never reach the page. *@
 @{
     var codeId = $"q{Model.Id}code";
-    var language = CodeLanguages.All.TryGetValue(Model.CodeLanguage ?? string.Empty, out var name) ? name : Model.CodeLanguage;
+    var languageId = $"q{Model.Id}language";
     var examples = Model.TestCases.Where(t => t.IsExample).OrderBy(t => t.Order).ToList();
 }
 
@@ -39,13 +40,28 @@
 
 @{
     // A reloaded exam page shows the program saved so far instead of the starting code
-    var savedCode = (ViewData["ExamDraft"] as IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.SubmittedAnswer>)
-        ?.GetValueOrDefault(Model.Id)?.Text;
+    var saved = (ViewData["ExamDraft"] as IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.SubmittedAnswer>)
+        ?.GetValueOrDefault(Model.Id);
+    var defaultLanguage = CodeLanguages.Resolve(Model.CodeLanguage, CodeLanguages.Default);
+    var language = CodeLanguages.Resolve(saved?.Language, defaultLanguage);
 }
-<label class="form-label small text-body-secondary mb-1" for="@codeId">Вашата програма (@language)</label>
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-1">
+    <label class="form-label small text-body-secondary mb-0" for="@codeId">Вашата програма</label>
+    <div class="d-flex align-items-center gap-2">
+        <label class="small text-body-secondary" for="@languageId">Език</label>
+        <select class="form-select form-select-sm w-auto" name="codeLanguage[@Model.Id]" id="@languageId"
+                autocomplete="off" data-code-language-select>
+            @foreach (var item in CodeLanguages.All)
+            {
+                <option value="@item.Key" selected="@(item.Key == language)">@item.Value</option>
+            }
+        </select>
+    </div>
+</div>
 <textarea class="form-control font-monospace" name="code[@Model.Id]" id="@codeId" rows="12" maxlength="10000"
           spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"
-          data-code-editor data-code-language="@Model.CodeLanguage">@(savedCode ?? Model.AnswerPreload)</textarea>
+          data-code-editor data-code-language-from="#@languageId"
+          data-code-starter="@Model.AnswerPreload" data-code-starter-language="@defaultLanguage">@(saved?.Text ?? Model.AnswerPreload)</textarea>
 <p class="form-text mb-0">Програмата чете от стандартния вход и печата на стандартния изход.</p>
 
 @* "Провери" (sl-code-check.js): the including page sets ViewData["CodeCheckUrl"] and ViewData["CodeCheckMode"]
@@ -55,7 +71,7 @@
     var practice = (ViewData["CodeCheckMode"] as string) == "practice";
     var wrongSoFar = (ViewData["CodeWrongChecks"] as IReadOnlyDictionary<int, int>)?.GetValueOrDefault(Model.Id) ?? 0;
     var penaltyPoints = SchoolLibrary.Services.Quizzes.QuizPoints.Format(SchoolLibrary.Services.Quizzes.CodePenalty.For(Model, 1));
-    <div class="mt-2" data-code-check data-url="@checkUrl" data-question-id="@Model.Id" data-code-id="@codeId">
+    <div class="mt-2" data-code-check data-url="@checkUrl" data-question-id="@Model.Id" data-code-id="@codeId" data-language-id="@languageId">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <button type="button" class="btn btn-primary fw-semibold px-3 shadow-sm" data-code-check-button>
                 <i class="bi bi-play-fill" aria-hidden="true"></i> <span data-code-check-label>Провери</span>

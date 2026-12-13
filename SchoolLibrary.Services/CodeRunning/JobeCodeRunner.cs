@@ -6,7 +6,7 @@ namespace SchoolLibrary.Services.CodeRunning;
 
 /// <summary>
 /// Runs code on a Jobe server (the sandbox used by CodeRunner in Moodle) through its REST API.
-/// Every language is sent as a Python 3 job (<see cref="CodeRunnerScript"/>), so C# only needs mcs and mono on the server.
+/// Every language is sent as a Python 3 job (<see cref="CodeRunnerScript"/>), so a language only needs its compiler on the server (mcs and mono, javac and java, g++).
 /// </summary>
 public class JobeCodeRunner : ICodeRunner
 {
@@ -46,8 +46,8 @@ public class JobeCodeRunner : ICodeRunner
                 parameters = new
                 {
                     cputime = _options.CpuTimeSeconds,
-                    memorylimit = 0, // mono reserves a lot of virtual memory; 0 = no limit inside the sandbox
-                    numprocs = 100,  // mono starts many threads
+                    memorylimit = 0, // mono and Java reserve a lot of virtual memory; 0 = no limit inside the sandbox
+                    numprocs = 100,  // mono and Java start many threads
                 },
             },
         };

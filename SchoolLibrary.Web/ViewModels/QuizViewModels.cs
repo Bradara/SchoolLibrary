@@ -93,8 +93,8 @@ public class QuestionFormViewModel
     [Display(Name = "Условие на задачата")]
     public string? Statement { get; set; }
 
-    /// <summary>The language of a code question (a <c>CodeLanguages</c> id).</summary>
-    [Display(Name = "Език")]
+    /// <summary>The language a code question opens with (a <c>CodeLanguages</c> id); the student may pick another.</summary>
+    [Display(Name = "Език по подразбиране")]
     public string? CodeLanguage { get; set; }
 
     /// <summary>The code the student's answer box starts with.</summary>

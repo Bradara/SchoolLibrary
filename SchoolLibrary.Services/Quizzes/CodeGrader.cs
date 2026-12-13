@@ -56,7 +56,9 @@ public sealed class CodeGrader
     public CodeGrader(ICodeRunner runner) => _runner = runner;
 
     /// <summary>Grades <paramref name="code"/>; all or nothing when <see cref="Question.AllOrNothing"/> is set.</summary>
-    public async Task<CodeGrade> GradeAsync(Question question, string? code, CancellationToken cancellationToken = default)
+    /// <param name="language">The language the student picked; null or an unknown one means the question's own.</param>
+    public async Task<CodeGrade> GradeAsync(Question question, string? code, string? language = null,
+        CancellationToken cancellationToken = default)
     {
         if (question.Type != QuestionType.Code)
         {
@@ -76,7 +78,8 @@ public sealed class CodeGrader
             return Failed(CodeGradeStatus.TooLong, accepted, tests, $"Кодът е по-дълъг от {MaxCodeLength} символа.");
         }
 
-        if (!CodeLanguages.IsSupported(question.CodeLanguage))
+        var runLanguage = CodeLanguages.Resolve(language, question.CodeLanguage);
+        if (!CodeLanguages.IsSupported(runLanguage))
         {
             return new CodeGrade(CodeGradeStatus.NotChecked, 0m, false, accepted, [], "Въпросът няма поддържан език.");
         }
@@ -86,7 +89,7 @@ public sealed class CodeGrader
             return new CodeGrade(CodeGradeStatus.NotChecked, 0m, false, accepted, [], "Въпросът няма тестове.");
         }
 
-        var run = await _runner.RunAsync(question.CodeLanguage!, accepted, tests.Select(t => t.Stdin).ToList(), cancellationToken);
+        var run = await _runner.RunAsync(runLanguage!, accepted, tests.Select(t => t.Stdin).ToList(), cancellationToken);
 
         switch (run.Status)
         {

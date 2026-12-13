@@ -21,6 +21,10 @@ namespace SchoolLibrary.Data.Models
         [MaxLength(10000, ErrorMessage = "Отговорът не може да бъде по-дълъг от 10000 символа")]
         public string? ResponseText { get; set; }
 
+        /// <summary>For a code question: the language id the student wrote the program in; null without a program.</summary>
+        [MaxLength(20)]
+        public string? CodeLanguage { get; set; }
+
         /// <summary>
         /// For a code question: the result of running the program (status, compiler message and every test's
         /// output) as JSON, shown in the review. Null for the other types and while the answer is not checked yet.

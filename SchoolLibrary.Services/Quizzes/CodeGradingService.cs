@@ -48,7 +48,7 @@ public class CodeGradingService : ICodeGradingService
 
         // The programs run side by side; the database is only touched afterwards
         var grades = await Task.WhenAll(waiting.Select(answer => answer.Question.Type == QuestionType.Code
-            ? _grader.GradeAsync(answer.Question, answer.ResponseText, cancellationToken)
+            ? _grader.GradeAsync(answer.Question, answer.ResponseText, answer.CodeLanguage, cancellationToken)
             : Task.FromResult<CodeGrade?>(null)!));
 
         var graded = 0;

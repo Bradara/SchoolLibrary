@@ -46,6 +46,68 @@
                 "ThenBy(", "First(", "FirstOrDefault(", "Last(", "Any(", "All(", "Distinct(", "Skip(", "Take("
             ]
         },
+        java: {
+            keywords: [
+                "abstract", "boolean", "break", "byte", "case", "catch", "char", "class", "continue",
+                "default", "do", "double", "else", "enum", "extends", "false", "final", "finally", "float",
+                "for", "if", "implements", "import", "instanceof", "int", "interface", "long", "new", "null",
+                "package", "private", "protected", "public", "record", "return", "short", "static", "super",
+                "switch", "this", "throw", "throws", "true", "try", "var", "void", "while", "String",
+                "Integer", "Long", "Double", "Character", "Boolean", "Object"
+            ],
+            globals: [
+                "System.out.println(", "System.out.print(", "System.out.printf(", "System.in", "Scanner",
+                "BufferedReader", "InputStreamReader", "Integer.parseInt(", "Integer.valueOf(",
+                "Integer.toString(", "Integer.MAX_VALUE", "Integer.MIN_VALUE", "Long.parseLong(",
+                "Long.MAX_VALUE", "Long.MIN_VALUE", "Double.parseDouble(", "Double.compare(",
+                "Character.isDigit(", "Character.isLetter(", "Character.isLetterOrDigit(",
+                "Character.isUpperCase(", "Character.isLowerCase(", "Character.isWhitespace(",
+                "Character.toUpperCase(", "Character.toLowerCase(", "String.valueOf(", "String.format(",
+                "String.join(", "Math.abs(", "Math.max(", "Math.min(", "Math.pow(", "Math.sqrt(",
+                "Math.round(", "Math.floor(", "Math.ceil(", "Math.PI", "Arrays.sort(", "Arrays.fill(",
+                "Arrays.toString(", "Arrays.asList(", "Arrays.stream(", "Collections.sort(",
+                "Collections.reverse(", "Collections.max(", "Collections.min(", "List<Integer>",
+                "List<String>", "ArrayList<>", "Map<String, Integer>", "HashMap<>", "TreeMap<>", "HashSet<>",
+                "ArrayDeque<>", "StringBuilder", "java.util.Scanner", "java.util.Arrays", "java.util.*"
+            ],
+            members: [
+                "length", "length(", "size(", "nextInt(", "nextLong(", "nextDouble(", "nextLine(", "next(",
+                "hasNext(", "hasNextInt(", "hasNextLine(", "readLine(", "charAt(", "substring(", "indexOf(",
+                "lastIndexOf(", "contains(", "equals(", "equalsIgnoreCase(", "compareTo(", "startsWith(",
+                "endsWith(", "replace(", "split(", "trim(", "toUpperCase(", "toLowerCase(", "toCharArray(",
+                "isEmpty(", "toString(", "append(", "insert(", "reverse(", "add(", "addAll(", "get(", "set(",
+                "remove(", "clear(", "put(", "getOrDefault(", "containsKey(", "containsValue(", "keySet(",
+                "values(", "entrySet(", "getKey(", "getValue(", "push(", "pop(", "peek(", "offer(", "poll(",
+                "sort(", "stream(", "sum(", "forEach("
+            ]
+        },
+        cpp: {
+            keywords: [
+                "auto", "bool", "break", "case", "catch", "char", "class", "const", "constexpr", "continue",
+                "default", "delete", "do", "double", "else", "enum", "false", "float", "for", "if", "int",
+                "long", "namespace", "new", "nullptr", "operator", "private", "protected", "public", "return",
+                "short", "signed", "sizeof", "static", "struct", "switch", "template", "this", "throw", "true",
+                "try", "typedef", "typename", "unsigned", "using", "virtual", "void", "while"
+            ],
+            globals: [
+                "iostream", "iomanip", "string", "vector", "algorithm", "cmath", "map", "set",
+                "queue", "stack", "using namespace std;", "int main(", "std", "cin", "cout", "cerr", "endl",
+                "getline(", "fixed", "setprecision(", "setw(", "setfill(", "abs(", "max(", "min(", "pow(",
+                "sqrt(", "round(", "floor(", "ceil(", "swap(", "sort(", "reverse(", "find(", "count(",
+                "accumulate(", "max_element(", "min_element(", "lower_bound(", "upper_bound(", "stoi(",
+                "stoll(", "stod(", "to_string(", "isdigit(", "isalpha(", "isalnum(", "isspace(", "isupper(",
+                "islower(", "toupper(", "tolower(", "vector<int>", "vector<string>", "map<string, int>",
+                "map<int, int>", "set<int>", "queue<int>", "stack<int>", "pair<int, int>", "make_pair(",
+                "INT_MAX", "INT_MIN", "LLONG_MAX", "size_t"
+            ],
+            members: [
+                "size(", "length(", "empty(", "push_back(", "pop_back(", "emplace_back(", "begin(", "end(",
+                "rbegin(", "rend(", "front(", "back(", "insert(", "erase(", "clear(", "resize(", "reserve(",
+                "assign(", "at(", "find(", "rfind(", "count(", "substr(", "append(", "replace(", "compare(",
+                "c_str(", "push(", "pop(", "top(", "first", "second", "ignore(", "get(", "fail(", "eof(",
+                "swap("
+            ]
+        },
         python3: {
             keywords: [
                 "False", "None", "True", "and", "as", "assert", "break", "class", "continue", "def", "del",

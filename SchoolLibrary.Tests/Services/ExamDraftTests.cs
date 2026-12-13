@@ -381,4 +381,13 @@ public class ExamDraftTests
         Assert.Equal(1, await context.QuizAttempts.CountAsync(a => a.SubmittedOn == null));
         Assert.NotEqual(s.Attempt.Id, second.Id);
     }
+
+    [Fact]
+    public void Draft_KeepsTheLanguageOfAProgram()
+    {
+        var json = ExamDraft.Serialize(new Dictionary<int, SubmittedAnswer> { [1] = SubmittedAnswer.Program("x", "java") })!;
+
+        Assert.Equal("java", ExamDraft.Parse(json)[1].Language);
+        Assert.Null(ExamDraft.Parse(json.Replace("java", "rust"))[1].Language);
+    }
 }

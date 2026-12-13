@@ -151,7 +151,13 @@ public static class MoodleXmlWriter
     };
 
     /// <summary>The CodeRunner type a code question is written as, by language.</summary>
-    public static string CodeRunnerType(string? language) => language == CodeRunning.CodeLanguages.CSharp ? "csharp_program" : "python3";
+    public static string CodeRunnerType(string? language) => language switch
+    {
+        CodeRunning.CodeLanguages.CSharp => "csharp_program",
+        CodeRunning.CodeLanguages.Java => "java_program",
+        CodeRunning.CodeLanguages.Cpp => "cpp_program",
+        _ => "python3"
+    };
 
     // The CodeRunner fields: the type, scoring and starting code, everything else inherited from the prototype
     // (empty), and the tests (input and expected output only)

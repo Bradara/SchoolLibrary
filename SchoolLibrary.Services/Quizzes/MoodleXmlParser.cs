@@ -51,6 +51,8 @@ public static class MoodleXmlParser
         ["python3"] = CodeRunning.CodeLanguages.Python,
         ["python3_w_input"] = CodeRunning.CodeLanguages.Python,
         ["csharp_program"] = CodeRunning.CodeLanguages.CSharp,
+        ["java_program"] = CodeRunning.CodeLanguages.Java,
+        ["cpp_program"] = CodeRunning.CodeLanguages.Cpp,
     };
 
     /// <summary>

@@ -383,12 +383,12 @@ public class CodeCheckTests
     public async Task Controller_Check_ReturnsTheResultAsJson()
     {
         var checks = new Mock<ICodeCheckService>();
-        checks.Setup(c => c.CheckPracticeAsync(5, 7, "x")).ReturnsAsync(ServiceResult<CodeCheckResult>.Success(
+        checks.Setup(c => c.CheckPracticeAsync(5, 7, "x", "java")).ReturnsAsync(ServiceResult<CodeCheckResult>.Success(
             new CodeCheckResult(CodeGradeStatus.Graded, null, false, true,
                 new[] { new CodeCheckTest(false, true, null, null, null, null, false) }, 10, 0.4m)));
         var controller = new QuizzesController(new Mock<IQuizService>().Object).WithUser(null);
 
-        var json = Json(await controller.CheckCode(5, 7, "x", checks.Object));
+        var json = Json(await controller.CheckCode(5, 7, "x", checks.Object, "java"));
 
         Assert.True(json.GetProperty("ok").GetBoolean());
         Assert.Equal("Graded", json.GetProperty("status").GetString());
@@ -401,9 +401,9 @@ public class CodeCheckTests
     {
         var token = Guid.NewGuid();
         var checks = new Mock<ICodeCheckService>();
-        checks.Setup(c => c.CheckExamAsync(token, 7, "x"))
+        checks.Setup(c => c.CheckExamAsync(token, 7, "x", null))
             .ReturnsAsync(ServiceResult<CodeCheckResult>.Failure(ServiceError.Conflict, "Изпитът вече е предаден."));
-        checks.Setup(c => c.CheckExamAsync(token, 8, "x"))
+        checks.Setup(c => c.CheckExamAsync(token, 8, "x", null))
             .ReturnsAsync(ServiceResult<CodeCheckResult>.Failure(ServiceError.NotFound, "Въпросът не е намерен."));
         var controller = new QuizzesController(new Mock<IQuizService>().Object).WithUser(null);
 

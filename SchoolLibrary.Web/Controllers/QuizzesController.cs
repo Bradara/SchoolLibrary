@@ -68,7 +68,8 @@ namespace SchoolLibrary.Controllers
         // POST: Quizzes/Solve/5 — grade the answers and show the result
         // Answers arrive as answers[questionId] = optionId (one pick), multi[questionId] = optionId, repeated
         // (ticked options), text[questionId] (typed answers), match[questionId][itemOptionId] = answer text
-        // (matching) and code[questionId] (programs, run on the sandbox server); questionIds carries the shown
+        // (matching) and code[questionId] (programs, run on the sandbox server in the
+        // language codeLanguage[questionId]); questionIds carries the shown
         // set (for random draws).
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -77,10 +78,11 @@ namespace SchoolLibrary.Controllers
             [FromForm] Dictionary<int, List<int>>? multi = null, [FromForm] Dictionary<int, string?>? text = null,
             [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
             [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, int>? wrongChecks = null,
+            [FromForm] Dictionary<int, string?>? codeLanguage = null,
             [FromForm] int? lesson = null, [FromServices] ILessonService? lessons = null)
         {
             var result = await _quizzes.GradePracticeAsync(
-                id, questionIds ?? new List<int>(), SubmittedAnswer.FromForm(answers, multi, text, match, code), wrongChecks);
+                id, questionIds ?? new List<int>(), SubmittedAnswer.FromForm(answers, multi, text, match, code, codeLanguage), wrongChecks);
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
@@ -133,15 +135,17 @@ namespace SchoolLibrary.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [EnableRateLimiting(RateLimits.CodeRun)]
-        public async Task<IActionResult> CheckCode(int id, int questionId, string? code, [FromServices] ICodeCheckService checks)
-            => CheckResponse(await checks.CheckPracticeAsync(id, questionId, code));
+        public async Task<IActionResult> CheckCode(int id, int questionId, string? code, [FromServices] ICodeCheckService checks,
+            string? language = null)
+            => CheckResponse(await checks.CheckPracticeAsync(id, questionId, code, language));
 
         // POST: Quizzes/CheckExamCode/{token} — "Провери" during an exam (fetch); the check is stored and counted
         [HttpPost]
         [ValidateAntiForgeryToken]
         [EnableRateLimiting(RateLimits.CodeRun)]
-        public async Task<IActionResult> CheckExamCode(Guid token, int questionId, string? code, [FromServices] ICodeCheckService checks)
-            => CheckResponse(await checks.CheckExamAsync(token, questionId, code));
+        public async Task<IActionResult> CheckExamCode(Guid token, int questionId, string? code, [FromServices] ICodeCheckService checks,
+            string? language = null)
+            => CheckResponse(await checks.CheckExamAsync(token, questionId, code, language));
 
         // The check as JSON for the page's script; a refusal carries its message
         private IActionResult CheckResponse(ServiceResult<CodeCheckResult> result)
@@ -279,9 +283,9 @@ namespace SchoolLibrary.Controllers
         public async Task<IActionResult> Take(Guid token, [FromForm] Dictionary<int, int?>? answers,
             [FromForm] Dictionary<int, List<int>>? multi = null, [FromForm] Dictionary<int, string?>? text = null,
             [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
-            [FromForm] Dictionary<int, string?>? code = null)
+            [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, string?>? codeLanguage = null)
         {
-            var result = await _quizzes.SubmitExamAsync(token, SubmittedAnswer.FromForm(answers, multi, text, match, code));
+            var result = await _quizzes.SubmitExamAsync(token, SubmittedAnswer.FromForm(answers, multi, text, match, code, codeLanguage));
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
@@ -298,9 +302,9 @@ namespace SchoolLibrary.Controllers
         public async Task<IActionResult> SaveDraft(Guid token, [FromForm] Dictionary<int, int?>? answers,
             [FromForm] Dictionary<int, List<int>>? multi = null, [FromForm] Dictionary<int, string?>? text = null,
             [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
-            [FromForm] Dictionary<int, string?>? code = null)
+            [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, string?>? codeLanguage = null)
         {
-            var result = await _quizzes.SaveDraftAsync(token, SubmittedAnswer.FromForm(answers, multi, text, match, code));
+            var result = await _quizzes.SaveDraftAsync(token, SubmittedAnswer.FromForm(answers, multi, text, match, code, codeLanguage));
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();

@@ -36,7 +36,7 @@ public static class QuizGrading
             {
                 var outcome = code != null && code.TryGetValue(question.Id, out var known) ? known : null;
                 var program = outcome?.Code ?? answer.Text;
-                results.Add(new QuestionResult(question, string.IsNullOrEmpty(program) ? SubmittedAnswer.Empty : new SubmittedAnswer(Text: program),
+                results.Add(new QuestionResult(question, string.IsNullOrEmpty(program) ? SubmittedAnswer.Empty : new SubmittedAnswer(Text: program, Language: answer.Language),
                     outcome?.AwardedPoints ?? 0m, outcome?.IsCorrect ?? false)
                 {
                     CodeResults = outcome?.Results,

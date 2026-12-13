@@ -5,15 +5,33 @@ public static class CodeLanguages
 {
     public const string Python = "python3";
     public const string CSharp = "csharp";
+    public const string Java = "java";
+    public const string Cpp = "cpp";
+
+    /// <summary>The language a new question starts with; the student may pick another one.</summary>
+    public const string Default = CSharp;
 
     /// <summary>Language id → name shown in the interface.</summary>
     public static readonly IReadOnlyDictionary<string, string> All = new Dictionary<string, string>
     {
-        [Python] = "Python 3",
         [CSharp] = "C#",
+        [Java] = "Java",
+        [Cpp] = "C++",
+        [Python] = "Python 3",
     };
 
     public static bool IsSupported(string? language) => language is not null && All.ContainsKey(language);
+
+    /// <summary>
+    /// The language a program is run in: the one the student picked, or the question's own when nothing was
+    /// picked or the picked one is not known.
+    /// </summary>
+    public static string? Resolve(string? picked, string? questionLanguage)
+        => IsSupported(picked) ? picked : questionLanguage;
+
+    /// <summary>The name shown for a language id; the id itself when it is not known.</summary>
+    public static string NameOf(string? language)
+        => language is not null && All.TryGetValue(language, out var name) ? name : language ?? string.Empty;
 }
 
 /// <summary>How a run on the sandbox server ended.</summary>
@@ -22,7 +40,7 @@ public enum CodeRunStatus
     /// <summary>The program was built and every input was run; see <see cref="CodeRunResult.Tests"/>.</summary>
     Completed,
 
-    /// <summary>The program did not compile (C#) or has a syntax error (Python); see <see cref="CodeRunResult.Message"/>.</summary>
+    /// <summary>The program did not compile (C#, Java, C++) or has a syntax error (Python); see <see cref="CodeRunResult.Message"/>.</summary>
     CompileError,
 
     /// <summary>The whole run used up its CPU time on the server.</summary>

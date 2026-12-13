@@ -24,7 +24,7 @@ public static class QuizAttemptResults
         var matchTexts = questions.SelectMany(q => q.Options).ToDictionary(o => o.Id, o => o.MatchText);
 
         var answers = attempt.Answers.ToDictionary(a => a.QuestionId, a =>
-            a.ResponseText != null ? SubmittedAnswer.Typed(a.ResponseText)
+            a.ResponseText != null ? SubmittedAnswer.Typed(a.ResponseText) with { Language = a.CodeLanguage }
             : a.Choices.Any(c => c.MatchedOptionId != null) ? SubmittedAnswer.Matched(a.Choices
                 .Where(c => c.MatchedOptionId != null)
                 .ToDictionary(c => c.OptionId, c => matchTexts.GetValueOrDefault(c.MatchedOptionId!.Value)))

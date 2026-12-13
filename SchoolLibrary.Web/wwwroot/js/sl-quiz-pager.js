@@ -45,7 +45,8 @@
         var fields = page.querySelectorAll("input, textarea, select");
         for (var i = 0; i < fields.length; i++) {
             var field = fields[i];
-            if (!field.name || field.disabled || field.type === "hidden") {
+            // The language of a program always has a value: it is not an answer by itself
+            if (!field.name || field.disabled || field.type === "hidden" || field.hasAttribute("data-code-language-select")) {
                 continue;
             }
             if (field.type === "radio" || field.type === "checkbox") {

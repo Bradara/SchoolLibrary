@@ -270,4 +270,56 @@ public class CodeSolvingTests
         Assert.Equal(1, jobe.Requests);
         Assert.NotNull(await gate.EnterAsync(CancellationToken.None)); // the run gave its slot back
     }
+
+    // ---------- The language picked by the student ----------
+
+    private static IReadOnlyDictionary<int, SubmittedAnswer> AnswerIn(Question code, string? language)
+        => SubmittedAnswer.FromForm(null, null, null, null,
+            new Dictionary<int, string?> { [code.Id] = Program }, new Dictionary<int, string?> { [code.Id] = language });
+
+    [Fact]
+    public void Program_KeepsOnlyAKnownLanguage()
+    {
+        Assert.Equal("java", SubmittedAnswer.Program("x", "java").Language);
+        Assert.Null(SubmittedAnswer.Program("x", "rust").Language);
+        Assert.Same(SubmittedAnswer.Empty, SubmittedAnswer.Program(" ", "java"));
+    }
+
+    [Fact]
+    public async Task Practice_RunsInThePickedLanguage()
+    {
+        using var context = TestDbContextFactory.Create();
+        var runner = Runner("5", "-6");
+        var service = Service(context, runner);
+        var (quiz, _, code) = await QuizAsync(service, QuizMode.Practice);
+
+        var result = (await service.GradePracticeAsync(quiz.Id, new[] { code.Id }, AnswerIn(code, "cpp"))).Value!;
+
+        Assert.Equal("cpp", result.Questions.Single().CodeLanguage);
+        runner.Verify(r => r.RunAsync("cpp", Program, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("java", "java")]
+    [InlineData(null, "python3")]
+    public async Task Exam_StoresTheLanguage_AndTheBackgroundCheckUsesIt(string? picked, string expected)
+    {
+        using var context = TestDbContextFactory.Create();
+        var runner = Runner("5", "-6");
+        var grader = new CodeGrader(runner.Object);
+        var service = new QuizService(context, new QuizItemService(context), grader, new CodeGradingSignal());
+        var (quiz, _, code) = await QuizAsync(service, QuizMode.Exam);
+        var attempt = (await service.StartExamAsync(quiz.Code!, "Иван Петров", "5")).Value!;
+
+        await service.SubmitExamAsync(attempt.Token, AnswerIn(code, picked));
+        await new CodeGradingService(context, grader).GradePendingAsync(10);
+
+        context.ChangeTracker.Clear();
+        Assert.Equal(expected, (await context.AttemptAnswers.SingleAsync(a => a.QuestionId == code.Id)).CodeLanguage);
+        Assert.All(await context.AttemptAnswers.Where(a => a.QuestionId != code.Id).ToListAsync(), a => Assert.Null(a.CodeLanguage));
+        runner.Verify(r => r.RunAsync(expected, Program, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+
+        var shown = (await service.GetExamResultAsync(attempt.Token)).Value!;
+        Assert.Equal(expected, shown.Questions.Single(q => q.IsCode).CodeLanguage);
+    }
 }

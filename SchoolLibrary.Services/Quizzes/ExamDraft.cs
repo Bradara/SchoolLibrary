@@ -19,7 +19,8 @@ public static class ExamDraft
         [property: JsonPropertyName("o")] int? OptionId,
         [property: JsonPropertyName("m")] List<int>? OptionIds,
         [property: JsonPropertyName("t")] string? Text,
-        [property: JsonPropertyName("p")] Dictionary<int, string>? Pairs);
+        [property: JsonPropertyName("p")] Dictionary<int, string>? Pairs,
+        [property: JsonPropertyName("l")] string? Language = null);
 
     /// <summary>
     /// The answers given for <paramref name="questionIds"/> (all of them when null), without the unanswered
@@ -39,7 +40,8 @@ public static class ExamDraft
                 answer.OptionId,
                 answer.OptionIds is { Count: > 0 } ids ? ids.Distinct().ToList() : null,
                 string.IsNullOrEmpty(answer.Text) ? null : answer.Text,
-                answer.Pairs is { Count: > 0 } pairs ? pairs.ToDictionary(p => p.Key, p => p.Value) : null);
+                answer.Pairs is { Count: > 0 } pairs ? pairs.ToDictionary(p => p.Key, p => p.Value) : null,
+                answer.Language);
         }
 
         return stored.Count == 0 ? null : JsonSerializer.Serialize(stored, Options);
@@ -77,7 +79,8 @@ public static class ExamDraft
                 answer.OptionId,
                 answer.OptionIds is { Count: > 0 } ids ? ids.Distinct().ToList() : null,
                 string.IsNullOrEmpty(text) ? null : text,
-                answer.Pairs is { Count: > 0 } pairs ? pairs : null);
+                answer.Pairs is { Count: > 0 } pairs ? pairs : null,
+                CodeRunning.CodeLanguages.IsSupported(answer.Language) ? answer.Language : null);
             if (!IsEmpty(parsed))
             {
                 answers[questionId] = parsed;

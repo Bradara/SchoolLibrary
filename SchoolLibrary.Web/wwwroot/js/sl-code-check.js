@@ -152,6 +152,7 @@
         var box = button.closest("[data-code-check]");
         var form = button.closest("form");
         var code = document.getElementById(box.dataset.codeId);
+        var language = document.getElementById(box.dataset.languageId);
         var result = box.querySelector("[data-code-check-result]");
         var counter = box.querySelector("[data-code-check-count]");
         var hidden = box.querySelector("[data-code-check-wrong]");
@@ -161,6 +162,7 @@
         var body = new FormData();
         body.append("questionId", box.dataset.questionId);
         body.append("code", code ? code.value : "");
+        body.append("language", language ? language.value : "");
         body.append("__RequestVerificationToken", token(form));
 
         button.disabled = true;

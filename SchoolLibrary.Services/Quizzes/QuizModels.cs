@@ -37,7 +37,7 @@ public record QuestionInput(string Text, IReadOnlyList<string> Options, int Corr
     public IReadOnlyList<ImportedImage>? Images { get; init; }
 
     /// <summary>
-    /// A code question in <paramref name="language"/> (a <c>CodeLanguages</c> id) whose answer box starts with
+    /// A code question that opens in <paramref name="language"/> (a <c>CodeLanguages</c> id) and whose answer box starts with
     /// <paramref name="preload"/>, checked with <paramref name="tests"/>.
     /// </summary>
     public static QuestionInput CodeQuestion(string text, string language, IReadOnlyList<CodeTestInput> tests,
@@ -156,6 +156,9 @@ public record QuestionResult(Question Question, SubmittedAnswer Answer, decimal 
 
     /// <summary>What the student typed (short answer); null when nothing was typed.</summary>
     public string? TypedText => Answer.Text;
+
+    /// <summary>For a code question: the language the program is written in (picked by the student, or the question's own).</summary>
+    public string? CodeLanguage => CodeRunning.CodeLanguages.Resolve(Answer.Language, Question.CodeLanguage);
 
     /// <summary>The answer picked for a matching item; null when none was picked.</summary>
     public string? PickedMatch(int itemOptionId) => Answer.MatchedPairs.TryGetValue(itemOptionId, out var text) ? text : null;

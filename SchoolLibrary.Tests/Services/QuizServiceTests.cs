@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
@@ -256,6 +257,26 @@ public class QuizServiceTests
 
         Assert.True(result.Succeeded);
         Assert.Null(await service.GetByIdAsync(quiz.Id));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_SolvedQuiz_RemovesItsAttemptsOnly()
+    {
+        // The database refuses to delete an answered question, so the service deletes the attempts itself
+        using var context = TestDbContextFactory.Create();
+        var service = new QuizService(context, new QuizItemService(context));
+        var quiz = (await service.CreateAsync(Practice(), Owner)).Value!;
+        var other = (await service.CreateAsync(Practice(), Owner)).Value!;
+        context.QuizAttempts.AddRange(
+            new QuizAttempt { QuizId = quiz.Id, StudentName = "Иван" },
+            new QuizAttempt { QuizId = other.Id, StudentName = "Мария" });
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var result = await service.DeleteAsync(quiz.Id, Owner, isAdministrator: false);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(other.Id, (await context.QuizAttempts.SingleAsync()).QuizId);
     }
 
     [Fact]

@@ -144,7 +144,9 @@ public class CodeRunnerXmlTests
     [InlineData("multilanguage_csharp", null)]
     [InlineData("multilanguage", null)]
     [InlineData("python2", null)]
-    [InlineData("java_program", null)]
+    [InlineData("java_program", "java")]
+    [InlineData("cpp_program", "cpp")]
+    [InlineData("c_program", null)]
     [InlineData("", null)]
     public void CodeRunnerLanguage_KnowsTheOwnPrototypesByName(string type, string? language)
     {
@@ -305,6 +307,8 @@ public class CodeRunnerXmlTests
     [Theory]
     [InlineData(CodeLanguages.Python, "python3")]
     [InlineData(CodeLanguages.CSharp, "csharp_program")]
+    [InlineData(CodeLanguages.Java, "java_program")]
+    [InlineData(CodeLanguages.Cpp, "cpp_program")]
     public void CodeRunnerType_ByLanguage(string language, string type)
     {
         Assert.Equal(type, MoodleXmlWriter.CodeRunnerType(language));
@@ -313,6 +317,8 @@ public class CodeRunnerXmlTests
     [Theory]
     [InlineData(CodeLanguages.Python)]
     [InlineData(CodeLanguages.CSharp)]
+    [InlineData(CodeLanguages.Java)]
+    [InlineData(CodeLanguages.Cpp)]
     public void Export_ThenImport_GivesTheSameQuestion(string language)
     {
         var original = CodeQuestion(language);

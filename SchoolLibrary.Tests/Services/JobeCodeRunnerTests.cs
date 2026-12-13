@@ -234,6 +234,8 @@ public class JobeCodeRunnerTests
     [Theory]
     [InlineData("python3", true)]
     [InlineData("csharp", true)]
+    [InlineData("java", true)]
+    [InlineData("cpp", true)]
     [InlineData("rust", false)]
     [InlineData(null, false)]
     public void CodeLanguages_IsSupported(string? language, bool expected)

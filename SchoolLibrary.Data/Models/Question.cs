@@ -38,7 +38,8 @@ namespace SchoolLibrary.Data.Models
         [Display(Name = "Условие на задачата")]
         public string? Statement { get; set; }
 
-        /// <summary>For a code question: the language id the program is written in ("python3", "csharp").</summary>
+        /// <summary>For a code question: the language id the answer box opens with ("csharp", "java", "cpp", "python3") and the
+        /// starting code is written in. The student may pick another one (<see cref="AttemptAnswer.CodeLanguage"/>).</summary>
         [MaxLength(20)]
         public string? CodeLanguage { get; set; }
 

@@ -2,7 +2,9 @@
 // Loaded on every page, but CodeMirror itself is fetched only when the page has code on it:
 //   <textarea data-code-editor data-code-language="csharp">  – an editable box; the textarea keeps the value,
 //                                                               so forms and "Провери" read it as before
-//   data-code-language-from="#select-id"                     – the language follows a <select> (question editor)
+//   data-code-language-from="#select-id"                     – the language follows a <select> (question editor, answer box)
+//   data-code-starter, data-code-starter-language             – the teacher's starting code: while the box holds only
+//                                                               that (or nothing), changing the language replaces it
 //   <pre data-code-view data-code-language="python3">         – read-only view of a submitted program
 // Editable boxes get completion hints (sl-code-hints.js), except inside an element with data-code-hints="off"
 // (an exam where the teacher turned them off).
@@ -22,6 +24,8 @@
 
     var modes = {
         csharp: { mode: "text/x-csharp", indentUnit: 4 },
+        java: { mode: "text/x-java", indentUnit: 4 },
+        cpp: { mode: "text/x-c++src", indentUnit: 4 },
         python3: { mode: "text/x-python", indentUnit: 4 }
     };
 
@@ -58,6 +62,16 @@
         var settings = modeFor(language);
         editor.setOption("mode", settings.mode);
         editor.setOption("indentUnit", settings.indentUnit);
+    }
+
+    // The starting code belongs to one language: it leaves the box with another language and comes back with its
+    // own. Anything the student wrote stays as it is
+    function swapStarter(editor, textarea, language) {
+        var starter = (textarea.dataset.codeStarter || "").replace(/\r\n?/g, "\n");
+        var current = editor.getValue();
+        if (starter && (current.trim() === "" || current.trim() === starter.trim())) {
+            editor.setValue(language === textarea.dataset.codeStarterLanguage ? starter : "");
+        }
     }
 
     // Tab indents (or indents the selected lines), Shift+Tab outdents; Esc then Tab leaves the editor,
@@ -166,6 +180,7 @@
         if (languageSource) {
             languageSource.addEventListener("change", function () {
                 applyLanguage(editor, languageSource.value);
+                swapStarter(editor, textarea, languageSource.value);
             });
         }
 

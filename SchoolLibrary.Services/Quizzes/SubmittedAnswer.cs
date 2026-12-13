@@ -5,9 +5,11 @@ namespace SchoolLibrary.Services.Quizzes;
 /// type reads only the fields it needs. Single-choice and true/false questions use <see cref="OptionId"/>,
 /// multiple-choice questions use <see cref="OptionIds"/>, short-answer and numerical questions use
 /// <see cref="Text"/>, matching questions use <see cref="Pairs"/> (item option id → the answer text picked for it).
+/// A program is in <see cref="Text"/> and the language the student picked for it in <see cref="Language"/>
+/// (null = the question's own).
 /// </summary>
 public sealed record SubmittedAnswer(int? OptionId = null, IReadOnlyList<int>? OptionIds = null, string? Text = null,
-    IReadOnlyDictionary<int, string>? Pairs = null)
+    IReadOnlyDictionary<int, string>? Pairs = null, string? Language = null)
 {
     /// <summary>The longest typed answer that is kept; longer text is cut. Programs have their own limit (<see cref="CodeGrader.MaxCodeLength"/>).</summary>
     public const int MaxTextLength = 4000;
@@ -46,8 +48,9 @@ public sealed record SubmittedAnswer(int? OptionId = null, IReadOnlyList<int>? O
     /// <summary>
     /// A program (code question): kept as written except for white space at the end, cut to
     /// <see cref="CodeGrader.MaxCodeLength"/> (the answer box allows no more), or <see cref="Empty"/> when blank.
+    /// An unknown <paramref name="language"/> is dropped, so the question's own applies.
     /// </summary>
-    public static SubmittedAnswer Program(string? code)
+    public static SubmittedAnswer Program(string? code, string? language = null)
     {
         var value = (code ?? string.Empty).TrimEnd();
         if (value.Trim().Length == 0)
@@ -55,7 +58,8 @@ public sealed record SubmittedAnswer(int? OptionId = null, IReadOnlyList<int>? O
             return Empty;
         }
 
-        return new SubmittedAnswer(Text: value.Length > CodeGrader.MaxCodeLength ? value[..CodeGrader.MaxCodeLength] : value);
+        return new SubmittedAnswer(Text: value.Length > CodeGrader.MaxCodeLength ? value[..CodeGrader.MaxCodeLength] : value,
+            Language: CodeRunning.CodeLanguages.IsSupported(language) ? language : null);
     }
 
     /// <summary>
@@ -78,14 +82,15 @@ public sealed record SubmittedAnswer(int? OptionId = null, IReadOnlyList<int>? O
     /// Combines the parts of a submitted quiz form: one picked option per question (<paramref name="choices"/>),
     /// the ticked options of multiple-choice questions (<paramref name="ticked"/>), typed answers
     /// (<paramref name="typed"/>) and the picks of matching questions (<paramref name="matched"/>: question id →
-    /// item option id → answer text) and programs (<paramref name="code"/>). For a question that appears in more
+    /// item option id → answer text) and programs (<paramref name="code"/>, each in
+    /// the language picked in <paramref name="codeLanguages"/>). For a question that appears in more
     /// than one part, the later part wins.
     /// </summary>
     public static IReadOnlyDictionary<int, SubmittedAnswer> FromForm(
         IReadOnlyDictionary<int, int?>? choices, IReadOnlyDictionary<int, List<int>>? ticked,
         IReadOnlyDictionary<int, string?>? typed = null,
         IReadOnlyDictionary<int, Dictionary<int, string?>>? matched = null,
-        IReadOnlyDictionary<int, string?>? code = null)
+        IReadOnlyDictionary<int, string?>? code = null, IReadOnlyDictionary<int, string?>? codeLanguages = null)
     {
         var answers = (choices ?? new Dictionary<int, int?>()).ToDictionary(c => c.Key, c => Choice(c.Value));
         foreach (var (questionId, optionIds) in ticked ?? new Dictionary<int, List<int>>())
@@ -105,7 +110,7 @@ public sealed record SubmittedAnswer(int? OptionId = null, IReadOnlyList<int>? O
 
         foreach (var (questionId, program) in code ?? new Dictionary<int, string?>())
         {
-            answers[questionId] = Program(program);
+            answers[questionId] = Program(program, codeLanguages?.GetValueOrDefault(questionId));
         }
 
         return answers;

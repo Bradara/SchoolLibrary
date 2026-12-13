@@ -325,4 +325,18 @@ public class CodeGraderTests
     {
         Assert.Equal(expected, CodeOutput.ShortenError(error));
     }
+
+    [Theory]
+    [InlineData("java", "java")]
+    [InlineData("cpp", "cpp")]
+    [InlineData("rust", "python3")] // not known: the question's own
+    [InlineData(null, "python3")]
+    public async Task GradeAsync_RunsInThePickedLanguage(string? picked, string expected)
+    {
+        var (grader, runner) = Create(new CodeRunResult(CodeRunStatus.Completed, [Ok("5"), Ok("-6"), Ok("0")]));
+
+        await grader.GradeAsync(CodeQuestion(), Code, picked);
+
+        runner.Verify(r => r.RunAsync(expected, Code, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

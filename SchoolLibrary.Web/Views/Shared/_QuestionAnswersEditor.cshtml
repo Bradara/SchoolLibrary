@@ -152,12 +152,11 @@
         </div>
         <div class="row g-2 mb-2">
             <div class="col-sm-4">
-                <label class="form-label" for="q-code-language">Език</label>
+                <label class="form-label" for="q-code-language">Език по подразбиране</label>
                 <select class="form-select" name="CodeLanguage" id="q-code-language">
-                    <option value="">— изберете —</option>
                     @foreach (var language in CodeLanguages.All)
                     {
-                        <option value="@language.Key" selected="@(Model.CodeLanguage == language.Key)">@language.Value</option>
+                        <option value="@language.Key" selected="@((string.IsNullOrEmpty(Model.CodeLanguage) ? CodeLanguages.Default : Model.CodeLanguage) == language.Key)">@language.Value</option>
                     }
                 </select>
             </div>
@@ -172,7 +171,8 @@
             </div>
         </div>
         <p class="form-text mb-2">
-            Без отметката точките се делят според тежестта на минатите тестове.
+            Ученикът избира сам езика при решаване (@string.Join(", ", CodeLanguages.All.Values)); този е избран в началото
+            и на него е началният код. Без отметката точките се делят според тежестта на минатите тестове.
         </p>
         <div class="mb-3">
             <label class="form-label" for="q-check-penalty">Наказание за грешна проверка (%)</label>

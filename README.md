@@ -70,7 +70,7 @@ Teachers also build **quizzes** from their own **question bank**: open practice 
   | Numerical | types a number (`,` or `.`) | correct within a tolerance (±) |
   | Matching | picks an answer for each item | the share of correct pairs; extra answers can be added as distractors |
   | Description | — | text between the questions (instructions, a passage to read); no points, no number |
-  | Code | writes a program in Python or C# | the program runs on a sandbox server with the input of each test case; a test passes when the output matches; all or nothing, or the share of the passed tests by weight |
+  | Code | writes a program in C#, Java, C++ or Python, picking the language while solving | the program runs on a sandbox server with the input of each test case; a test passes when the output matches; all or nothing, or the share of the passed tests by weight |
 
   Every question has its own points (1–100), and its text (up to 4000 characters) can hold pictures (PNG, JPEG, GIF or WebP up to 2 MB, placed with a `[[img:N]]` marker). The score is the sum of the earned points, partial credit included.
 - **Questions written in Markdown**: a "Formatting" switch in the question forms turns the question text (and the task of a code question) into the same Markdown editor and toolbar as documents, with a live preview from the server: bold text, lists, tables, formulas, code blocks, diagrams, graphs and geometric drawings. The question is shown rendered when it is solved, in the results and in the bank, and as one line of plain text where only text fits (drop-downs, lists). The format is stored with each question, so older questions stay plain text.

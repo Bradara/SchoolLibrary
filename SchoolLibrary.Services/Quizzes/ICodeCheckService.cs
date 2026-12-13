@@ -4,15 +4,15 @@ namespace SchoolLibrary.Services.Quizzes;
 
 /// <summary>
 /// "Провери" on a code question: runs the program before the quiz is submitted and tells the student how the
-/// tests went. In an exam every check is stored and the wrong ones take points off the question later.
+/// tests went. The program runs in the language the student picked (null = the question's own). In an exam every check is stored and the wrong ones take points off the question later.
 /// </summary>
 public interface ICodeCheckService
 {
     /// <summary>Checks a program while practising. Nothing is stored: the page keeps the count of wrong checks.</summary>
-    Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code);
+    Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code, string? language = null);
 
     /// <summary>Checks a program during the exam attempt with <paramref name="token"/> and stores the check.</summary>
-    Task<ServiceResult<CodeCheckResult>> CheckExamAsync(Guid token, int questionId, string? code);
+    Task<ServiceResult<CodeCheckResult>> CheckExamAsync(Guid token, int questionId, string? code, string? language = null);
 }
 
 /// <summary>One test as the student sees it after a check: a hidden test shows only whether it passed.</summary>

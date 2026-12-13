@@ -86,7 +86,7 @@ public class QuizService : IQuizService
                 continue;
             }
 
-            var grade = await _codeGrader.GradeAsync(question, program);
+            var grade = await _codeGrader.GradeAsync(question, program, answer?.Language);
             outcomes[question.Id] = CodePenalty.Apply(grade, question, wrongChecks?.GetValueOrDefault(question.Id) ?? 0);
         }
 
@@ -245,8 +245,12 @@ public class QuizService : IQuizService
             return ServiceResult<Quiz>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
 
-        // Cascade removes the questions, options, attempts and answers; the pictures of the direct
-        // questions are removed here so their stored files can be deleted afterwards
+        // The attempts go first (cascade takes their answers): the database does not delete a question while an
+        // answer refers to it, so leaving both to the quiz's cascade fails for a solved quiz
+        _context.QuizAttempts.RemoveRange(await _context.QuizAttempts.Where(a => a.QuizId == quiz.Id).ToListAsync());
+
+        // Cascade removes the questions and options; the pictures of the direct questions are removed here
+        // so their stored files can be deleted afterwards
         var imageKeys = await QuestionImageFiles.RemoveRowsAsync(_context,
             _context.QuestionImages.Where(i => i.Question.QuizId == quiz.Id));
         _context.Quizzes.Remove(quiz);
@@ -732,6 +736,7 @@ public class QuizService : IQuizService
                 QuestionId = questionResult.Question.Id,
                 SelectedOptionId = questionResult.SelectedOptionId,
                 ResponseText = questionResult.TypedText,
+                CodeLanguage = questionResult.IsCode && questionResult.TypedText != null ? questionResult.CodeLanguage : null,
                 CodeResults = questionResult.CodeResults?.ToJson(),
                 CodeCheckPending = questionResult.CodePending,
                 IsCorrect = questionResult.IsCorrect,

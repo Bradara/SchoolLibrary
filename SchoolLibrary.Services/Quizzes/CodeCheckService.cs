@@ -18,7 +18,7 @@ public class CodeCheckService : ICodeCheckService
         _grader = grader;
     }
 
-    public async Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code)
+    public async Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code, string? language = null)
     {
         var quiz = await _context.Quizzes.AsNoTracking()
             .FirstOrDefaultAsync(q => q.Id == quizId && q.Mode == QuizMode.Practice && q.IsPublished);
@@ -28,13 +28,13 @@ public class CodeCheckService : ICodeCheckService
             return ServiceResult<CodeCheckResult>.Failure(ServiceError.NotFound, "Въпросът не е намерен.");
         }
 
-        var check = await RunAsync(question, code);
+        var check = await RunAsync(question, code, language);
         return check.Error == ServiceError.None
             ? ServiceResult<CodeCheckResult>.Success(check.Result!)
             : ServiceResult<CodeCheckResult>.Failure(check.Error, check.Message!);
     }
 
-    public async Task<ServiceResult<CodeCheckResult>> CheckExamAsync(Guid token, int questionId, string? code)
+    public async Task<ServiceResult<CodeCheckResult>> CheckExamAsync(Guid token, int questionId, string? code, string? language = null)
     {
         var attempt = await _context.QuizAttempts
             .Include(a => a.Questions)
@@ -74,7 +74,7 @@ public class CodeCheckService : ICodeCheckService
                 $"Достигнахте най-многото проверки за този въпрос ({CodePenalty.MaxChecksPerQuestion}).");
         }
 
-        var check = await RunAsync(question, code);
+        var check = await RunAsync(question, code, language);
         if (check.Error != ServiceError.None)
         {
             return ServiceResult<CodeCheckResult>.Failure(check.Error, check.Message!);
@@ -103,7 +103,8 @@ public class CodeCheckService : ICodeCheckService
 
     // Runs the program. An empty one or a missing server is refused; a run the server could not make is returned
     // but not counted. Hidden tests show only whether they passed.
-    private async Task<(CodeCheckResult? Result, ServiceError Error, string? Message)> RunAsync(Question question, string? code)
+    private async Task<(CodeCheckResult? Result, ServiceError Error, string? Message)> RunAsync(Question question, string? code,
+        string? language)
     {
         var program = SubmittedAnswer.Program(code).Text;
         if (string.IsNullOrWhiteSpace(program))
@@ -116,7 +117,7 @@ public class CodeCheckService : ICodeCheckService
             return (null, ServiceError.Conflict, "Проверката на код не е настроена.");
         }
 
-        var grade = await _grader.GradeAsync(question, program);
+        var grade = await _grader.GradeAsync(question, program, language);
         var counted = grade.IsFinal && grade.Status is not (CodeGradeStatus.Unanswered or CodeGradeStatus.TooLong);
         var passed = grade.Status == CodeGradeStatus.Graded && grade.Tests.All(t => t.Passed);
         var tests = grade.Tests
