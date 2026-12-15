@@ -11,6 +11,9 @@ public class PracticeService : IPracticeService
     /// <summary>How many archived runs of one quiz a student keeps; the oldest are removed.</summary>
     public const int MaxArchived = 20;
 
+    /// <summary>The most questions in a run of only the hard ones.</summary>
+    public const int MaxHardQuestions = 20;
+
     private readonly ApplicationDbContext _context;
     private readonly IQuizItemService _items;
     private readonly CodeGrader? _codeGrader;
@@ -124,12 +127,17 @@ public class PracticeService : IPracticeService
         return ServiceResult<QuizResult>.Success(result);
     }
 
-    public async Task<ServiceResult<PracticeRun>> RestartAsync(int quizId, string userId)
+    public async Task<ServiceResult<PracticeRun>> RestartAsync(int quizId, string userId, PracticeKind kind = PracticeKind.Full)
     {
         var quiz = await FindQuizAsync(quizId);
         if (quiz == null)
         {
             return ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
+        }
+
+        if (kind == PracticeKind.HardOnly && (await HistoryAsync(quizId, userId)).Hard.Count == 0)
+        {
+            return ServiceResult<PracticeRun>.Failure(ServiceError.Conflict, "Няма трудни за вас въпроси в това упражнение.");
         }
 
         var current = await CurrentAsync(quizId, userId);
@@ -149,7 +157,7 @@ public class PracticeService : IPracticeService
             await TrimArchiveAsync(quizId, userId);
         }
 
-        return ServiceResult<PracticeRun>.Success(await BuildAsync(await StartAsync(quiz, userId), quiz));
+        return ServiceResult<PracticeRun>.Success(await BuildAsync(await StartAsync(quiz, userId, kind), quiz));
     }
 
     private Task<Quiz?> FindQuizAsync(int quizId)
@@ -170,18 +178,23 @@ public class PracticeService : IPracticeService
                 && s.Quiz.Mode == QuizMode.Practice && s.Quiz.IsPublished);
 
     // A new run with the questions drawn now; a quiz without questions is not stored
-    private async Task<PracticeSession> StartAsync(Quiz quiz, string userId)
+    private async Task<PracticeSession> StartAsync(Quiz quiz, string userId, PracticeKind kind = PracticeKind.Full)
     {
         var seed = Random.Shared.Next();
         var now = DateTime.UtcNow;
         var session = new PracticeSession
         {
-            UserId = userId, QuizId = quiz.Id, Kind = PracticeKind.Full, Seed = seed, StartedOn = now, UpdatedOn = now
+            UserId = userId, QuizId = quiz.Id, Kind = kind, Seed = seed, StartedOn = now, UpdatedOn = now
         };
 
-        foreach (var question in await _items.ResolveAsync(quiz.Id, new Random(seed)))
+        var rng = new Random(seed);
+        var history = await HistoryAsync(quiz.Id, userId);
+        var questionIds = kind == PracticeKind.HardOnly
+            ? QuizShuffle.Shuffle(history.Hard.Order(), rng).Take(MaxHardQuestions)
+            : (await _items.ResolveAsync(quiz.Id, rng, history)).Select(q => q.Id);
+        foreach (var questionId in questionIds)
         {
-            session.Questions.Add(new PracticeAnswer { QuestionId = question.Id, Order = session.Questions.Count + 1 });
+            session.Questions.Add(new PracticeAnswer { QuestionId = questionId, Order = session.Questions.Count + 1 });
         }
 
         if (session.Questions.Count == 0)
@@ -208,6 +221,27 @@ public class PracticeService : IPracticeService
             return other;
         }
     }
+
+    // How the student did on the questions this quiz can serve now (its own, pinned, or in a section it draws
+    // from), in any practice: a bank question solved in another quiz counts as well. Programs that could not be
+    // checked say nothing about the student
+    private async Task<QuestionHistory> HistoryAsync(int quizId, string userId)
+    {
+        var pinned = _context.QuizItems.Where(i => i.QuizId == quizId && i.QuestionId != null).Select(i => i.QuestionId);
+        var sections = _context.QuizItems.Where(i => i.QuizId == quizId && i.SectionId != null).Select(i => i.SectionId);
+        var answers = await _context.PracticeAnswers.AsNoTracking()
+            .Where(a => a.Session.UserId == userId && a.Session.SubmittedOn != null && a.IsAnswered && a.MaxPoints > 0
+                && (a.CodeResults == null || !a.CodeResults.Contains(NotCheckedMark))
+                && (a.Question.QuizId == quizId || pinned.Contains(a.QuestionId) || sections.Contains(a.Question.SectionId)))
+            .OrderBy(a => a.Session.SubmittedOn)
+            .ThenBy(a => a.SessionId)
+            .Select(a => new { a.QuestionId, a.IsCorrect })
+            .ToListAsync();
+        return QuestionHistory.From(answers.Select(a => (a.QuestionId, a.IsCorrect)));
+    }
+
+    // How StoredCodeResults writes the status of a program the server did not run
+    private const string NotCheckedMark = "\"Status\":\"" + nameof(CodeGradeStatus.NotChecked) + "\"";
 
     // Puts the answers to the run's own questions on it. The wrong checks never go down, so a page opened
     // earlier cannot take them back
@@ -264,7 +298,8 @@ public class PracticeService : IPracticeService
         return new PracticeRun(session.Id, quiz, session.Kind, questions, answers,
             session.Questions.Where(q => q.WrongChecks > 0).ToDictionary(q => q.QuestionId, q => q.WrongChecks),
             session.StartedOn, session.UpdatedOn, session.SubmittedOn,
-            session.SubmittedOn == null ? null : StoredResult(session, quiz, questions, answers));
+            session.SubmittedOn == null ? null : StoredResult(session, quiz, questions, answers),
+            session.SubmittedOn == null ? 0 : (await HistoryAsync(quiz.Id, session.UserId)).Hard.Count);
     }
 
     // The result as it was graded: the stored points, also after the teacher edits a question (the right answers

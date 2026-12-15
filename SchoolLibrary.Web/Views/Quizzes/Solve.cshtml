@@ -24,7 +24,13 @@
 
 <partial name="_MessagePartial" />
 
-<h1>@quiz.Title</h1>
+<h1>
+    @quiz.Title
+    @if (run?.Kind == SchoolLibrary.Data.Enums.PracticeKind.HardOnly)
+    {
+        <span class="badge text-bg-warning fs-6 align-middle">Само трудните</span>
+    }
+</h1>
 @if (lessonPath != null)
 {
     <partial name="_LessonPath" model="lessonPath" />

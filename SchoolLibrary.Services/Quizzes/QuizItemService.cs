@@ -193,7 +193,7 @@ public class QuizItemService : IQuizItemService
         return ServiceResult<QuizItem>.Success(item);
     }
 
-    public async Task<IReadOnlyList<Question>> ResolveAsync(int quizId, Random? rng = null)
+    public async Task<IReadOnlyList<Question>> ResolveAsync(int quizId, Random? rng = null, QuestionHistory? history = null)
     {
         rng ??= Random.Shared;
 
@@ -253,11 +253,10 @@ public class QuizItemService : IQuizItemService
                     .ToListAsync();
 
                 // Shuffle and take the requested count (or the whole pool if it is smaller)
-                var picked = pool
-                    .Where(q => !served.Contains(q.Id) && !pinned.Contains(q.Id))
-                    .OrderBy(_ => rng.Next())
-                    .Take(item.PickCount ?? pool.Count)
-                    .ToList();
+                var available = pool.Where(q => !served.Contains(q.Id) && !pinned.Contains(q.Id));
+                var count = item.PickCount ?? pool.Count;
+                var picked = history?.Draw(available, count, rng)
+                    ?? available.OrderBy(_ => rng.Next()).Take(count).ToList();
                 served.UnionWith(picked.Select(q => q.Id));
                 resolved.AddRange(picked);
             }

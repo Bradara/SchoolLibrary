@@ -6,11 +6,12 @@ namespace SchoolLibrary.Services.Quizzes;
 
 /// <summary>
 /// A signed-in student's saved run of a practice quiz: its questions in order (options in the order first shown),
-/// the answers and wrong checks saved so far (question id → value) and, once submitted, the result.
+/// the answers and wrong checks saved so far (question id → value) and, once submitted, the result and how many
+/// questions of the quiz are hard for the student (<paramref name="HardCount"/>; 0 before that).
 /// </summary>
 public record PracticeRun(int SessionId, Quiz Quiz, PracticeKind Kind, IReadOnlyList<Question> Questions,
     IReadOnlyDictionary<int, SubmittedAnswer> Answers, IReadOnlyDictionary<int, int> WrongChecks,
-    DateTime StartedOn, DateTime UpdatedOn, DateTime? SubmittedOn, QuizResult? Result);
+    DateTime StartedOn, DateTime UpdatedOn, DateTime? SubmittedOn, QuizResult? Result, int HardCount = 0);
 
 /// <summary>What became of answers sent to be saved.</summary>
 public enum PracticeSaveState
@@ -49,7 +50,12 @@ public interface IPracticeService
 
     /// <summary>
     /// Archives the current run and starts a new one with a new draw of questions. A run nothing was answered in
-    /// is dropped instead, and only the newest archived runs of the quiz are kept.
+    /// is dropped instead, and only the newest archived runs of the quiz are kept. The random draws of the new run
+    /// prefer the questions that are hard for the student or new to them.
     /// </summary>
-    Task<ServiceResult<PracticeRun>> RestartAsync(int quizId, string userId);
+    /// <param name="kind">
+    /// <see cref="PracticeKind.HardOnly"/> makes a run of only the hard questions of the quiz; refused, with the
+    /// current run untouched, when there are none.
+    /// </param>
+    Task<ServiceResult<PracticeRun>> RestartAsync(int quizId, string userId, PracticeKind kind = PracticeKind.Full);
 }

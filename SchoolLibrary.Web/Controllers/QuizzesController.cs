@@ -160,16 +160,23 @@ namespace SchoolLibrary.Controllers
         }
 
         // POST: Quizzes/Restart/5 — start the practice over with a new draw of questions. A signed-in student's
-        // run goes to their archive.
+        // run goes to their archive; hardOnly gives them only the questions that are hard for them.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Restart(int id, [FromForm] int? lesson = null, [FromServices] IPracticeService? practice = null)
+        public async Task<IActionResult> Restart(int id, [FromForm] int? lesson = null, [FromForm] bool hardOnly = false,
+            [FromServices] IPracticeService? practice = null)
         {
             if (practice != null && CurrentUserId is { } userId)
             {
-                if (!(await practice.RestartAsync(id, userId)).Succeeded)
+                var result = await practice.RestartAsync(id, userId, hardOnly ? PracticeKind.HardOnly : PracticeKind.Full);
+                if (result.Error == ServiceError.NotFound)
                 {
                     return NotFound();
+                }
+
+                if (!result.Succeeded)
+                {
+                    TempData["ErrorMessage"] = result.Message;
                 }
             }
             else

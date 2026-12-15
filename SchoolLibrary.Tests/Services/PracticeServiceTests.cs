@@ -306,6 +306,92 @@ public class PracticeServiceTests : IDisposable
         Assert.Equal(ServiceError.Conflict, (await _service.SubmitAsync(run.SessionId, Student, none)).Error);
     }
 
+    // ---------- hard and new questions ----------
+
+    private async Task<PracticeRun> RestartAsync(int quizId, PracticeKind kind = PracticeKind.Full)
+    {
+        _context.ChangeTracker.Clear();
+        return (await _service.RestartAsync(quizId, Student, kind)).Value!;
+    }
+
+    [Fact]
+    public async Task Restart_DrawsHalfHardQuestions_AndTheRestNeverAnswered()
+    {
+        var quiz = await QuizAsync(4); // of 12
+        var run = await RunAsync(quiz.Id);
+        // Two wrong, one right, one skipped
+        await _service.SubmitAsync(run.SessionId, Student, new Dictionary<int, SubmittedAnswer>
+        {
+            [run.Questions[0].Id] = Wrong(run.Questions[0]), [run.Questions[1].Id] = Wrong(run.Questions[1]),
+            [run.Questions[2].Id] = Right(run.Questions[2])
+        });
+
+        Assert.Equal(2, (await RunAsync(quiz.Id)).HardCount);
+        var next = (await RestartAsync(quiz.Id)).Questions.Select(q => q.Id).ToList();
+
+        Assert.Equal(4, next.Count);
+        Assert.Contains(run.Questions[0].Id, next);
+        Assert.Contains(run.Questions[1].Id, next);
+        Assert.DoesNotContain(run.Questions[2].Id, next); // known; the skipped one may come again, as new
+    }
+
+    [Fact]
+    public async Task Restart_HardOnly_GivesOnlyTheHardQuestions_AlsoWhenTheyArePinned()
+    {
+        var quiz = (await _quizzes.CreateAsync(new QuizInput("Закачени", null, QuizMode.Practice, null), Teacher)).Value!;
+        for (var i = 0; i < 4; i++)
+        {
+            await _quizzes.AddQuestionAsync(quiz.Id, new QuestionInput("В" + i, new[] { "да", "не" }, 0), Teacher, false);
+        }
+        await _quizzes.SetPublishedAsync(quiz.Id, true, Teacher, false);
+        var run = await RunAsync(quiz.Id);
+        var hard = run.Questions[1];
+        await _service.SubmitAsync(run.SessionId, Student,
+            run.Questions.ToDictionary(q => q.Id, q => q.Id == hard.Id ? Wrong(q) : Right(q)));
+
+        // Right once: still hard; right twice in a row: no longer
+        for (var i = 0; i < 2; i++)
+        {
+            var next = await RestartAsync(quiz.Id, PracticeKind.HardOnly);
+            Assert.Equal(PracticeKind.HardOnly, next.Kind);
+            Assert.Equal(hard.Id, Assert.Single(next.Questions).Id);
+            await _service.SubmitAsync(next.SessionId, Student, next.Questions.ToDictionary(q => q.Id, Right));
+        }
+
+        var current = await RunAsync(quiz.Id);
+        Assert.Equal(0, current.HardCount);
+        _context.ChangeTracker.Clear();
+        var refused = await _service.RestartAsync(quiz.Id, Student, PracticeKind.HardOnly);
+        Assert.Equal(ServiceError.Conflict, refused.Error);
+        Assert.Equal(current.SessionId, (await RunAsync(quiz.Id)).SessionId); // left as it was
+        Assert.Equal(4, (await RestartAsync(quiz.Id)).Questions.Count); // the whole practice again
+    }
+
+    [Fact]
+    public async Task HardQuestions_AreThoseOfThisStudent_AndOnlyWhatTheQuizCanServe()
+    {
+        var quiz = await QuizAsync(4);
+        var other = await RunAsync(quiz.Id, "student-2");
+        await _service.SubmitAsync(other.SessionId, "student-2", other.Questions.ToDictionary(q => q.Id, Wrong));
+        var elsewhere = await QuizAsync(4); // a quiz on another section
+        var run = await RunAsync(elsewhere.Id);
+        await _service.SubmitAsync(run.SessionId, Student, run.Questions.ToDictionary(q => q.Id, Wrong));
+        _context.ChangeTracker.Clear();
+
+        Assert.Equal(ServiceError.Conflict, (await _service.RestartAsync(quiz.Id, Student, PracticeKind.HardOnly)).Error);
+        Assert.Equal(4, (await RunAsync(elsewhere.Id)).HardCount);
+    }
+
+    [Fact]
+    public async Task AProgramThatWasNotChecked_IsNotHard()
+    {
+        var (_, quiz, code) = await CodeQuizAsync(new CodeRunResult(CodeRunStatus.Completed, new List<CodeTestOutput>()));
+        var run = await RunAsync(quiz.Id); // _service has no sandbox server
+        await _service.SubmitAsync(run.SessionId, Student, Program(code.Id));
+
+        Assert.Equal(0, (await RunAsync(quiz.Id)).HardCount);
+    }
+
     [Fact]
     public async Task Restart_DropsARunWithoutAnswers()
     {

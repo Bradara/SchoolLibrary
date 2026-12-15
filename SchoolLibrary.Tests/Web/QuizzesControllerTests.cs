@@ -184,11 +184,11 @@ public class QuizzesControllerTests
     [Fact]
     public async Task Restart_SignedIn_ArchivesTheRun_WithoutACookie()
     {
-        _practice.Setup(p => p.RestartAsync(5, "student-1")).ReturnsAsync(ServiceResult<PracticeRun>.Success(Run()));
-        _practice.Setup(p => p.RestartAsync(6, "student-1")).ReturnsAsync(ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Няма."));
+        _practice.Setup(p => p.RestartAsync(5, "student-1", PracticeKind.HardOnly)).ReturnsAsync(ServiceResult<PracticeRun>.Success(Run()));
+        _practice.Setup(p => p.RestartAsync(6, "student-1", PracticeKind.Full)).ReturnsAsync(ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Няма."));
         var controller = SignedIn();
 
-        Assert.IsType<RedirectToActionResult>(await controller.Restart(5, practice: _practice.Object));
+        Assert.IsType<RedirectToActionResult>(await controller.Restart(5, hardOnly: true, practice: _practice.Object));
 
         Assert.Empty(controller.Response.Headers.SetCookie.ToString());
         Assert.IsType<NotFoundResult>(await controller.Restart(6, practice: _practice.Object));

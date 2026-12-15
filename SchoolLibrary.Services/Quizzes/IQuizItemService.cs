@@ -30,7 +30,8 @@ public interface IQuizItemService
     /// <summary>
     /// Resolves the quiz's items into a concrete ordered list of questions (with options): the pinned
     /// questions plus a random draw from each random item. Random items use <paramref name="rng"/>, as do
-    /// the question and option shuffles when the quiz has them switched on.
+    /// the question and option shuffles when the quiz has them switched on. With a student's
+    /// <paramref name="history"/> the draws prefer the questions that are hard for them or new to them.
     /// </summary>
-    Task<IReadOnlyList<Question>> ResolveAsync(int quizId, Random? rng = null);
+    Task<IReadOnlyList<Question>> ResolveAsync(int quizId, Random? rng = null, QuestionHistory? history = null);
 }
