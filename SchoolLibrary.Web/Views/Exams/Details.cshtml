@@ -83,8 +83,9 @@
             </form>
         </div>
 
-        <div class="ms-auto d-flex gap-1">
+        <div class="ms-auto d-flex flex-wrap gap-1">
             <a asp-action="Monitor" asp-route-id="@exam.Id" class="btn btn-sm btn-primary"><i class="bi bi-eye"></i> Наблюдение</a>
+            <a asp-action="Analysis" asp-route-id="@exam.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-bar-chart-line"></i> Анализ</a>
             <a asp-controller="QuizManagement" asp-action="Details" asp-route-id="@exam.QuizId" class="btn btn-sm btn-outline-primary">Тестът</a>
             <form method="post" asp-action="Delete" asp-route-id="@exam.Id" class="d-inline"
                   onsubmit="return confirm('Да изтрия ли изпита и всички решения на учениците? Действието е необратимо.');">

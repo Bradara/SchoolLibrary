@@ -670,4 +670,20 @@ public class ExamsControllerTests
 
         Assert.IsType(expected, await Controller().SubmitAll(3, _monitor.Object));
     }
+
+    // ---------- Analysis ----------
+
+    [Fact]
+    public async Task Analysis_ShowsIt_OrRefuses()
+    {
+        var analysis = new Mock<IExamAnalysisService>();
+        var model = new ExamAnalysis(Exam(), new List<TopicAnalysis>(), new List<QuestionAnalysis>(), new List<StudentAnalysis>(), 0, 0);
+        analysis.Setup(a => a.GetAsync(3, "t1", false)).ReturnsAsync(ServiceResult<ExamAnalysis>.Success(model));
+        analysis.Setup(a => a.GetAsync(4, "t1", false)).ReturnsAsync(Fail<ExamAnalysis>(ServiceError.Forbidden));
+        analysis.Setup(a => a.GetAsync(5, "t1", false)).ReturnsAsync(Fail<ExamAnalysis>(ServiceError.NotFound));
+
+        Assert.Same(model, Assert.IsType<ViewResult>(await Controller().Analysis(3, analysis.Object)).Model);
+        Assert.IsType<ForbidResult>(await Controller().Analysis(4, analysis.Object));
+        Assert.IsType<NotFoundResult>(await Controller().Analysis(5, analysis.Object));
+    }
 }

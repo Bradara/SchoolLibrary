@@ -277,6 +277,18 @@ namespace SchoolLibrary.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // GET: Exams/Analysis/5 — the weak topics, questions and students of the class
+        public async Task<IActionResult> Analysis(int id, [FromServices] IExamAnalysisService analysis)
+        {
+            var result = await analysis.GetAsync(id, CurrentUserId, IsAdministrator);
+            return result.Error switch
+            {
+                ServiceError.NotFound => NotFound(),
+                ServiceError.Forbidden => Forbid(),
+                _ => View(result.Value)
+            };
+        }
+
         // GET: Exams/Attempt/5 — one student's answers
         public async Task<IActionResult> Attempt(int id)
         {

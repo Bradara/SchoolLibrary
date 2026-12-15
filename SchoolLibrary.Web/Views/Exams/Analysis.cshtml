@@ -1,0 +1,187 @@
+@using SchoolLibrary.Services.Exams
+@using SchoolLibrary.Services.Quizzes
+@model ExamAnalysis
+
+@{
+    var exam = Model.Exam;
+    var weak = PointShare.WeakBelowPercent;
+    var tiles = new[]
+    {
+        ("Предадени решения", Model.Students.Count.ToString()),
+        ("Среден резултат", Model.AveragePercent + "%"),
+        ("Слаби теми", Model.Topics.Count(t => t.Result.IsWeak) + " от " + Model.Topics.Count),
+        ("Ученици под " + weak + "%", Model.Students.Count(s => s.Result.IsWeak) + " от " + Model.Students.Count)
+    };
+    ViewData["Title"] = "Анализ — " + exam.Quiz.Title + " — " + exam.SchoolClass.Name;
+
+    string Cell(PointShare result) => result.IsWeak ? "bg-danger-subtle text-danger-emphasis fw-semibold" : "";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
+        <li class="breadcrumb-item"><a asp-action="Index" asp-route-classId="@exam.SchoolClassId">@exam.SchoolClass.Name</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@exam.Quiz.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Анализ</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-1">Анализ: @exam.Quiz.Title</h1>
+<p class="text-body-secondary">Клас <strong>@exam.SchoolClass.Name</strong> · слаб резултат е под @weak% от точките</p>
+
+@if (Model.UnfinishedCount > 0)
+{
+    <div class="alert alert-info py-2">Непредадени решения: @Model.UnfinishedCount. Те не влизат в анализа.</div>
+}
+@if (Model.PendingCode > 0)
+{
+    <div class="alert alert-info py-2">Програми, които още се проверяват: @Model.PendingCode. Те не влизат в анализа — презаредете страницата по-късно.</div>
+}
+
+@if (Model.Students.Count == 0)
+{
+    <div class="alert alert-info">Още няма предадени решения за анализ.</div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        @foreach (var (label, value) in tiles)
+        {
+            <div class="col-6 col-lg-3">
+                <div class="card h-100">
+                    <div class="card-body py-2">
+                        <div class="small text-body-secondary">@label</div>
+                        <div class="fs-3">@value</div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <h2 class="h5">По теми</h2>
+    <p class="small text-body-secondary">Темата е разделът на въпроса в банката. Въпросите, написани направо в теста, са „Без тема“.</p>
+    <div class="table-responsive mb-4">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Тема</th>
+                    <th scope="col">Успеваемост</th>
+                    <th scope="col" class="text-center">Въпроси</th>
+                    <th scope="col" class="text-center">Ученици под @weak%</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var topic in Model.Topics)
+                {
+                    <tr>
+                        <td>
+                            @if (topic.SectionId != null)
+                            {
+                                <a asp-controller="Sections" asp-action="Details" asp-route-id="@topic.SectionId">@topic.Path</a>
+                            }
+                            else
+                            {
+                                @topic.Path
+                            }
+                        </td>
+                        <td style="min-width: 9rem;">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height: .5rem;" aria-hidden="true">
+                                    <div class="progress-bar @(topic.Result.IsWeak ? "bg-danger" : "bg-success")" style="width: @topic.Result.Percent%"></div>
+                                </div>
+                                <span class="fw-semibold text-nowrap">@topic.Result.Percent%</span>
+                                @if (topic.Result.IsWeak)
+                                {
+                                    <span class="badge text-bg-danger">слаба</span>
+                                }
+                            </div>
+                        </td>
+                        <td class="text-center">@topic.Questions</td>
+                        <td class="text-center">@topic.WeakStudents от @topic.Students</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="h5">Ученици по теми</h2>
+    <p class="small text-body-secondary">„—“ значи, че ученикът не е получил въпрос от темата.</p>
+    <div class="table-responsive mb-4">
+        <table class="table table-sm table-bordered align-middle">
+            <thead>
+                <tr>
+                    <th scope="col" class="text-center">№</th>
+                    <th scope="col">Име</th>
+                    <th scope="col" class="text-center">Общо</th>
+                    @foreach (var topic in Model.Topics)
+                    {
+                        <th scope="col" class="text-center small" title="@topic.Path">@topic.Name</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var student in Model.Students)
+                {
+                    <tr>
+                        <td class="text-center">@student.Number</td>
+                        <th scope="row" class="fw-normal"><a asp-action="Attempt" asp-route-id="@student.AttemptId">@student.Name</a></th>
+                        <td class="text-center @Cell(student.Result)">@(student.Result.MaxPoints > 0 ? student.Result.Percent + "%" : "—")</td>
+                        @foreach (var topic in Model.Topics)
+                        {
+                            if (student.Topics.TryGetValue(topic.SectionId ?? 0, out var result))
+                            {
+                                <td class="text-center @Cell(result)" title="@QuizPoints.Format(result.Points) от @QuizPoints.Format(result.MaxPoints) т.">@result.Percent%</td>
+                            }
+                            else
+                            {
+                                <td class="text-center text-body-secondary">—</td>
+                            }
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="h5">По въпроси</h2>
+    <p class="small text-body-secondary">Най-трудните са първи. Под въпроса са най-честите грешки и колко ученици са ги допуснали.</p>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Въпрос</th>
+                    <th scope="col" class="text-center">Успеваемост</th>
+                    <th scope="col" class="text-center">Верни</th>
+                    <th scope="col" class="text-center">Частично</th>
+                    <th scope="col" class="text-center">Грешни</th>
+                    <th scope="col" class="text-center">Без отговор</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Questions)
+                {
+                    <tr>
+                        <td style="min-width: 16rem;">
+                            <div class="text-break">@QuestionSummary.Of(item.Question)</div>
+                            <div class="small text-body-secondary">@item.Topic</div>
+                            @if (item.Mistakes.Count > 0)
+                            {
+                                <ul class="small mb-0 mt-1 ps-3">
+                                    @foreach (var mistake in item.Mistakes)
+                                    {
+                                        <li class="text-break">@mistake.Text <span class="badge text-bg-secondary" title="Брой ученици">@mistake.Count</span></li>
+                                    }
+                                </ul>
+                            }
+                        </td>
+                        <td class="text-center @Cell(item.Result)">@item.Result.Percent%</td>
+                        <td class="text-center">@item.Correct</td>
+                        <td class="text-center">@item.Partial</td>
+                        <td class="text-center">@item.Wrong</td>
+                        <td class="text-center">@item.Skipped</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

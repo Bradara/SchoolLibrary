@@ -57,6 +57,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IExamAssignmentService, ExamAssignmentService>();
         services.AddScoped<IAttemptGradingService, AttemptGradingService>();
         services.AddScoped<IExamMonitorService, ExamMonitorService>();
+        services.AddScoped<IExamAnalysisService, ExamAnalysisService>();
         services.AddScoped<IGradeScaleService, GradeScaleService>();
         services.AddScoped<ICodeGradingService, CodeGradingService>();
         services.AddScoped<ICodeCheckService, CodeCheckService>();
