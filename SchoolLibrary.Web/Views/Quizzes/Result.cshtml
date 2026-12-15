@@ -50,6 +50,10 @@
         <button type="submit" name="hardOnly" value="true" class="btn btn-outline-primary">Само трудните</button>
     }
 </form>
+@if (run != null)
+{
+    <a asp-controller="Practices" asp-action="Index" class="btn btn-link">Моите упражнения</a>
+}
 @if (lessonPath == null)
 {
     <a asp-action="Index" class="btn btn-link">← Към упражненията</a>

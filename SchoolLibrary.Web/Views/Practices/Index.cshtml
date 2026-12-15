@@ -1,0 +1,142 @@
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Common
+@using SchoolLibrary.Services.Quizzes
+@model PagedResult<PracticeQuizItem>
+
+@{
+    ViewData["Title"] = "Моите упражнения";
+}
+
+<partial name="_MessagePartial" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h1><i class="bi bi-clock-history"></i> Моите упражнения <small class="fs-6 text-body-secondary">(@Model.TotalCount)</small></h1>
+    <a asp-controller="Quizzes" asp-action="Index" class="btn btn-outline-primary">Всички упражнения</a>
+</div>
+<p class="text-body-secondary">Виждате ги само вие. За всяко упражнение се пазят текущото и последните @PracticeService.MaxArchived предишни решавания.</p>
+
+@if (Model.TotalCount == 0)
+{
+    <div class="alert alert-info text-center py-5">
+        <p>Още не сте решавали упражнения. Отговорите и резултатите ви ще се пазят тук.</p>
+        <a asp-controller="Quizzes" asp-action="Index" class="btn btn-primary">Към упражненията</a>
+    </div>
+}
+
+@foreach (var item in Model.Items)
+{
+    <section class="card mb-3" data-practice-quiz="@item.QuizId">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div>
+                    <h2 class="h5 mb-1">
+                        @item.Title
+                        @if (!item.IsOpen)
+                        {
+                            <span class="badge text-bg-secondary">вече не е достъпно</span>
+                        }
+                    </h2>
+                    <div class="small text-body-secondary">
+                        @if (item.Unfinished is { } unfinished)
+                        {
+                            <span class="me-3">Започнато: @unfinished.Answered от @unfinished.Questions отговорени</span>
+                        }
+                        @if (item.Last is { } last)
+                        {
+                            <span class="me-3">Последен резултат: <strong class="text-body">@last.Percent%</strong></span>
+                            <span class="me-3">Най-добър: <strong class="text-body">@item.Best!.Percent%</strong></span>
+                        }
+                        @if (item.HardCount > 0)
+                        {
+                            <span>Трудни за вас: <strong class="text-body">@item.HardCount</strong> @(item.HardCount == 1 ? "въпрос" : "въпроса")</span>
+                        }
+                    </div>
+                </div>
+                @if (item.IsOpen)
+                {
+                    @if (item.Unfinished != null)
+                    {
+                        <a asp-controller="Quizzes" asp-action="Solve" asp-route-id="@item.QuizId" class="btn btn-sm btn-primary">Продължи</a>
+                    }
+                    else
+                    {
+                        <form method="post" asp-controller="Quizzes" asp-action="Restart" asp-route-id="@item.QuizId" class="d-flex flex-wrap gap-2">
+                            <button type="submit" class="btn btn-sm btn-primary">Опитай пак</button>
+                            @if (item.HardCount > 0)
+                            {
+                                <button type="submit" name="hardOnly" value="true" class="btn btn-sm btn-outline-primary">Само трудните</button>
+                            }
+                        </form>
+                    }
+                }
+            </div>
+
+            <details class="mt-2">
+                <summary class="small">@item.Runs.Count @(item.Runs.Count == 1 ? "решаване" : "решавания")</summary>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 mt-2">
+                        <thead>
+                            <tr>
+                                <th scope="col">Дата</th>
+                                <th scope="col">Отговорени</th>
+                                <th scope="col">Точки</th>
+                                <th scope="col"><span class="visually-hidden">Преглед</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var run in item.Runs)
+                            {
+                                <tr>
+                                    <td>
+                                        @((run.SubmittedOn ?? run.UpdatedOn).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+                                        @if (run.Kind == PracticeKind.HardOnly)
+                                        {
+                                            <span class="badge text-bg-warning">Само трудните</span>
+                                        }
+                                    </td>
+                                    <td>@run.Answered от @run.Questions</td>
+                                    <td>
+                                        @if (run.IsSubmitted)
+                                        {
+                                            <text>@QuizPoints.Format(run.Score) от @QuizPoints.Format(run.MaxScore) (@run.Percent%)</text>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-body-secondary">@(run.ArchivedOn == null ? "решава се" : "не е предадено")</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (item.IsOpen)
+                                        {
+                                            <a asp-action="Details" asp-route-id="@run.SessionId">@(run.ArchivedOn == null && !run.IsSubmitted ? "Продължи" : "Преглед")</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </div>
+    </section>
+}
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Страници с моите упражнения" class="mt-4">
+        <ul class="pagination justify-content-center flex-wrap">
+            <li class="page-item @(Model.HasPrevious ? "" : "disabled")">
+                <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" aria-label="Предишна"><i class="bi bi-chevron-left"></i></a>
+            </li>
+            @for (var p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Page ? "active" : "")" @(p == Model.Page ? "aria-current=page" : "")>
+                    <a class="page-link" asp-action="Index" asp-route-page="@p">@p</a>
+                </li>
+            }
+            <li class="page-item @(Model.HasNext ? "" : "disabled")">
+                <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" aria-label="Следваща"><i class="bi bi-chevron-right"></i></a>
+            </li>
+        </ul>
+    </nav>
+}

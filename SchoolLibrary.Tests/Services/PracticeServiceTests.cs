@@ -429,4 +429,130 @@ public class PracticeServiceTests : IDisposable
         Assert.Contains(archived, s => s.Id == run.SessionId);
         Assert.Contains(archived, s => s.UserId == "student-2");
     }
+
+    // ---------- the student's own list ----------
+
+    private async Task<PagedResult<PracticeQuizItem>> OwnAsync(string user = Student, int page = 1, int pageSize = 10)
+    {
+        _context.ChangeTracker.Clear();
+        return await _service.GetOwnAsync(user, page, pageSize);
+    }
+
+    [Fact]
+    public async Task Own_ListsTheRunsOfAQuiz_TheNewestFirst_WithTheResults()
+    {
+        var quiz = await QuizAsync();
+        var first = await RunAsync(quiz.Id);
+        await _service.SubmitAsync(first.SessionId, Student, first.Questions.ToDictionary(q => q.Id, Right));
+        var second = await RestartAsync(quiz.Id);
+        await _service.SubmitAsync(second.SessionId, Student, new Dictionary<int, SubmittedAnswer>
+        {
+            [second.Questions[0].Id] = Right(second.Questions[0]), [second.Questions[1].Id] = Wrong(second.Questions[1])
+        });
+        var hard = await RestartAsync(quiz.Id, PracticeKind.HardOnly);
+        await _service.SaveAsync(hard.SessionId, Student, hard.Questions.ToDictionary(q => q.Id, Right));
+
+        var item = Assert.Single((await OwnAsync()).Items);
+
+        Assert.Equal(("Дроби", true, 1), (item.Title, item.IsOpen, item.HardCount));
+        Assert.Equal(new[] { hard.SessionId, second.SessionId, first.SessionId }, item.Runs.Select(r => r.SessionId));
+        Assert.Equal((4, 2, 25), (item.Last!.Questions, item.Last.Answered, item.Last.Percent));
+        Assert.Equal(first.SessionId, item.Best!.SessionId);
+        Assert.Equal((PracticeKind.HardOnly, 1, 1), (item.Unfinished!.Kind, item.Unfinished.Questions, item.Unfinished.Answered));
+    }
+
+    [Fact]
+    public async Task Own_LeavesOutWhatWasOnlyOpened_AndOtherStudents()
+    {
+        var quiz = await QuizAsync();
+        await RunAsync(quiz.Id);
+        var other = await RunAsync(quiz.Id, "student-2");
+        await _service.SubmitAsync(other.SessionId, "student-2", new Dictionary<int, SubmittedAnswer>());
+
+        Assert.Empty((await OwnAsync()).Items);
+        Assert.Single((await OwnAsync("student-2")).Items);
+    }
+
+    [Fact]
+    public async Task Own_PagesByQuiz_TheLatestPractisedFirst_AndClampsThePage()
+    {
+        var ids = new List<int>();
+        foreach (var _ in Enumerable.Range(0, 3))
+        {
+            var run = await RunAsync((await QuizAsync()).Id);
+            await _service.SubmitAsync(run.SessionId, Student, new Dictionary<int, SubmittedAnswer>());
+            ids.Add(run.Quiz.Id);
+        }
+
+        var last = await OwnAsync(page: 9, pageSize: 2);
+
+        Assert.Equal((3, 2), (last.TotalCount, last.Page));
+        Assert.Equal(ids[0], Assert.Single(last.Items).QuizId);
+        Assert.Equal(new[] { ids[2], ids[1] }, (await OwnAsync(page: -1, pageSize: 2)).Items.Select(i => i.QuizId));
+    }
+
+    [Fact]
+    public async Task AQuizTakenDown_StaysListed_ButItsRunsDoNotOpen()
+    {
+        var quiz = await QuizAsync();
+        var run = await RunAsync(quiz.Id);
+        await _service.SubmitAsync(run.SessionId, Student, run.Questions.ToDictionary(q => q.Id, Wrong));
+        await _quizzes.SetPublishedAsync(quiz.Id, false, Teacher, false);
+
+        var item = Assert.Single((await OwnAsync()).Items);
+
+        Assert.Equal((false, 0, 1), (item.IsOpen, item.HardCount, item.Runs.Count));
+        Assert.Equal(ServiceError.NotFound, (await _service.GetRunAsync(run.SessionId, Student)).Error);
+    }
+
+    [Fact]
+    public async Task GetRun_OpensAnArchivedResult_OnlyForItsStudent()
+    {
+        var quiz = await QuizAsync();
+        var run = await RunAsync(quiz.Id);
+        await _service.SubmitAsync(run.SessionId, Student, run.Questions.ToDictionary(q => q.Id, Right));
+        await RestartAsync(quiz.Id);
+        _context.ChangeTracker.Clear();
+
+        var archived = (await _service.GetRunAsync(run.SessionId, Student)).Value!;
+
+        Assert.NotNull(archived.ArchivedOn);
+        Assert.Equal(8m, archived.Result!.Score);
+        Assert.Equal(Shape(run), Shape(archived));
+        Assert.Equal(ServiceError.NotFound, (await _service.GetRunAsync(run.SessionId, "student-2")).Error);
+    }
+
+    [Fact]
+    public async Task GetRun_NeverSubmitted_ShowsTheAnswersOnlyOnceArchived()
+    {
+        var quiz = await QuizAsync();
+        var run = await RunAsync(quiz.Id);
+        var question = run.Questions[0];
+        await _service.SaveAsync(run.SessionId, Student, new Dictionary<int, SubmittedAnswer> { [question.Id] = Right(question) });
+
+        Assert.Null((await _service.GetRunAsync(run.SessionId, Student)).Value!.Result); // still being solved
+
+        await RestartAsync(quiz.Id);
+        _context.ChangeTracker.Clear();
+        var archived = (await _service.GetRunAsync(run.SessionId, Student)).Value!;
+
+        Assert.Null(archived.SubmittedOn);
+        Assert.Equal(question.Id, Assert.Single(archived.Result!.Questions, q => q.IsCorrect).Question.Id);
+        Assert.Equal(1, Assert.Single(Assert.Single((await OwnAsync()).Items).Runs).Answered);
+    }
+
+    [Fact]
+    public async Task GetRun_NeverSubmittedProgram_IsShownWithoutRunningIt()
+    {
+        var (service, quiz, code) = await CodeQuizAsync(CodeRunResult.Failed(CodeRunStatus.Unavailable, "down"));
+        var run = (await service.GetOrStartAsync(quiz.Id, Student)).Value!;
+        await service.SaveAsync(run.SessionId, Student, Program(code.Id));
+        await service.RestartAsync(quiz.Id, Student);
+        _context.ChangeTracker.Clear();
+
+        var shown = Assert.Single((await service.GetRunAsync(run.SessionId, Student)).Value!.Result!.Questions);
+
+        Assert.Equal("print(5)", shown.TypedText);
+        Assert.Null(shown.CodeResults);
+    }
 }

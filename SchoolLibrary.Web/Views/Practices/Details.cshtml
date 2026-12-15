@@ -1,0 +1,36 @@
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Quizzes
+@model PracticeRun
+
+@{
+    ViewData["Title"] = Model.Quiz.Title;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Моите упражнения</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Quiz.Title</li>
+    </ol>
+</nav>
+
+<h1>
+    @Model.Quiz.Title
+    @if (Model.Kind == PracticeKind.HardOnly)
+    {
+        <span class="badge text-bg-warning fs-6 align-middle">Само трудните</span>
+    }
+</h1>
+<p class="text-body-secondary">Предишно решаване от @((Model.SubmittedOn ?? Model.UpdatedOn).ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</p>
+
+@if (Model.SubmittedOn != null)
+{
+    <partial name="~/Views/Quizzes/_GradeSummary.cshtml" model="Model.Result" />
+}
+else
+{
+    <div class="alert alert-secondary">Това решаване не е предадено и няма резултат. Програмите в него не са проверени.</div>
+}
+
+<partial name="_ExamAnswers" model="Model.Result" view-data='new ViewDataDictionary(ViewData) { ["ChosenLabel"] = "вашият отговор" }' />
+
+<a asp-action="Index" class="btn btn-link px-0">← Към моите упражнения</a>

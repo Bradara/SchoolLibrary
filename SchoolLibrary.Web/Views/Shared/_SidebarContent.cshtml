@@ -32,7 +32,7 @@
         @{
             var onPractice = area == null && controller == "Quizzes" && (action == "Index" || action == "Solve" || action == "Result");
             var resourcesActive = onResources || Active("Favorites") != "" || Active("Discovery") != "";
-            var quizzesActive = onPractice || Active("QuizManagement") != "" || Active("Sections") != "" || Active("Exams") != "" || Active("GradeScales") != "";
+            var quizzesActive = onPractice || Active("Practices") != "" || Active("QuizManagement") != "" || Active("Sections") != "" || Active("Exams") != "" || Active("GradeScales") != "";
             var authenticated = User.Identity?.IsAuthenticated == true;
             var menuDirection = compact ? "dropend" : "dropdown";
             string Item(bool on) => on ? "dropdown-item active" : "dropdown-item";
@@ -75,6 +75,7 @@
                 </button>
                 <ul class="dropdown-menu">
                     <li><a class="@Item(onPractice)" asp-area="" asp-controller="Quizzes" asp-action="Index"><i class="bi bi-card-checklist"></i> Упражнения</a></li>
+                    <li><a class="@Item(Active("Practices") != "")" asp-area="" asp-controller="Practices" asp-action="Index"><i class="bi bi-clock-history"></i> Моите упражнения</a></li>
                     @if (User.CanAddResources())
                     {
                         <li><a class="@Item(Active("QuizManagement") != "")" asp-area="" asp-controller="QuizManagement" asp-action="Index"><i class="bi bi-ui-checks-grid"></i> Моите тестове</a></li>

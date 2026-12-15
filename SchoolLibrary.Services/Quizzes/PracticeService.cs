@@ -14,6 +14,8 @@ public class PracticeService : IPracticeService
     /// <summary>The most questions in a run of only the hard ones.</summary>
     public const int MaxHardQuestions = 20;
 
+    private const int MaxPageSize = 50;
+
     private readonly ApplicationDbContext _context;
     private readonly IQuizItemService _items;
     private readonly CodeGrader? _codeGrader;
@@ -160,6 +162,73 @@ public class PracticeService : IPracticeService
         return ServiceResult<PracticeRun>.Success(await BuildAsync(await StartAsync(quiz, userId, kind), quiz));
     }
 
+    public async Task<PagedResult<PracticeQuizItem>> GetOwnAsync(string userId, int page, int pageSize = 10)
+    {
+        // Submitted without an answer still counts as solved; opened and left does not
+        var own = _context.PracticeSessions.AsNoTracking()
+            .Where(s => s.UserId == userId && (s.SubmittedOn != null || s.Answers != null));
+        var quizzes = own.GroupBy(s => s.QuizId).Select(g => new { QuizId = g.Key, Last = g.Max(s => s.UpdatedOn) });
+
+        var totalCount = await quizzes.CountAsync();
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        page = Math.Clamp(page, 1, Math.Max((int)Math.Ceiling(totalCount / (double)pageSize), 1));
+        var ids = await quizzes
+            .OrderByDescending(q => q.Last)
+            .ThenBy(q => q.QuizId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(q => q.QuizId)
+            .ToListAsync();
+
+        var rows = await own
+            .Where(s => ids.Contains(s.QuizId))
+            .OrderByDescending(s => s.StartedOn)
+            .ThenByDescending(s => s.Id)
+            .Select(s => new
+            {
+                Session = s,
+                s.Quiz.Title,
+                IsOpen = s.Quiz.IsPublished && s.Quiz.Mode == QuizMode.Practice,
+                Questions = s.Questions.Count(q => q.Question.Type != QuestionType.Description),
+                Answered = s.Questions.Count(q => q.IsAnswered)
+            })
+            .ToListAsync();
+
+        var items = new List<PracticeQuizItem>();
+        foreach (var id in ids)
+        {
+            var runs = rows.Where(r => r.Session.QuizId == id).ToList();
+            var isOpen = runs[0].IsOpen;
+            var hard = isOpen ? (await HistoryAsync(id, userId)).Hard.Count : 0;
+            items.Add(new PracticeQuizItem(id, runs[0].Title, isOpen, hard, runs.Select(r => new PracticeRunItem(
+                r.Session.Id, r.Session.Kind, r.Session.StartedOn, r.Session.UpdatedOn, r.Session.SubmittedOn, r.Session.ArchivedOn,
+                // The rows say what is answered only once the run is graded
+                r.Questions, r.Session.SubmittedOn != null ? r.Answered : ExamDraft.Parse(r.Session.Answers).Count,
+                r.Session.Score, r.Session.MaxScore)).ToList()));
+        }
+
+        return new PagedResult<PracticeQuizItem>(items, totalCount, page, pageSize);
+    }
+
+    public async Task<ServiceResult<PracticeRun>> GetRunAsync(int sessionId, string userId)
+    {
+        var session = await FindOwnAsync(sessionId, userId);
+        if (session == null)
+        {
+            return ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
+        }
+
+        var run = await BuildAsync(session, session.Quiz);
+        if (run.Result == null && run.ArchivedOn != null)
+        {
+            var code = run.Questions.Where(q => q.Type == QuestionType.Code).ToDictionary(q => q.Id,
+                q => new CodeOutcome(run.Answers.GetValueOrDefault(q.Id)?.Text ?? string.Empty, 0, false, null));
+            run = run with { Result = QuizGrading.Grade(session.Quiz, run.Questions, run.Answers, code) };
+        }
+
+        return ServiceResult<PracticeRun>.Success(run);
+    }
+
     private Task<Quiz?> FindQuizAsync(int quizId)
         => _context.Quizzes.AsNoTracking()
             .FirstOrDefaultAsync(q => q.Id == quizId && q.Mode == QuizMode.Practice && q.IsPublished);
@@ -299,7 +368,8 @@ public class PracticeService : IPracticeService
             session.Questions.Where(q => q.WrongChecks > 0).ToDictionary(q => q.QuestionId, q => q.WrongChecks),
             session.StartedOn, session.UpdatedOn, session.SubmittedOn,
             session.SubmittedOn == null ? null : StoredResult(session, quiz, questions, answers),
-            session.SubmittedOn == null ? 0 : (await HistoryAsync(quiz.Id, session.UserId)).Hard.Count);
+            session.SubmittedOn == null ? 0 : (await HistoryAsync(quiz.Id, session.UserId)).Hard.Count,
+            session.ArchivedOn);
     }
 
     // The result as it was graded: the stored points, also after the teacher edits a question (the right answers

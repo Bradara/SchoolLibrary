@@ -8,8 +8,12 @@
 
 <partial name="_MessagePartial" />
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <h1><i class="bi bi-card-checklist"></i> Упражнения <small class="fs-6 text-body-secondary">(@Model.TotalCount)</small></h1>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a asp-controller="Practices" asp-action="Index" class="btn btn-outline-primary"><i class="bi bi-clock-history"></i> Моите упражнения</a>
+    }
 </div>
 
 @if (Model.TotalCount == 0)
