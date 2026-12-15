@@ -53,21 +53,18 @@ namespace SchoolLibrary.Controllers
         }
 
         // GET: Quizzes/Solve/5?lesson=3 — the questions to answer (with the lesson's path when opened from a lesson).
-        // The browser keeps its draw, so coming back shows the same questions until "Опитай пак".
+        // The browser keeps its draw, so coming back shows the same questions until the practice is started over.
         public async Task<IActionResult> Solve(int id, int? lesson = null, [FromServices] ILessonService? lessons = null)
         {
-            var known = PracticeSeedCookie.Read(Request, id);
-            var seed = known ?? Random.Shared.Next();
+            var seed = PracticeSeedCookie.Read(Request, id) ?? Random.Shared.Next();
             var result = await _quizzes.GetPracticeSetAsync(id, seed);
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
             }
 
-            if (known == null)
-            {
-                PracticeSeedCookie.Remember(HttpContext, id, seed);
-            }
+            // Written on every visit, so the draw lasts as long as the answers kept in the browser
+            PracticeSeedCookie.Remember(HttpContext, id, seed);
 
             await SetLessonPathAsync(id, lesson, lessons);
             return View(result.Value);

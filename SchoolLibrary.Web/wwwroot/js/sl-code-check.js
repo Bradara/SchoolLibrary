@@ -191,6 +191,8 @@
                     counter.textContent = "Грешни проверки: " + wrong;
                     if (hidden) {
                         hidden.value = String(wrong);
+                        // A value set by a script raises no event; the stored answers follow it
+                        hidden.dispatchEvent(new Event("input", { bubbles: true }));
                     }
                 }
 

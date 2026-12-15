@@ -81,7 +81,7 @@ public class QuizzesControllerTests
         Assert.IsType<ViewResult>(await controller.Solve(5));
 
         _service.Verify(s => s.GetPracticeSetAsync(5, 42), Times.Once);
-        Assert.Empty(controller.Response.Headers.SetCookie.ToString());
+        Assert.StartsWith($"{PracticeSeedCookie.Name}=5-42;", controller.Response.Headers.SetCookie.ToString()); // renewed
     }
 
     [Fact]

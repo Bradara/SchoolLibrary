@@ -12,6 +12,12 @@ services:
     # keeps the heap below it (75% by default), and a runaway app is restarted alone instead of the kernel
     # killing whatever is biggest on the host.
     mem_limit: 2g
+    # Docker keeps container logs without a limit by default; rotate them so they cannot fill the disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     env_file: .env                      # ConnectionStrings__DefaultConnection lives here
     environment:
       ASPNETCORE_ENVIRONMENT: Production

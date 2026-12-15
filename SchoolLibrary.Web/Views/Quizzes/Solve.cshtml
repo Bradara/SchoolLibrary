@@ -1,3 +1,4 @@
+@using SchoolLibrary.Extensions
 @using SchoolLibrary.Services.Quizzes
 @model PracticeSet
 
@@ -9,6 +10,7 @@
     ViewData["CodeCheckUrl"] = Url.Action("CheckCode", new { id = quiz.Id });
     ViewData["CodeCheckMode"] = "practice";
     var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
+    var storageKey = PracticeStorage.KeyFor(quiz.Id, User);
 }
 
 <partial name="_QuizBreadcrumb" model="lessonPath" view-data='new ViewDataDictionary(ViewData) { ["QuizTitle"] = quiz.Title }' />
@@ -32,7 +34,22 @@
 }
 else
 {
-    <form method="post" asp-action="Solve" asp-route-id="@quiz.Id">
+    @* Shown by sl-practice-store.js, which keeps the answers in the browser *@
+    <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2 small" data-practice-bar hidden>
+        <span class="me-auto" data-practice-text role="status"></span>
+        <button type="submit" form="sl-practice-form" class="btn btn-sm btn-primary" data-practice-result hidden>Виж резултата</button>
+        <form method="post" asp-action="Restart" asp-route-id="@quiz.Id" data-practice-restart="@storageKey">
+            @if (lessonPath != null)
+            {
+                <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
+            }
+            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Започни отначало
+            </button>
+        </form>
+    </div>
+
+    <form method="post" asp-action="Solve" asp-route-id="@quiz.Id" id="sl-practice-form" data-practice-store="@storageKey">
         @if (lessonPath != null)
         {
             <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
@@ -64,6 +81,8 @@ else
 <partial name="_LessonPathFooter" model="lessonPath" />
 
 @section Scripts {
+    @* Before the pager, which marks the answered questions *@
+    <script src="~/js/sl-practice-store.js" asp-append-version="true"></script>
     <script src="~/js/sl-code-check.js" asp-append-version="true"></script>
     <script src="~/js/sl-quiz-pager.js" asp-append-version="true"></script>
 }

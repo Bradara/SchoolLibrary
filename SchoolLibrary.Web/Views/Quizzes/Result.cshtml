@@ -24,7 +24,7 @@
 
 <partial name="_ExamAnswers" model="Model" view-data='new ViewDataDictionary(ViewData) { ["ChosenLabel"] = "вашият отговор" }' />
 
-<form method="post" asp-action="Restart" asp-route-id="@Model.Quiz.Id" class="d-inline">
+<form method="post" asp-action="Restart" asp-route-id="@Model.Quiz.Id" class="d-inline" data-practice-restart="@SchoolLibrary.Extensions.PracticeStorage.KeyFor(Model.Quiz.Id, User)">
     @if (lessonId != null)
     {
         <input type="hidden" name="lesson" value="@lessonId" />
@@ -39,3 +39,7 @@
 </div>
 
 <partial name="_LessonPathFooter" model="lessonPath" />
+
+@section Scripts {
+    <script src="~/js/sl-practice-store.js" asp-append-version="true"></script>
+}

@@ -54,7 +54,9 @@
                     return true;
                 }
             } else if (field.tagName === "TEXTAREA" && field.hasAttribute("data-code-editor")) {
-                if (field.value.trim() !== "" && field.value !== field.defaultValue) {
+                // Compared with the teacher's starting code: a program saved earlier is the box's first value
+                var starter = (field.dataset.codeStarter || "").replace(/\r\n?/g, "\n").trim();
+                if (field.value.trim() !== "" && field.value.trim() !== starter) {
                     return true;
                 }
             } else if (field.value.trim() !== "") {
