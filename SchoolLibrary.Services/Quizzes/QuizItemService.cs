@@ -216,10 +216,21 @@ public class QuizItemService : IQuizItemService
             .ThenBy(i => i.Id)
             .ToListAsync();
 
+        // A question is served once, even when it is pinned twice, or pinned and also in a section drawn from:
+        // answers are kept by question, so a repeated one could not be graded. Pinned questions are left out of
+        // every draw, whatever the order of the items
+        var served = resolved.Select(q => q.Id).ToHashSet();
+        var pinned = items.Where(i => i.Kind == QuizItemKind.FixedQuestion).Select(i => i.QuestionId).ToHashSet();
+
         foreach (var item in items)
         {
             if (item.Kind == QuizItemKind.FixedQuestion && item.QuestionId != null)
             {
+                if (!served.Add(item.QuestionId.Value))
+                {
+                    continue;
+                }
+
                 var question = await _context.Questions
                     .AsNoTracking()
                     .Include(q => q.Options.OrderBy(o => o.Order).ThenBy(o => o.Id))
@@ -243,8 +254,11 @@ public class QuizItemService : IQuizItemService
 
                 // Shuffle and take the requested count (or the whole pool if it is smaller)
                 var picked = pool
+                    .Where(q => !served.Contains(q.Id) && !pinned.Contains(q.Id))
                     .OrderBy(_ => rng.Next())
-                    .Take(item.PickCount ?? pool.Count);
+                    .Take(item.PickCount ?? pool.Count)
+                    .ToList();
+                served.UnionWith(picked.Select(q => q.Id));
                 resolved.AddRange(picked);
             }
         }

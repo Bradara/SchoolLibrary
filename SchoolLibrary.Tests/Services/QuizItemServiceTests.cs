@@ -348,6 +348,41 @@ public class QuizItemServiceTests
         Assert.Equal(pinnedId, resolved[0].Id); // the fixed item comes first
     }
 
+    [Fact]
+    public async Task ResolveAsync_ServesAQuestionOnce_WhenItIsPinnedTwice()
+    {
+        using var context = TestDbContextFactory.Create();
+        var service = new QuizItemService(context);
+        var quiz = await QuizAsync(context);
+        await SectionWithQuestionsAsync(context, 1);
+        var id = context.Questions.First().Id;
+        await service.AddFixedQuestionAsync(quiz.Id, id, Owner, false);
+        await service.AddFixedQuestionAsync(quiz.Id, id, Owner, false);
+
+        Assert.Equal(id, Assert.Single(await service.ResolveAsync(quiz.Id)).Id);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_ServesAQuestionOnce_WhenDrawsOverlapWithEachOtherAndWithAPinnedQuestion()
+    {
+        using var context = TestDbContextFactory.Create();
+        var service = new QuizItemService(context);
+        var quiz = await QuizAsync(context);
+        var section = await SectionWithQuestionsAsync(context, 6);
+        var pinnedId = context.Questions.First().Id;
+        await service.AddRandomSectionAsync(quiz.Id, section.Id, 3, Owner, false);
+        await service.AddFixedQuestionAsync(quiz.Id, pinnedId, Owner, false); // after the draw, still left out of it
+        await service.AddRandomSectionAsync(quiz.Id, section.Id, 3, Owner, false);
+
+        for (var seed = 0; seed < 10; seed++)
+        {
+            var ids = (await service.ResolveAsync(quiz.Id, new Random(seed))).Select(q => q.Id).ToList();
+
+            Assert.Equal(6, ids.Count); // 3 + the pinned one + the 2 that are left
+            Assert.Equal(6, ids.Distinct().Count());
+        }
+    }
+
     // ---------- ResolveAsync: shuffling ----------
 
     private static async Task<Quiz> QuizWithPinnedQuestionsAsync(ApplicationDbContext context, QuizItemService service,
