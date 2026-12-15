@@ -75,7 +75,7 @@ public class LessonPathTests
     [Fact]
     public async Task Solve_FromALesson_ShowsItsPath_AndNotForAQuizOutsideIt()
     {
-        _quizzes.Setup(s => s.GetPracticeSetAsync(It.IsAny<int>()))
+        _quizzes.Setup(s => s.GetPracticeSetAsync(It.IsAny<int>(), It.IsAny<int?>()))
             .ReturnsAsync(ServiceResult<PracticeSet>.Success(new PracticeSet(new Quiz { Id = 20 }, new List<Question>())));
         _lessons.Setup(l => l.GetPathAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(Path());
 

@@ -303,6 +303,37 @@ public class QuizSolvingTests
         Assert.Equal(2, set.Questions.Count);
     }
 
+    [Fact]
+    public async Task GetPracticeSetAsync_WithASeed_RepeatsTheDrawAndTheOrder()
+    {
+        using var context = TestDbContextFactory.Create();
+        var service = new QuizService(context, new QuizItemService(context));
+        var quiz = (await service.CreateAsync(new QuizInput("Упражнение", null, QuizMode.Practice, null), Owner)).Value!;
+        var section = new Section { Name = "Раздел", OwnerId = Owner, CreatedOn = DateTime.UtcNow };
+        context.Sections.Add(section);
+        await context.SaveChangesAsync();
+        for (var i = 1; i <= 20; i++)
+        {
+            context.Questions.Add(new Question
+            {
+                SectionId = section.Id,
+                Text = "Банка " + i,
+                Options = Enumerable.Range(1, 5).Select(o => new AnswerOption { Text = "О" + o, IsCorrect = o == 1, Order = o }).ToList()
+            });
+        }
+        await context.SaveChangesAsync();
+        await new QuizItemService(context).AddRandomSectionAsync(quiz.Id, section.Id, 8, Owner, false);
+        await service.SetPublishedAsync(quiz.Id, true, Owner, false);
+
+        async Task<string> DrawAsync(int seed) => string.Join(";", (await service.GetPracticeSetAsync(quiz.Id, seed)).Value!.Questions
+            .Select(q => $"{q.Id}:{string.Join(",", q.Options.Select(o => o.Id))}"));
+
+        var first = await DrawAsync(42);
+
+        Assert.Equal(first, await DrawAsync(42));
+        Assert.NotEqual(first, await DrawAsync(43));
+    }
+
     // ---------- Service: browsing practice quizzes ----------
 
     [Fact]

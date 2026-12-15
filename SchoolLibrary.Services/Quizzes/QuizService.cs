@@ -443,7 +443,7 @@ public class QuizService : IQuizService
         return new PagedResult<QuizListItem>(items, totalCount, page, pageSize);
     }
 
-    public async Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id)
+    public async Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id, int? seed = null)
     {
         var quiz = await _context.Quizzes.AsNoTracking()
             .FirstOrDefaultAsync(q => q.Id == id && q.Mode == QuizMode.Practice && q.IsPublished);
@@ -452,8 +452,8 @@ public class QuizService : IQuizService
             return ServiceResult<PracticeSet>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
         }
 
-        // Resolve the items into this run's questions (random draws vary each time practice is opened)
-        var questions = await _items.ResolveAsync(id);
+        // Resolve the items into this run's questions (random draws repeat only for the same seed)
+        var questions = await _items.ResolveAsync(id, seed is int value ? new Random(value) : null);
         return ServiceResult<PracticeSet>.Success(new PracticeSet(quiz, questions));
     }
 

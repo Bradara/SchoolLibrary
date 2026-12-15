@@ -52,13 +52,21 @@ namespace SchoolLibrary.Controllers
             return File(image.Content, image.ContentType);
         }
 
-        // GET: Quizzes/Solve/5?lesson=3 — the questions to answer (with the lesson's path when opened from a lesson)
+        // GET: Quizzes/Solve/5?lesson=3 — the questions to answer (with the lesson's path when opened from a lesson).
+        // The browser keeps its draw, so coming back shows the same questions until "Опитай пак".
         public async Task<IActionResult> Solve(int id, int? lesson = null, [FromServices] ILessonService? lessons = null)
         {
-            var result = await _quizzes.GetPracticeSetAsync(id);
+            var known = PracticeSeedCookie.Read(Request, id);
+            var seed = known ?? Random.Shared.Next();
+            var result = await _quizzes.GetPracticeSetAsync(id, seed);
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
+            }
+
+            if (known == null)
+            {
+                PracticeSeedCookie.Remember(HttpContext, id, seed);
             }
 
             await SetLessonPathAsync(id, lesson, lessons);
@@ -90,6 +98,15 @@ namespace SchoolLibrary.Controllers
 
             await SetLessonPathAsync(id, lesson, lessons);
             return View("Result", result.Value);
+        }
+
+        // POST: Quizzes/Restart/5 — start the practice over with a new draw of questions
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Restart(int id, [FromForm] int? lesson = null)
+        {
+            PracticeSeedCookie.Remember(HttpContext, id, Random.Shared.Next());
+            return RedirectToAction(nameof(Solve), new { id, lesson });
         }
 
         // The lesson's path bar for a practice quiz opened from a lesson, only if the quiz is a step of it

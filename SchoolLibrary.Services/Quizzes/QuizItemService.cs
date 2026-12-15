@@ -197,19 +197,23 @@ public class QuizItemService : IQuizItemService
     {
         rng ??= Random.Shared;
 
+        // Every list is fully ordered (the id breaks ties), so a seeded rng always gives the same result
+
         // Questions attached directly to the quiz come first, then the bank items
         var resolved = await _context.Questions
             .AsNoTracking()
             .Where(q => q.QuizId == quizId)
             .OrderBy(q => q.Order)
-            .Include(q => q.Options.OrderBy(o => o.Order))
-                    .Include(q => q.TestCases.OrderBy(t => t.Order))
+            .ThenBy(q => q.Id)
+            .Include(q => q.Options.OrderBy(o => o.Order).ThenBy(o => o.Id))
+            .Include(q => q.TestCases.OrderBy(t => t.Order))
             .ToListAsync();
 
         var items = await _context.QuizItems
             .AsNoTracking()
             .Where(i => i.QuizId == quizId)
             .OrderBy(i => i.Order)
+            .ThenBy(i => i.Id)
             .ToListAsync();
 
         foreach (var item in items)
@@ -218,7 +222,7 @@ public class QuizItemService : IQuizItemService
             {
                 var question = await _context.Questions
                     .AsNoTracking()
-                    .Include(q => q.Options.OrderBy(o => o.Order))
+                    .Include(q => q.Options.OrderBy(o => o.Order).ThenBy(o => o.Id))
                     .Include(q => q.TestCases.OrderBy(t => t.Order))
                     .FirstOrDefaultAsync(q => q.Id == item.QuestionId);
                 if (question != null)
@@ -232,7 +236,8 @@ public class QuizItemService : IQuizItemService
                 var pool = await _context.Questions
                     .AsNoTracking()
                     .Where(q => q.SectionId == item.SectionId && q.Type != QuestionType.Description)
-                    .Include(q => q.Options.OrderBy(o => o.Order))
+                    .OrderBy(q => q.Id)
+                    .Include(q => q.Options.OrderBy(o => o.Order).ThenBy(o => o.Id))
                     .Include(q => q.TestCases.OrderBy(t => t.Order))
                     .ToListAsync();
 

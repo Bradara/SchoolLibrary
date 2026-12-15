@@ -47,7 +47,11 @@ public interface IQuizService
     /// A published practice quiz with its questions resolved for this run (random draws fixed). Fails
     /// when the quiz is missing, an exam, or unpublished.
     /// </summary>
-    Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id);
+    /// <param name="seed">
+    /// The same seed gives the same questions in the same order while the quiz is not edited, so a student can
+    /// come back to a practice; null draws anew.
+    /// </param>
+    Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id, int? seed = null);
 
     /// <summary>
     /// Grades answers to a published practice quiz against the questions the student was shown (carried

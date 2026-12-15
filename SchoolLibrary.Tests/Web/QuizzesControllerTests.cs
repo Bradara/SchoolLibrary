@@ -39,7 +39,7 @@ public class QuizzesControllerTests
     public async Task Solve_Get_ReturnsThePracticeSet()
     {
         var set = new PracticeSet(new Quiz { Id = 5, Title = "Дроби" }, new List<Question>());
-        _service.Setup(s => s.GetPracticeSetAsync(5)).ReturnsAsync(ServiceResult<PracticeSet>.Success(set));
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>())).ReturnsAsync(ServiceResult<PracticeSet>.Success(set));
 
         var result = await Controller().Solve(5);
 
@@ -49,10 +49,52 @@ public class QuizzesControllerTests
     [Fact]
     public async Task Solve_Get_Missing_ReturnsNotFound()
     {
-        _service.Setup(s => s.GetPracticeSetAsync(5))
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>()))
             .ReturnsAsync(ServiceResult<PracticeSet>.Failure(ServiceError.NotFound, "Упражнението не е намерено."));
 
         Assert.IsType<NotFoundResult>(await Controller().Solve(5));
+    }
+
+    [Fact]
+    public async Task Solve_Get_FirstVisit_RemembersTheDraw()
+    {
+        int? used = null;
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>()))
+            .Callback((int _, int? seed) => used = seed)
+            .ReturnsAsync(ServiceResult<PracticeSet>.Success(new PracticeSet(new Quiz { Id = 5 }, new List<Question>())));
+        var controller = Controller();
+
+        await controller.Solve(5);
+
+        Assert.NotNull(used);
+        Assert.StartsWith($"{PracticeSeedCookie.Name}=5-{used};", controller.Response.Headers.SetCookie.ToString());
+    }
+
+    [Fact]
+    public async Task Solve_Get_ComingBack_UsesTheSameDraw()
+    {
+        _service.Setup(s => s.GetPracticeSetAsync(5, 42))
+            .ReturnsAsync(ServiceResult<PracticeSet>.Success(new PracticeSet(new Quiz { Id = 5 }, new List<Question>())));
+        var controller = Controller();
+        controller.Request.Headers.Cookie = $"{PracticeSeedCookie.Name}=5-42";
+
+        Assert.IsType<ViewResult>(await controller.Solve(5));
+
+        _service.Verify(s => s.GetPracticeSetAsync(5, 42), Times.Once);
+        Assert.Empty(controller.Response.Headers.SetCookie.ToString());
+    }
+
+    [Fact]
+    public void Restart_SetsANewDraw_AndKeepsTheLesson()
+    {
+        var controller = Controller();
+
+        var redirect = Assert.IsType<RedirectToActionResult>(controller.Restart(5, lesson: 7));
+
+        Assert.Equal(nameof(QuizzesController.Solve), redirect.ActionName);
+        Assert.Equal(5, redirect.RouteValues!["id"]);
+        Assert.Equal(7, redirect.RouteValues["lesson"]);
+        Assert.StartsWith($"{PracticeSeedCookie.Name}=5-", controller.Response.Headers.SetCookie.ToString());
     }
 
     [Fact]

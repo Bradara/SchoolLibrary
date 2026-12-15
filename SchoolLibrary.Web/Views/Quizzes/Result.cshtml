@@ -24,7 +24,13 @@
 
 <partial name="_ExamAnswers" model="Model" view-data='new ViewDataDictionary(ViewData) { ["ChosenLabel"] = "вашият отговор" }' />
 
-<a asp-action="Solve" asp-route-id="@Model.Quiz.Id" asp-route-lesson="@lessonId" class="btn btn-primary">Опитай пак</a>
+<form method="post" asp-action="Restart" asp-route-id="@Model.Quiz.Id" class="d-inline">
+    @if (lessonId != null)
+    {
+        <input type="hidden" name="lesson" value="@lessonId" />
+    }
+    <button type="submit" class="btn btn-primary">Опитай пак</button>
+</form>
 @if (lessonPath == null)
 {
     <a asp-action="Index" class="btn btn-link">← Към упражненията</a>
