@@ -110,10 +110,7 @@ public class QuestionBankService : IQuestionBankService
             return await _answered.UpdateAsync(question, input);
         }
 
-        _context.AnswerOptions.RemoveRange(question.Options);
-        _context.CodeTestCases.RemoveRange(question.TestCases);
-        QuestionContent.Apply(question, input);
-
+        _answered.EditUnsolved(question, input);
         await _context.SaveChangesAsync();
 
         return ServiceResult<Question>.Success(question);

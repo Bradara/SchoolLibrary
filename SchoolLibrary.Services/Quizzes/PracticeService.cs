@@ -1,0 +1,289 @@
+using Microsoft.EntityFrameworkCore;
+using SchoolLibrary.Data;
+using SchoolLibrary.Data.Enums;
+using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Common;
+
+namespace SchoolLibrary.Services.Quizzes;
+
+public class PracticeService : IPracticeService
+{
+    /// <summary>How many archived runs of one quiz a student keeps; the oldest are removed.</summary>
+    public const int MaxArchived = 20;
+
+    private readonly ApplicationDbContext _context;
+    private readonly IQuizItemService _items;
+    private readonly CodeGrader? _codeGrader;
+
+    /// <param name="codeGrader">Runs the code answers; null when no sandbox server is configured.</param>
+    public PracticeService(ApplicationDbContext context, IQuizItemService items, CodeGrader? codeGrader = null)
+    {
+        _context = context;
+        _items = items;
+        _codeGrader = codeGrader;
+    }
+
+    public async Task<ServiceResult<PracticeRun>> GetOrStartAsync(int quizId, string userId)
+    {
+        var quiz = await FindQuizAsync(quizId);
+        if (quiz == null)
+        {
+            return ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
+        }
+
+        var current = await CurrentAsync(quizId, userId);
+
+        // The teacher deleted every question of an unfinished run: nothing is left to solve in it
+        if (current is { SubmittedOn: null, Questions.Count: 0 })
+        {
+            _context.PracticeSessions.Remove(current);
+            await _context.SaveChangesAsync();
+            current = null;
+        }
+
+        return ServiceResult<PracticeRun>.Success(await BuildAsync(current ?? await StartAsync(quiz, userId), quiz));
+    }
+
+    public async Task<ServiceResult<PracticeSaveState>> SaveAsync(int sessionId, string userId,
+        IReadOnlyDictionary<int, SubmittedAnswer> answers, IReadOnlyDictionary<int, int>? wrongChecks = null)
+    {
+        var session = await FindOwnAsync(sessionId, userId);
+        if (session == null)
+        {
+            return ServiceResult<PracticeSaveState>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
+        }
+
+        if (session.ArchivedOn != null)
+        {
+            return ServiceResult<PracticeSaveState>.Success(PracticeSaveState.Archived);
+        }
+
+        if (session.SubmittedOn != null)
+        {
+            return ServiceResult<PracticeSaveState>.Success(PracticeSaveState.Submitted);
+        }
+
+        KeepAnswers(session, answers, wrongChecks);
+        await _context.SaveChangesAsync();
+        return ServiceResult<PracticeSaveState>.Success(PracticeSaveState.Saved);
+    }
+
+    public async Task<ServiceResult<QuizResult>> SubmitAsync(int sessionId, string userId,
+        IReadOnlyDictionary<int, SubmittedAnswer> answers, IReadOnlyDictionary<int, int>? wrongChecks = null)
+    {
+        var session = await FindOwnAsync(sessionId, userId);
+        if (session == null)
+        {
+            return ServiceResult<QuizResult>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
+        }
+
+        if (session.SubmittedOn != null)
+        {
+            // A double click, or the same run open on two pages: the first submission counts
+            return ServiceResult<QuizResult>.Success((await BuildAsync(session, session.Quiz)).Result!);
+        }
+
+        if (session.ArchivedOn != null)
+        {
+            return ServiceResult<QuizResult>.Failure(ServiceError.Conflict,
+                "Това решаване е приключено, защото упражнението е започнато отначало.");
+        }
+
+        // Saved before grading, so nothing is lost if running the programs fails
+        KeepAnswers(session, answers, wrongChecks);
+        await _context.SaveChangesAsync();
+
+        var questions = await LoadQuestionsAsync(session, session.Quiz);
+        var given = ExamDraft.Parse(session.Answers);
+        var checks = session.Questions.ToDictionary(q => q.QuestionId, q => q.WrongChecks);
+        var code = await CodeAnswers.RunAsync(_codeGrader, questions, given, checks);
+        if (_codeGrader != null && code.Values.Any(c => c.Results?.Status == CodeGradeStatus.NotChecked))
+        {
+            // Stored now, the program would stay at 0 points for good and look like a hard question
+            return ServiceResult<QuizResult>.Failure(ServiceError.Conflict,
+                "Сървърът за проверка на програми не е достъпен. Отговорите са запазени — опитайте да предадете отново след малко.");
+        }
+
+        var result = QuizGrading.Grade(session.Quiz, questions, given, code);
+        var rows = session.Questions.ToDictionary(q => q.QuestionId);
+        foreach (var graded in result.Questions)
+        {
+            var row = rows[graded.Question.Id];
+            row.IsAnswered = !graded.Answer.IsEmpty;
+            row.IsCorrect = graded.IsCorrect;
+            row.AwardedPoints = graded.AwardedPoints;
+            row.MaxPoints = QuizGrading.MaxPoints(graded.Question);
+            row.CodeResults = graded.CodeResults?.ToJson();
+        }
+
+        session.Score = result.Score;
+        session.MaxScore = result.MaxScore;
+        session.SubmittedOn = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<QuizResult>.Success(result);
+    }
+
+    public async Task<ServiceResult<PracticeRun>> RestartAsync(int quizId, string userId)
+    {
+        var quiz = await FindQuizAsync(quizId);
+        if (quiz == null)
+        {
+            return ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
+        }
+
+        var current = await CurrentAsync(quizId, userId);
+        if (current != null)
+        {
+            if (current.SubmittedOn == null && current.Answers == null)
+            {
+                _context.PracticeSessions.Remove(current);
+            }
+            else
+            {
+                current.ArchivedOn = DateTime.UtcNow;
+            }
+
+            // Saved before the new run is added: the database allows one current run at a time
+            await _context.SaveChangesAsync();
+            await TrimArchiveAsync(quizId, userId);
+        }
+
+        return ServiceResult<PracticeRun>.Success(await BuildAsync(await StartAsync(quiz, userId), quiz));
+    }
+
+    private Task<Quiz?> FindQuizAsync(int quizId)
+        => _context.Quizzes.AsNoTracking()
+            .FirstOrDefaultAsync(q => q.Id == quizId && q.Mode == QuizMode.Practice && q.IsPublished);
+
+    private Task<PracticeSession?> CurrentAsync(int quizId, string userId)
+        => _context.PracticeSessions
+            .Include(s => s.Questions)
+            .FirstOrDefaultAsync(s => s.QuizId == quizId && s.UserId == userId && s.ArchivedOn == null);
+
+    // Only the student's own run, and only while the quiz can be practised
+    private Task<PracticeSession?> FindOwnAsync(int sessionId, string userId)
+        => _context.PracticeSessions
+            .Include(s => s.Quiz)
+            .Include(s => s.Questions)
+            .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId
+                && s.Quiz.Mode == QuizMode.Practice && s.Quiz.IsPublished);
+
+    // A new run with the questions drawn now; a quiz without questions is not stored
+    private async Task<PracticeSession> StartAsync(Quiz quiz, string userId)
+    {
+        var seed = Random.Shared.Next();
+        var now = DateTime.UtcNow;
+        var session = new PracticeSession
+        {
+            UserId = userId, QuizId = quiz.Id, Kind = PracticeKind.Full, Seed = seed, StartedOn = now, UpdatedOn = now
+        };
+
+        foreach (var question in await _items.ResolveAsync(quiz.Id, new Random(seed)))
+        {
+            session.Questions.Add(new PracticeAnswer { QuestionId = question.Id, Order = session.Questions.Count + 1 });
+        }
+
+        if (session.Questions.Count == 0)
+        {
+            return session;
+        }
+
+        _context.PracticeSessions.Add(session);
+        try
+        {
+            await _context.SaveChangesAsync();
+            return session;
+        }
+        catch (DbUpdateException)
+        {
+            // Two pages started the quiz at once and the unique index let one through: both go on with that run
+            _context.ChangeTracker.Clear();
+            var other = await CurrentAsync(quiz.Id, userId);
+            if (other == null)
+            {
+                throw;
+            }
+
+            return other;
+        }
+    }
+
+    // Puts the answers to the run's own questions on it. The wrong checks never go down, so a page opened
+    // earlier cannot take them back
+    private static void KeepAnswers(PracticeSession session, IReadOnlyDictionary<int, SubmittedAnswer> answers,
+        IReadOnlyDictionary<int, int>? wrongChecks)
+    {
+        session.Answers = ExamDraft.Serialize(answers, session.Questions.Select(q => q.QuestionId).ToHashSet());
+        session.UpdatedOn = DateTime.UtcNow;
+        foreach (var question in session.Questions)
+        {
+            var wrong = Math.Clamp(wrongChecks?.GetValueOrDefault(question.QuestionId) ?? 0, 0, CodePenalty.MaxChecksPerQuestion);
+            question.WrongChecks = Math.Max(question.WrongChecks, wrong);
+        }
+    }
+
+    private async Task TrimArchiveAsync(int quizId, string userId)
+    {
+        var old = await _context.PracticeSessions
+            .Where(s => s.QuizId == quizId && s.UserId == userId && s.ArchivedOn != null)
+            .OrderByDescending(s => s.StartedOn)
+            .ThenByDescending(s => s.Id)
+            .Skip(MaxArchived)
+            .ToListAsync();
+        if (old.Count > 0)
+        {
+            _context.PracticeSessions.RemoveRange(old); // the database removes their questions
+            await _context.SaveChangesAsync();
+        }
+    }
+
+    // The run's questions in order, not tracked, with the options in the order the student first saw
+    private async Task<IReadOnlyList<Question>> LoadQuestionsAsync(PracticeSession session, Quiz quiz)
+    {
+        var order = session.Questions.ToDictionary(q => q.QuestionId, q => q.Order);
+        var ids = order.Keys.ToList();
+        var questions = await _context.Questions.AsNoTracking()
+            .Where(q => ids.Contains(q.Id))
+            .Include(q => q.Options.OrderBy(o => o.Order).ThenBy(o => o.Id))
+            .Include(q => q.TestCases.OrderBy(t => t.Order))
+            .ToListAsync();
+
+        if (quiz.ShuffleOptions)
+        {
+            questions.ForEach(q => QuizShuffle.ShuffleOptionsForRun(q, session.Seed));
+        }
+
+        return questions.OrderBy(q => order[q.Id]).ToList();
+    }
+
+    private async Task<PracticeRun> BuildAsync(PracticeSession session, Quiz quiz)
+    {
+        var questions = await LoadQuestionsAsync(session, quiz);
+        var answers = ExamDraft.Parse(session.Answers);
+        return new PracticeRun(session.Id, quiz, session.Kind, questions, answers,
+            session.Questions.Where(q => q.WrongChecks > 0).ToDictionary(q => q.QuestionId, q => q.WrongChecks),
+            session.StartedOn, session.UpdatedOn, session.SubmittedOn,
+            session.SubmittedOn == null ? null : StoredResult(session, quiz, questions, answers));
+    }
+
+    // The result as it was graded: the stored points, also after the teacher edits a question (the right answers
+    // shown are the current ones). Programs are not run again
+    private static QuizResult StoredResult(PracticeSession session, Quiz quiz, IReadOnlyList<Question> questions,
+        IReadOnlyDictionary<int, SubmittedAnswer> answers)
+    {
+        var rows = session.Questions.ToDictionary(q => q.QuestionId);
+        foreach (var question in questions)
+        {
+            question.Points = (int)rows[question.Id].MaxPoints; // what it was worth then; not tracked
+        }
+
+        var code = questions.Where(q => q.Type == QuestionType.Code).ToDictionary(q => q.Id, q =>
+            new CodeOutcome(answers.GetValueOrDefault(q.Id)?.Text ?? string.Empty, rows[q.Id].AwardedPoints, rows[q.Id].IsCorrect,
+                StoredCodeResults.FromJson(rows[q.Id].CodeResults)));
+        var graded = QuizGrading.Grade(quiz, questions, answers, code).Questions
+            .Select(r => r with { AwardedPoints = rows[r.Question.Id].AwardedPoints, IsCorrect = rows[r.Question.Id].IsCorrect })
+            .ToList();
+        return new QuizResult(quiz, session.Score, session.MaxScore, graded);
+    }
+}

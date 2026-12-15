@@ -68,31 +68,6 @@ public class QuizService : IQuizService
                 return new CodeOutcome(program ?? string.Empty, 0m, false, null, Pending: !string.IsNullOrWhiteSpace(program));
             });
 
-    /// <summary>
-    /// Runs the code answers among <paramref name="questions"/> on the sandbox server, one after another
-    /// (the server's line limits how many run at once). Without a server they are stored as not checked.
-    /// </summary>
-    private async Task<IReadOnlyDictionary<int, CodeOutcome>> RunCodeAsync(IEnumerable<Question> questions,
-        IReadOnlyDictionary<int, SubmittedAnswer> answers, IReadOnlyDictionary<int, int>? wrongChecks)
-    {
-        var outcomes = new Dictionary<int, CodeOutcome>();
-        foreach (var question in questions.Where(q => q.Type == QuestionType.Code))
-        {
-            var program = answers.TryGetValue(question.Id, out var answer) ? answer?.Text : null;
-            if (_codeGrader == null)
-            {
-                outcomes[question.Id] = new CodeOutcome(program ?? string.Empty, 0m, false,
-                    string.IsNullOrWhiteSpace(program) ? null : StoredCodeResults.NotChecked("Проверката на код не е настроена."));
-                continue;
-            }
-
-            var grade = await _codeGrader.GradeAsync(question, program, answer?.Language);
-            outcomes[question.Id] = CodePenalty.Apply(grade, question, wrongChecks?.GetValueOrDefault(question.Id) ?? 0);
-        }
-
-        return outcomes;
-    }
-
     public async Task<Quiz?> GetByIdAsync(int id)
     {
         return await _context.Quizzes
@@ -373,11 +348,7 @@ public class QuizService : IQuizService
             return await answered.UpdateAsync(question, input);
         }
 
-        // Replace the options wholesale; the question keeps its place in the quiz
-        _context.AnswerOptions.RemoveRange(question.Options);
-        _context.CodeTestCases.RemoveRange(question.TestCases);
-        QuestionContent.Apply(question, input);
-
+        answered.EditUnsolved(question, input);
         await _context.SaveChangesAsync();
 
         return ServiceResult<Question>.Success(question);
@@ -480,7 +451,7 @@ public class QuizService : IQuizService
             .ToList();
 
         // A practice is not stored, so the count of wrong checks comes back with the form
-        var result = QuizGrading.Grade(quiz, ordered, answers, await RunCodeAsync(ordered, answers, wrongChecks));
+        var result = QuizGrading.Grade(quiz, ordered, answers, await CodeAnswers.RunAsync(_codeGrader, ordered, answers, wrongChecks));
         return ServiceResult<QuizResult>.Success(result);
     }
 
@@ -726,7 +697,7 @@ public class QuizService : IQuizService
         var background = _codeGrader != null && _codeQueue != null;
         var code = background
             ? PendingCode(questions, answers)
-            : await RunCodeAsync(questions, answers, await WrongChecksAsync(attempt.Id));
+            : await CodeAnswers.RunAsync(_codeGrader, questions, answers, await WrongChecksAsync(attempt.Id));
         var result = QuizGrading.Grade(attempt.Quiz, questions, answers, code);
 
         foreach (var questionResult in result.Questions)

@@ -17,6 +17,9 @@ public sealed record SubmittedAnswer(int? OptionId = null, IReadOnlyList<int>? O
     /// <summary>A question left unanswered.</summary>
     public static readonly SubmittedAnswer Empty = new();
 
+    /// <summary>Whether nothing was answered (a picked language alone is not an answer).</summary>
+    public bool IsEmpty => OptionId == null && TickedOptionIds.Count == 0 && string.IsNullOrEmpty(Text) && MatchedPairs.Count == 0;
+
     /// <summary>The ticked options (multiple choice); empty when none.</summary>
     public IReadOnlyList<int> TickedOptionIds => OptionIds ?? Array.Empty<int>();
 

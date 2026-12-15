@@ -31,7 +31,7 @@ public static class ExamDraft
         var stored = new SortedDictionary<int, StoredAnswer>();
         foreach (var (questionId, answer) in answers)
         {
-            if (answer == null || IsEmpty(answer) || (questionIds != null && !questionIds.Contains(questionId)))
+            if (answer == null || answer.IsEmpty || (questionIds != null && !questionIds.Contains(questionId)))
             {
                 continue;
             }
@@ -81,7 +81,7 @@ public static class ExamDraft
                 string.IsNullOrEmpty(text) ? null : text,
                 answer.Pairs is { Count: > 0 } pairs ? pairs : null,
                 CodeRunning.CodeLanguages.IsSupported(answer.Language) ? answer.Language : null);
-            if (!IsEmpty(parsed))
+            if (!parsed.IsEmpty)
             {
                 answers[questionId] = parsed;
             }
@@ -89,10 +89,4 @@ public static class ExamDraft
 
         return answers;
     }
-
-    private static bool IsEmpty(SubmittedAnswer answer)
-        => answer.OptionId == null
-            && answer.TickedOptionIds.Count == 0
-            && string.IsNullOrEmpty(answer.Text)
-            && answer.MatchedPairs.Count == 0;
 }

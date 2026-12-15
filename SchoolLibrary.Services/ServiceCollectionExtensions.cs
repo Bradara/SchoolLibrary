@@ -35,6 +35,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILessonService, LessonService>();
         services.AddScoped<IOnlineLibraryService, OnlineLibraryService>();
         services.AddScoped<IQuizService, QuizService>();
+        services.AddScoped<IPracticeService, PracticeService>();
         services.AddScoped<IReadingPositionService, ReadingPositionService>();
         services.AddScoped<IBookmarkService, BookmarkService>();
         services.AddScoped<IHighlightService, HighlightService>();

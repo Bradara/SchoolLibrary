@@ -32,6 +32,24 @@ internal class AnsweredQuestionEditor
         return served.Concat(answered).ToHashSet();
     }
 
+    /// <summary>
+    /// Edits a question no exam attempt has been served, without regrading anything; the caller saves. The
+    /// options keep their ids when the type stays the same, because the saved answers of practice runs point at
+    /// them. Unlike in an exam, nothing is refused: an answer whose option is gone counts as not given.
+    /// </summary>
+    public void EditUnsolved(Question question, QuestionInput input)
+    {
+        if (input.Type == question.Type && question.Type != QuestionType.Code)
+        {
+            _context.AnswerOptions.RemoveRange(QuestionContent.ApplyInPlace(question, input));
+            return;
+        }
+
+        _context.AnswerOptions.RemoveRange(question.Options);
+        _context.CodeTestCases.RemoveRange(question.TestCases);
+        QuestionContent.Apply(question, input);
+    }
+
     // Submitted attempts that answered the question, were served it, or (older attempts without a list of
     // served questions) belong to the quiz the question is written in
     public async Task<int> CountAttemptsAsync(int questionId)

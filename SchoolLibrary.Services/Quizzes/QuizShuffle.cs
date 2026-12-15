@@ -40,6 +40,10 @@ public static class QuizShuffle
     public static void ShuffleOptionsForAttempt(Question question, Guid attemptToken)
         => ShuffleOptions(question, new Random(SeedFor(attemptToken, question.Id)));
 
+    /// <summary>Shuffles the options of a saved practice run's question, the same way every time for the run's seed.</summary>
+    public static void ShuffleOptionsForRun(Question question, int runSeed)
+        => ShuffleOptions(question, new Random(unchecked(runSeed * 31 + question.Id)));
+
     /// <summary>A stable seed for one question within one attempt.</summary>
     public static int SeedFor(Guid attemptToken, int questionId)
     {
