@@ -1,4 +1,3 @@
-@using SchoolLibrary.Extensions
 @using SchoolLibrary.Services.Quizzes
 @model PracticeSet
 
@@ -6,14 +5,24 @@
     var quiz = Model.Quiz;
     ViewData["Title"] = quiz.Title;
 
-    // "Провери" on code questions: a practice is not stored, so the page keeps the count of wrong checks
+    // A signed-in student's run: its answers come filled in and are saved in the profile. Without one the
+    // answers are kept in the browser
+    var run = ViewData["PracticeRun"] as PracticeRun;
+    ViewData["ExamDraft"] = run?.Answers;
+    ViewData["CodeWrongChecks"] = run?.WrongChecks;
+
+    // "Провери" on code questions: the page keeps the count of wrong checks and sends it with the answers
     ViewData["CodeCheckUrl"] = Url.Action("CheckCode", new { id = quiz.Id });
     ViewData["CodeCheckMode"] = "practice";
     var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
-    var storageKey = PracticeStorage.KeyFor(quiz.Id, User);
+    var storageKey = run == null ? $"sl-practice-{quiz.Id}" : null;
+    var saveUrl = run == null ? null : Url.Action("SavePractice", new { session = run.SessionId });
+    var savedOn = run is { Answers.Count: > 0 } ? run.UpdatedOn.ToString("O") : null;
 }
 
 <partial name="_QuizBreadcrumb" model="lessonPath" view-data='new ViewDataDictionary(ViewData) { ["QuizTitle"] = quiz.Title }' />
+
+<partial name="_MessagePartial" />
 
 <h1>@quiz.Title</h1>
 @if (lessonPath != null)
@@ -34,11 +43,11 @@
 }
 else
 {
-    @* Shown by sl-practice-store.js, which keeps the answers in the browser *@
+    @* Shown by sl-practice-store.js, which keeps the answers (in the profile or in the browser) *@
     <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2 small" data-practice-bar hidden>
         <span class="me-auto" data-practice-text role="status"></span>
         <button type="submit" form="sl-practice-form" class="btn btn-sm btn-primary" data-practice-result hidden>Виж резултата</button>
-        <form method="post" asp-action="Restart" asp-route-id="@quiz.Id" data-practice-restart="@storageKey">
+        <form method="post" asp-action="Restart" asp-route-id="@quiz.Id" data-practice-restart="@(storageKey ?? "")">
             @if (lessonPath != null)
             {
                 <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
@@ -49,7 +58,12 @@ else
         </form>
     </div>
 
-    <form method="post" asp-action="Solve" asp-route-id="@quiz.Id" id="sl-practice-form" data-practice-store="@storageKey">
+    <form method="post" asp-action="Solve" asp-route-id="@quiz.Id" id="sl-practice-form" autocomplete="off"
+          data-practice-store="@storageKey" data-practice-save-url="@saveUrl" data-practice-saved-on="@savedOn">
+        @if (run != null)
+        {
+            <input type="hidden" name="session" value="@run.SessionId" />
+        }
         @if (lessonPath != null)
         {
             <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />

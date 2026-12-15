@@ -1,9 +1,11 @@
-// Keeps the answers of a practice quiz in this browser (localStorage), so a student who leaves it, for example
-// for another stop of the lesson, finds them again. The server repeats the same questions for the browser
-// (PracticeSeedCookie), and here the answers go back into the fields by name. Nothing extra is sent anywhere.
-//   <form data-practice-store="key">           - the practice form; the key is per quiz and per signed-in user
+// Keeps the answers of a practice quiz, so a student who leaves it, for example for another stop of the lesson,
+// finds them again. A visitor's answers stay in this browser (localStorage): the server repeats the same questions
+// (PracticeSeedCookie), and here the answers go back into the fields by name. A signed-in student's answers are
+// sent to their profile as they go and come filled in by the server; nothing of them is left in the browser.
+//   <form data-practice-store="key">           - a visitor's practice form, with the storage key of the quiz
+//   <form data-practice-save-url="..." data-practice-saved-on="ISO time"> - a signed-in student's
 //   [data-practice-bar]                        - says what was restored; offers the result and starting over
-//   <form data-practice-restart="key">         - "Започни отначало" / "Опитай пак": forgets the stored answers
+//   <form data-practice-restart="key">         - "Започни отначало" / "Опитай пак": forgets the stored answers (no key: the server does)
 // Runs before CodeMirror is loaded, so a restored program is already in its textarea when the editor opens.
 (function () {
     "use strict";
@@ -55,7 +57,7 @@
 
     removeExpired();
 
-    var form = document.querySelector("form[data-practice-store]");
+    var form = document.querySelector("form[data-practice-store], form[data-practice-save-url]");
     var restarts = document.querySelectorAll("form[data-practice-restart]");
     var restarted = false;
     var timer = null;
@@ -68,7 +70,9 @@
             }
             restarted = true;
             window.clearTimeout(timer);
-            remove(restart.getAttribute("data-practice-restart"));
+            if (restart.getAttribute("data-practice-restart")) {
+                remove(restart.getAttribute("data-practice-restart"));
+            }
             if (form) {
                 try {
                     sessionStorage.removeItem("sl-quiz-page:" + form.getAttribute("action")); // sl-quiz-pager.js
@@ -85,7 +89,6 @@
 
     var key = form.getAttribute("data-practice-store");
     var bar = document.querySelector("[data-practice-bar]");
-    var initial = JSON.stringify(collect());
     var submitted = false;
 
     // [name, value] of every answer field that has a value
@@ -101,7 +104,19 @@
 
     // The starting code and the language of an untouched program are not answers
     function hasAnswers() {
-        return JSON.stringify(collect()) !== initial;
+        return Array.prototype.some.call(form.elements, function (field) {
+            if (!FIELD.test(field.name) || field.name.indexOf("codeLanguage[") === 0) {
+                return false;
+            }
+            if (field.name.indexOf("wrongChecks[") === 0) {
+                return Number(field.value) > 0;
+            }
+            if (field.type === "radio" || field.type === "checkbox") {
+                return field.checked;
+            }
+            var starter = (field.getAttribute("data-code-starter") || "").replace(/\r\n?/g, "\n").trim();
+            return field.value.trim() !== "" && field.value.trim() !== starter;
+        });
     }
 
     // Puts the stored values back; false when none of them belongs to a question on the page
@@ -127,8 +142,6 @@
                 }
             } else if (stored) {
                 field.value = stored[0];
-            } else if (field.tagName === "TEXTAREA" && values.has(field.name.replace("code[", "codeLanguage["))) {
-                field.value = ""; // the starting code was deleted
             }
         });
 
@@ -198,37 +211,149 @@
         }
     }
 
-    var stored = read(key);
-    if (stored && restore(stored.fields)) {
-        showStored(stored);
+    // An empty address means a visitor (Razor writes the attribute either way)
+    if (form.getAttribute("data-practice-save-url")) {
+        keepInProfile(form.getAttribute("data-practice-save-url"));
     } else {
-        showBar("Отговорите се пазят само в този браузър, до 7 дни.", false);
+        keepInBrowser();
     }
 
-    form.addEventListener("input", changed);
-    form.addEventListener("change", changed);
-    form.addEventListener("submit", function () {
-        submitted = true;
-        save();
-    });
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState === "hidden") {
-            flush();
+    function keepInBrowser() {
+        var stored = read(key);
+        if (stored && restore(stored.fields)) {
+            showStored(stored);
+        } else {
+            showBar("Отговорите се пазят само в този браузър, до 7 дни.", false);
         }
-    });
 
-    // "Back" can show the page as it was left: after starting over its questions are the old ones,
-    // after submitting the bar should offer the result
-    window.addEventListener("pageshow", function (event) {
-        if (!event.persisted) {
-            return;
+        form.addEventListener("input", changed);
+        form.addEventListener("change", changed);
+        form.addEventListener("submit", function () {
+            submitted = true;
+            save();
+        });
+        onLeaving(flush);
+
+        // "Back" can show the page as it was left: after starting over its questions are the old ones,
+        // after submitting the bar should offer the result
+        window.addEventListener("pageshow", function (event) {
+            if (!event.persisted) {
+                return;
+            }
+            var now = read(key);
+            if (restarted || (!now && hasAnswers())) {
+                window.location.reload();
+            } else if (now) {
+                showStored(now);
+            }
+        });
+    }
+
+    function onLeaving(action) {
+        window.addEventListener("pagehide", action);
+        document.addEventListener("visibilitychange", function () {
+            if (document.visibilityState === "hidden") {
+                action();
+            }
+        });
+    }
+
+    // A signed-in student: the whole form is sent a moment after each change and when the page is left. The
+    // reply tells whether the run was submitted or started over meanwhile on another page or device.
+    function keepInProfile(url) {
+        var CHANGE_DELAY = 1000;
+        var RETRY_DELAY = 15000;
+        var SAVED = "Отговорите се пазят в профила ви.";
+        var dirty = false;
+        var busy = false;
+        var stopped = false;
+        var savedOn = Date.parse(form.getAttribute("data-practice-saved-on") || "");
+
+        showBar(savedOn ? "Продължавате оттам, докъдето стигнахте на " + when(savedOn) + "." : SAVED, false);
+
+        function schedule(delay) {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(send, delay);
         }
-        var now = read(key);
-        if (restarted || (!now && hasAnswers())) {
-            window.location.reload();
-        } else if (now) {
-            showStored(now);
+
+        function post(leaving) {
+            dirty = false;
+            return fetch(url, {
+                method: "POST",
+                body: new FormData(form),
+                credentials: "same-origin",
+                keepalive: leaving,
+                headers: { "Accept": "application/json" }
+            });
         }
-    });
+
+        function send() {
+            if (stopped || restarted || !dirty) {
+                return;
+            }
+            if (busy) {
+                schedule(CHANGE_DELAY);
+                return;
+            }
+
+            busy = true;
+            post(false)
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error(String(response.status));
+                    }
+                    return response.json();
+                })
+                .then(function (reply) {
+                    if (reply.state === "saved") {
+                        showBar(SAVED, false);
+                        return;
+                    }
+                    stopped = true;
+                    showBar(reply.state === "submitted"
+                        ? "Вече предадохте това упражнение на друга страница. Презаредете, за да видите резултата."
+                        : "Започнахте упражнението отначало на друга страница. Презаредете, за да продължите там.", false, true);
+                })
+                .catch(function () {
+                    dirty = true;
+                    showBar("Последните отговори още не са запазени. Проверете връзката с интернет и дали сте влезли в профила си.", false, true);
+                    schedule(RETRY_DELAY);
+                })
+                .then(function () {
+                    busy = false;
+                });
+        }
+
+        function edited(event) {
+            if (!stopped && !restarted && FIELD.test(event.target.name || "")) {
+                dirty = true;
+                schedule(CHANGE_DELAY);
+            }
+        }
+
+        form.addEventListener("input", edited);
+        form.addEventListener("change", edited);
+        form.addEventListener("submit", function () {
+            stopped = true;
+            window.clearTimeout(timer);
+        });
+        onLeaving(function () {
+            if (dirty && !stopped && !restarted) {
+                // Nobody waits for the reply. A body over the browser's keepalive limit (64 KB) is not sent;
+                // then the last regular save stays, and a page that is only hidden tries again
+                post(true).catch(function () {
+                    dirty = true;
+                    schedule(CHANGE_DELAY);
+                });
+            }
+        });
+        window.addEventListener("online", send);
+
+        // "Back" can show the page as it was left; the server knows where the run is now
+        window.addEventListener("pageshow", function (event) {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
+    }
 })();

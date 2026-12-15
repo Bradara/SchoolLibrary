@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SchoolLibrary.Data.Enums;
@@ -14,7 +15,8 @@ namespace SchoolLibrary.Controllers
 {
     // Practice quizzes and exams are open to everyone, including visitors who are not signed in.
     // The exam endpoints create and grade an attempt anonymously by design (students are not
-    // registered); every write still checks the anti-forgery token.
+    // registered); every write still checks the anti-forgery token. A signed-in student's practice is kept in
+    // their profile (IPracticeService), and those endpoints reach only the student's own runs.
     [AllowAnonymous]
     public class QuizzesController : Controller
     {
@@ -53,9 +55,27 @@ namespace SchoolLibrary.Controllers
         }
 
         // GET: Quizzes/Solve/5?lesson=3 — the questions to answer (with the lesson's path when opened from a lesson).
-        // The browser keeps its draw, so coming back shows the same questions until the practice is started over.
-        public async Task<IActionResult> Solve(int id, int? lesson = null, [FromServices] ILessonService? lessons = null)
+        // A signed-in student goes on with the run in their profile (or sees its result once submitted). For a
+        // visitor the browser keeps the draw, so coming back shows the same questions until the practice is
+        // started over.
+        public async Task<IActionResult> Solve(int id, int? lesson = null, [FromServices] ILessonService? lessons = null,
+            [FromServices] IPracticeService? practice = null)
         {
+            if (practice != null && CurrentUserId is { } userId)
+            {
+                var run = await practice.GetOrStartAsync(id, userId);
+                if (!run.Succeeded)
+                {
+                    return NotFound();
+                }
+
+                await SetLessonPathAsync(id, lesson, lessons);
+                ViewData["PracticeRun"] = run.Value;
+                return run.Value!.Result is { } finished
+                    ? View("Result", finished)
+                    : View(new PracticeSet(run.Value.Quiz, run.Value.Questions));
+            }
+
             var seed = PracticeSeedCookie.Read(Request, id) ?? Random.Shared.Next();
             var result = await _quizzes.GetPracticeSetAsync(id, seed);
             if (result.Error == ServiceError.NotFound)
@@ -84,10 +104,28 @@ namespace SchoolLibrary.Controllers
             [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
             [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, int>? wrongChecks = null,
             [FromForm] Dictionary<int, string?>? codeLanguage = null,
-            [FromForm] int? lesson = null, [FromServices] ILessonService? lessons = null)
+            [FromForm] int? lesson = null, [FromServices] ILessonService? lessons = null,
+            [FromForm] int? session = null, [FromServices] IPracticeService? practice = null)
         {
-            var result = await _quizzes.GradePracticeAsync(
-                id, questionIds ?? new List<int>(), SubmittedAnswer.FromForm(answers, multi, text, match, code, codeLanguage), wrongChecks);
+            var submitted = SubmittedAnswer.FromForm(answers, multi, text, match, code, codeLanguage);
+            if (practice != null && session is int sessionId && CurrentUserId is { } userId)
+            {
+                // Graded on the questions stored with the run; the page with the result is the run itself
+                var stored = await practice.SubmitAsync(sessionId, userId, submitted, wrongChecks);
+                if (stored.Error == ServiceError.NotFound)
+                {
+                    return NotFound();
+                }
+
+                if (!stored.Succeeded)
+                {
+                    TempData["ErrorMessage"] = stored.Message;
+                }
+
+                return RedirectToAction(nameof(Solve), new { id, lesson });
+            }
+
+            var result = await _quizzes.GradePracticeAsync(id, questionIds ?? new List<int>(), submitted, wrongChecks);
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
@@ -97,14 +135,53 @@ namespace SchoolLibrary.Controllers
             return View("Result", result.Value);
         }
 
-        // POST: Quizzes/Restart/5 — start the practice over with a new draw of questions
+        // POST: Quizzes/SavePractice?session=7 — a signed-in student's answers, saved as they go (fetch). The reply
+        // tells the page when the run was submitted or started over on another page.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Restart(int id, [FromForm] int? lesson = null)
+        [RequestSizeLimit(MaxDraftBytes)]
+        public async Task<IActionResult> SavePractice(int session, [FromServices] IPracticeService practice,
+            [FromForm] Dictionary<int, int?>? answers = null,
+            [FromForm] Dictionary<int, List<int>>? multi = null, [FromForm] Dictionary<int, string?>? text = null,
+            [FromForm] Dictionary<int, Dictionary<int, string?>>? match = null,
+            [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, int>? wrongChecks = null,
+            [FromForm] Dictionary<int, string?>? codeLanguage = null)
         {
-            PracticeSeedCookie.Remember(HttpContext, id, Random.Shared.Next());
+            if (CurrentUserId is not { } userId)
+            {
+                return NotFound();
+            }
+
+            var result = await practice.SaveAsync(session, userId,
+                SubmittedAnswer.FromForm(answers, multi, text, match, code, codeLanguage), wrongChecks);
+            return result.Succeeded
+                ? Json(new { state = result.Value.ToString().ToLowerInvariant() })
+                : NotFound();
+        }
+
+        // POST: Quizzes/Restart/5 — start the practice over with a new draw of questions. A signed-in student's
+        // run goes to their archive.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Restart(int id, [FromForm] int? lesson = null, [FromServices] IPracticeService? practice = null)
+        {
+            if (practice != null && CurrentUserId is { } userId)
+            {
+                if (!(await practice.RestartAsync(id, userId)).Succeeded)
+                {
+                    return NotFound();
+                }
+            }
+            else
+            {
+                PracticeSeedCookie.Remember(HttpContext, id, Random.Shared.Next());
+            }
+
             return RedirectToAction(nameof(Solve), new { id, lesson });
         }
+
+        // Null for a visitor who is not signed in
+        private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         // The lesson's path bar for a practice quiz opened from a lesson, only if the quiz is a step of it
         private async Task SetLessonPathAsync(int quizId, int? lessonId, ILessonService? lessons)

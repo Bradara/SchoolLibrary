@@ -85,16 +85,113 @@ public class QuizzesControllerTests
     }
 
     [Fact]
-    public void Restart_SetsANewDraw_AndKeepsTheLesson()
+    public async Task Restart_SetsANewDraw_AndKeepsTheLesson()
     {
         var controller = Controller();
 
-        var redirect = Assert.IsType<RedirectToActionResult>(controller.Restart(5, lesson: 7));
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.Restart(5, lesson: 7));
 
         Assert.Equal(nameof(QuizzesController.Solve), redirect.ActionName);
         Assert.Equal(5, redirect.RouteValues!["id"]);
         Assert.Equal(7, redirect.RouteValues["lesson"]);
         Assert.StartsWith($"{PracticeSeedCookie.Name}=5-", controller.Response.Headers.SetCookie.ToString());
+    }
+
+    // ---------- practice of a signed-in student: the run is in the profile ----------
+
+    private readonly Mock<IPracticeService> _practice = new();
+
+    private QuizzesController SignedIn() => new QuizzesController(_service.Object).WithUser("student-1");
+
+    private static PracticeRun Run(QuizResult? result = null) => new(9, new Quiz { Id = 5 }, PracticeKind.Full,
+        new List<Question> { new() { Id = 1 } }, new Dictionary<int, SubmittedAnswer>(), new Dictionary<int, int>(),
+        DateTime.UtcNow, DateTime.UtcNow, result == null ? null : DateTime.UtcNow, result);
+
+    [Fact]
+    public async Task Solve_Get_SignedIn_ShowsTheRunInTheProfile()
+    {
+        var run = Run();
+        _practice.Setup(p => p.GetOrStartAsync(5, "student-1")).ReturnsAsync(ServiceResult<PracticeRun>.Success(run));
+        var controller = SignedIn();
+
+        var view = Assert.IsType<ViewResult>(await controller.Solve(5, practice: _practice.Object));
+
+        Assert.Null(view.ViewName);
+        Assert.Same(run.Questions, Assert.IsType<PracticeSet>(view.Model).Questions);
+        Assert.Same(run, view.ViewData["PracticeRun"]);
+        Assert.Empty(controller.Response.Headers.SetCookie.ToString()); // the browser keeps nothing
+        _service.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Solve_Get_SignedIn_AfterSubmitting_ShowsTheResult()
+    {
+        var result = new QuizResult(new Quiz { Id = 5 }, 1, 2, new List<QuestionResult>());
+        _practice.Setup(p => p.GetOrStartAsync(5, "student-1")).ReturnsAsync(ServiceResult<PracticeRun>.Success(Run(result)));
+
+        var view = Assert.IsType<ViewResult>(await SignedIn().Solve(5, practice: _practice.Object));
+
+        Assert.Equal("Result", view.ViewName);
+        Assert.Same(result, view.Model);
+    }
+
+    [Fact]
+    public async Task Solve_Get_Visitor_DoesNotTouchTheProfiles()
+    {
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>()))
+            .ReturnsAsync(ServiceResult<PracticeSet>.Success(new PracticeSet(new Quiz { Id = 5 }, new List<Question>())));
+
+        Assert.IsType<ViewResult>(await Controller().Solve(5, practice: _practice.Object));
+
+        _practice.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(ServiceError.None, null)]
+    [InlineData(ServiceError.Conflict, "Сървърът не е достъпен.")]
+    public async Task Solve_Post_SignedIn_SubmitsTheRun_AndReturnsToIt(ServiceError error, string? message)
+    {
+        _practice.Setup(p => p.SubmitAsync(9, "student-1", It.Is<IReadOnlyDictionary<int, SubmittedAnswer>>(a => a[1].OptionId == 2), null))
+            .ReturnsAsync(error == ServiceError.None
+                ? ServiceResult<QuizResult>.Success(new QuizResult(new Quiz(), 1, 1, new List<QuestionResult>()))
+                : ServiceResult<QuizResult>.Failure(error, message!));
+        var controller = SignedIn();
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.Solve(5, new List<int> { 1 },
+            new Dictionary<int, int?> { [1] = 2 }, lesson: 7, session: 9, practice: _practice.Object));
+
+        Assert.Equal(nameof(QuizzesController.Solve), redirect.ActionName);
+        Assert.Equal(7, redirect.RouteValues!["lesson"]);
+        Assert.Equal(message, controller.TempDataText("ErrorMessage"));
+        _service.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SavePractice_TellsThePageWhatBecameOfTheRun()
+    {
+        _practice.Setup(p => p.SaveAsync(9, "student-1", It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>(), null))
+            .ReturnsAsync(ServiceResult<PracticeSaveState>.Success(PracticeSaveState.Archived));
+        _practice.Setup(p => p.SaveAsync(8, "student-1", It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>(), null))
+            .ReturnsAsync(ServiceResult<PracticeSaveState>.Failure(ServiceError.NotFound, "Няма."));
+
+        var json = Assert.IsType<JsonResult>(await SignedIn().SavePractice(9, _practice.Object));
+
+        Assert.Equal("{ state = archived }", json.Value!.ToString());
+        Assert.IsType<NotFoundResult>(await SignedIn().SavePractice(8, _practice.Object));
+        Assert.IsType<NotFoundResult>(await Controller().SavePractice(9, _practice.Object)); // not signed in
+    }
+
+    [Fact]
+    public async Task Restart_SignedIn_ArchivesTheRun_WithoutACookie()
+    {
+        _practice.Setup(p => p.RestartAsync(5, "student-1")).ReturnsAsync(ServiceResult<PracticeRun>.Success(Run()));
+        _practice.Setup(p => p.RestartAsync(6, "student-1")).ReturnsAsync(ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Няма."));
+        var controller = SignedIn();
+
+        Assert.IsType<RedirectToActionResult>(await controller.Restart(5, practice: _practice.Object));
+
+        Assert.Empty(controller.Response.Headers.SetCookie.ToString());
+        Assert.IsType<NotFoundResult>(await controller.Restart(6, practice: _practice.Object));
     }
 
     [Fact]
