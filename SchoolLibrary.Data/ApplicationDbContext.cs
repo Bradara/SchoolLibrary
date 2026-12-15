@@ -529,6 +529,74 @@ namespace SchoolLibrary.Data
             builder.Entity<QuizAttempt>()
                 .ToTable(t => t.HasCheckConstraint("CK_QuizAttempts_SubmittedBy", "\"SubmittedBy\" BETWEEN 0 AND 2"));
 
+            // ---------- Saved practice runs ----------
+
+            // A student's practice runs go away with the account and with the quiz
+            builder.Entity<PracticeSession>()
+                .HasOne(s => s.User)
+                .WithMany()
+                .HasForeignKey(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<PracticeSession>()
+                .HasOne(s => s.Quiz)
+                .WithMany()
+                .HasForeignKey(s => s.QuizId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // One current (not archived) run per student and quiz, even when two pages start it at once
+            builder.Entity<PracticeSession>()
+                .HasIndex(s => new { s.UserId, s.QuizId })
+                .HasDatabaseName("IX_PracticeSessions_Current")
+                .HasFilter("\"ArchivedOn\" IS NULL")
+                .IsUnique();
+
+            // The student's history of a quiz, and the submitted runs of a quiz for the summary of its questions
+            builder.Entity<PracticeSession>()
+                .HasIndex(s => new { s.UserId, s.QuizId, s.StartedOn });
+
+            builder.Entity<PracticeSession>()
+                .HasIndex(s => new { s.QuizId, s.SubmittedOn });
+
+            builder.Entity<PracticeSession>(session =>
+            {
+                session.Property(s => s.Score).HasPrecision(7, 2);
+                session.Property(s => s.MaxScore).HasPrecision(7, 2);
+                session.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_PracticeSessions_Kind", "\"Kind\" BETWEEN 0 AND 1");
+                    t.HasCheckConstraint("CK_PracticeSessions_Score", "\"Score\" >= 0 AND \"Score\" <= \"MaxScore\"");
+                });
+            });
+
+            builder.Entity<PracticeAnswer>()
+                .HasOne(a => a.Session)
+                .WithMany(s => s.Questions)
+                .HasForeignKey(a => a.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Unlike an exam answer, a practice answer never keeps the teacher from deleting the question
+            builder.Entity<PracticeAnswer>()
+                .HasOne(a => a.Question)
+                .WithMany()
+                .HasForeignKey(a => a.QuestionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<PracticeAnswer>()
+                .HasIndex(a => new { a.SessionId, a.QuestionId })
+                .IsUnique();
+
+            builder.Entity<PracticeAnswer>(answer =>
+            {
+                answer.Property(a => a.AwardedPoints).HasPrecision(7, 2);
+                answer.Property(a => a.MaxPoints).HasPrecision(7, 2);
+                answer.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_PracticeAnswers_Points", "\"AwardedPoints\" >= 0 AND \"AwardedPoints\" <= \"MaxPoints\"");
+                    t.HasCheckConstraint("CK_PracticeAnswers_WrongChecks", "\"WrongChecks\" >= 0");
+                });
+            });
+
             // ---------- Classes and class exams ----------
 
             // Deleting a teacher keeps their classes (OwnerId becomes NULL, like quizzes)
@@ -638,6 +706,8 @@ namespace SchoolLibrary.Data
         public DbSet<CodeCheck> CodeChecks { get; set; }
         public DbSet<QuizAttempt> QuizAttempts { get; set; }
         public DbSet<AttemptQuestion> AttemptQuestions { get; set; }
+        public DbSet<PracticeSession> PracticeSessions { get; set; }
+        public DbSet<PracticeAnswer> PracticeAnswers { get; set; }
         public DbSet<AttemptAnswer> AttemptAnswers { get; set; }
         public DbSet<GradeScale> GradeScales { get; set; }
         public DbSet<AttemptAnswerChoice> AttemptAnswerChoices { get; set; }

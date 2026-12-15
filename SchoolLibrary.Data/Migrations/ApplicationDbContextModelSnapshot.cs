@@ -996,6 +996,121 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("OnlineLibraries");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.PracticeAnswer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AwardedPoints")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.Property<string>("CodeResults")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsAnswered")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("MaxPoints")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SessionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WrongChecks")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("SessionId", "QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("PracticeAnswers", t =>
+                        {
+                            t.HasCheckConstraint("CK_PracticeAnswers_Points", "\"AwardedPoints\" >= 0 AND \"AwardedPoints\" <= \"MaxPoints\"");
+
+                            t.HasCheckConstraint("CK_PracticeAnswers_WrongChecks", "\"WrongChecks\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.PracticeSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answers")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ArchivedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MaxScore")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.Property<int>("QuizId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Score")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.Property<int>("Seed")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SubmittedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuizId", "SubmittedOn");
+
+                    b.HasIndex("UserId", "QuizId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PracticeSessions_Current")
+                        .HasFilter("\"ArchivedOn\" IS NULL");
+
+                    b.HasIndex("UserId", "QuizId", "StartedOn");
+
+                    b.ToTable("PracticeSessions", t =>
+                        {
+                            t.HasCheckConstraint("CK_PracticeSessions_Kind", "\"Kind\" BETWEEN 0 AND 1");
+
+                            t.HasCheckConstraint("CK_PracticeSessions_Score", "\"Score\" >= 0 AND \"Score\" <= \"MaxScore\"");
+                        });
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.Question", b =>
                 {
                     b.Property<int>("Id")
@@ -1950,6 +2065,44 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Resource");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.PracticeAnswer", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.PracticeSession", "Session")
+                        .WithMany("Questions")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.PracticeSession", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Quiz", "Quiz")
+                        .WithMany()
+                        .HasForeignKey("QuizId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Quiz");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.Question", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.Quiz", "Quiz")
@@ -2172,6 +2325,11 @@ namespace SchoolLibrary.Data.Migrations
             modelBuilder.Entity("SchoolLibrary.Data.Models.GradeScale", b =>
                 {
                     b.Navigation("Exams");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.PracticeSession", b =>
+                {
+                    b.Navigation("Questions");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.Question", b =>
