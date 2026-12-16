@@ -27,11 +27,10 @@
             <div class="form-text mb-3" id="@(Model)-voice-hint" aria-live="polite"></div>
             <label class="form-label small mb-1" for="@(Model)-rate">Скорост</label>
             <select class="form-select form-select-sm" id="@(Model)-rate">
-                <option value="0.75">0,75×</option>
-                <option value="1" selected>1×</option>
-                <option value="1.25">1,25×</option>
-                <option value="1.5">1,5×</option>
-                <option value="2">2×</option>
+                @for (var tenths = 7; tenths <= 20; tenths++)
+                {
+                    <option value="@(tenths / 10).@(tenths % 10)" selected="@(tenths == 10)">@(tenths / 10),@(tenths % 10)0×</option>
+                }
             </select>
             <label class="form-label small mb-1 mt-3" for="@(Model)-timer">Спри четенето след</label>
             <select class="form-select form-select-sm" id="@(Model)-timer">

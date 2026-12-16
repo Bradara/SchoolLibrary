@@ -166,7 +166,8 @@
     // chosen voice and speed are the same in both
     var RATE_KEY = "sl-epub-speech-rate";
     var VOICES_KEY = "sl-epub-speech-voices"; // the chosen voice per language: { "bg": "<voice id>" }
-    var RATES = ["0.75", "1", "1.25", "1.5", "2"];
+    var MIN_RATE = 0.7;
+    var MAX_RATE = 2;
     var TIMER_KEY = "sl-speech-timer"; // the sleep timer: minutes, "section" or "" (off); the same in all readers
     var TIMER_TICK_MS = 1000;
     var VOICES_WAIT_MS = 2000;
@@ -260,8 +261,11 @@
         }
         group.classList.remove("d-none");
 
-        var storedRate = load(RATE_KEY, "1");
-        rateSelect.value = RATES.indexOf(storedRate) >= 0 ? storedRate : "1";
+        // the options are in steps of 0.1; a speed saved with the older steps (1.25) goes to the nearest one
+        var storedRate = parseFloat(load(RATE_KEY, "1"));
+        rateSelect.value = storedRate >= MIN_RATE && storedRate <= MAX_RATE
+            ? (Math.round(storedRate * 10) / 10).toFixed(1)
+            : "1.0";
 
         var chunk = null;       // the part being read (null = nothing started)
         var index = 0;          // the sentence being read, or the one to continue from after a pause
