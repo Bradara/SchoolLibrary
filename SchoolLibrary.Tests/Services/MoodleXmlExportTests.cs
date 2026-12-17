@@ -353,7 +353,7 @@ public class MoodleXmlExportTests
         export.Setup(e => e.ExportQuizAsync(3, "t1", false))
             .ReturnsAsync(ServiceResult<QuestionExport>.Success(new QuestionExport("Тест.xml", "<quiz />", 0)));
         var controller = new QuizManagementController(Mock.Of<IQuizService>(), Mock.Of<IQuizItemService>(),
-            Mock.Of<ISectionService>(), Mock.Of<IQuestionBankService>(), Mock.Of<SchoolLibrary.Services.GradeLevels.IGradeLevelService>()).WithUser("t1", Roles.Teacher);
+            Mock.Of<IQuizCompositionService>(), Mock.Of<IQuestionBankService>()).WithUser("t1", Roles.Teacher);
 
         Assert.IsType<NotFoundResult>(await controller.Export(1, export.Object));
         Assert.IsType<ForbidResult>(await controller.Export(2, export.Object));

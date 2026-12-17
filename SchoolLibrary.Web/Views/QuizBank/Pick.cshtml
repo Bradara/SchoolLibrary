@@ -1,0 +1,242 @@
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Quizzes
+@using SchoolLibrary.ViewModels
+@model BankPickViewModel
+
+@{
+    ViewData["Title"] = "Добави от банката";
+    var quiz = Model.Quiz;
+    var query = Model.Query;
+    var paged = Model.Offer.Questions;
+    var topics = Model.Offer.Topics;
+    var hidden = query.ToRouteValues(paged.Page);
+    string Shown(string path) => path.Replace(SectionPaths.Separator, " › ");
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="QuizManagement" asp-action="Index">Моите тестове</a></li>
+        <li class="breadcrumb-item"><a asp-controller="QuizManagement" asp-action="Details" asp-route-id="@quiz.Id">@quiz.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Добави от банката</li>
+    </ol>
+</nav>
+
+<partial name="_MessagePartial" />
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0 me-auto">Добави въпроси към „@quiz.Title“</h1>
+    <a asp-controller="QuizManagement" asp-action="Details" asp-route-id="@quiz.Id" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i> Към теста
+    </a>
+</div>
+
+@if (topics.Count == 0 && !query.HasFilters)
+{
+    <div class="alert alert-info text-center py-5">
+        <p class="mb-3">Банката още е празна. Създайте раздел и добавете въпроси в него.</p>
+        <a asp-controller="Sections" asp-action="Index" class="btn btn-primary">Към банката с въпроси</a>
+    </div>
+    return;
+}
+
+<form method="get" asp-action="Pick" asp-route-id="@quiz.Id" role="search" class="mb-3">
+    @foreach (var (name, value) in query.ToRouteValues().Where(v => v.Key is not ("search" or "type")))
+    {
+        <input type="hidden" name="@name" value="@value" />
+    }
+    <div class="d-flex flex-wrap gap-2">
+        <div class="search-box">
+            <label class="visually-hidden" for="bankSearch">Търсене в текста на въпросите</label>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="bankSearch" type="search" name="search" value="@query.Search" class="form-control"
+                   maxlength="100" placeholder="Търсене в текста на въпросите" />
+        </div>
+        <select name="type" class="form-select w-auto" aria-label="Вид на въпроса">
+            <option value="">Всички видове</option>
+            @foreach (var type in Enum.GetValues<QuestionType>())
+            {
+                <option value="@type" selected="@(query.Type == type)">@QuestionLabels.Type(type)</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary">Търси</button>
+    </div>
+</form>
+
+@if (Model.Subjects.Count > 0)
+{
+    <div class="chip-row mb-2" role="group" aria-label="Предмет">
+        <span class="label">Предмет:</span>
+        <a asp-action="Pick" asp-all-route-data="Model.Link(query with { CategoryId = null })"
+           class="chip @(query.CategoryId == null ? "active" : null)" aria-current="@(query.CategoryId == null ? "true" : null)">Всички</a>
+        @foreach (var subject in Model.Subjects)
+        {
+            var active = query.CategoryId == subject.CategoryId;
+            var (icon, _) = SubjectLook.Of(subject.Icon, subject.Color);
+            <a asp-action="Pick" asp-all-route-data="Model.Link(query with { CategoryId = subject.CategoryId })"
+               class="chip @(active ? "active" : null)" aria-current="@(active ? "true" : null)"><i class="bi @icon" aria-hidden="true"></i> @subject.Name</a>
+        }
+    </div>
+}
+<div class="chip-row mb-3" role="group" aria-label="Клас">
+    <span class="label">Клас:</span>
+    <a asp-action="Pick" asp-all-route-data="Model.Link(query with { GradeLevelId = null })"
+       class="chip @(query.GradeLevelId == null ? "active" : null)" aria-current="@(query.GradeLevelId == null ? "true" : null)">Всички</a>
+    @foreach (var grade in Model.GradeLevels)
+    {
+        var active = query.GradeLevelId == grade.Id;
+        <a asp-action="Pick" asp-all-route-data="Model.Link(query with { GradeLevelId = grade.Id })"
+           class="chip @(active ? "active" : null)" aria-current="@(active ? "true" : null)" aria-label="@grade.Name">@((Grades)grade.Number)</a>
+    }
+</div>
+
+<div class="row g-4">
+    <section class="col-lg-5" aria-labelledby="topics-title">
+        <h2 class="section-title">Вече в теста</h2>
+        <partial name="_CompositionSummary" model="Model.Composition" />
+
+        <h2 class="section-title" id="topics-title">Теми</h2>
+        @if (topics.Count == 0)
+        {
+            <p class="text-body-secondary">
+                Няма раздели с избрания предмет и клас. Те се задават от „Редактирай“ на раздела в
+                <a asp-controller="Sections" asp-action="Index">Банката с въпроси</a>.
+            </p>
+        }
+        else
+        {
+            <p class="small text-body-secondary mb-2">Изберете тема, за да видите въпросите ѝ, или добавете случайни от нея — изтеглят се наново за всеки ученик.</p>
+            <div class="list-group">
+                <a asp-action="Pick" asp-all-route-data="Model.Link(query with { SectionId = null })"
+                   class="list-group-item list-group-item-action py-2 @(query.SectionId == null ? "fw-semibold" : null)"
+                   aria-current="@(query.SectionId == null ? "true" : null)">Всички теми</a>
+                @foreach (var topic in topics)
+                {
+                    var active = query.SectionId == topic.Id;
+                    <div class="list-group-item py-2 d-flex flex-wrap align-items-center gap-2 @(active ? "bg-body-secondary" : null)">
+                        <a asp-action="Pick" asp-all-route-data="Model.Link(query with { SectionId = topic.Id })"
+                           class="me-auto text-break text-decoration-none @(active ? "fw-semibold" : null)" style="padding-left: @(Math.Min(topic.Depth, 5))rem"
+                           aria-current="@(active ? "true" : null)" title="@Shown(topic.Path)">
+                            <i class="bi @(active ? "bi-folder2-open" : "bi-folder")" aria-hidden="true"></i> @topic.Name
+                            <span class="small text-body-secondary fw-normal">(@topic.QuestionCount)</span>
+                        </a>
+                        @if (topic.Available > 0)
+                        {
+                            <form method="post" asp-action="AddRandom" asp-route-id="@quiz.Id" class="d-inline-flex align-items-center gap-1">
+                                @foreach (var (name, value) in hidden)
+                                {
+                                    <input type="hidden" name="@name" value="@value" />
+                                }
+                                <input type="hidden" name="drawSectionId" value="@topic.Id" />
+                                <input type="number" name="pickCount" value="1" min="1" max="@Math.Min(topic.Available, QuizItemService.MaxPickCount)" required
+                                       class="form-control form-control-sm" style="width: 4.25rem" aria-label="Брой случайни въпроси от „@topic.Name“" />
+                                <span class="small text-body-secondary text-nowrap">от @topic.Available</span>
+                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap" title="Добави случайни въпроси от темата">
+                                    <i class="bi bi-shuffle" aria-hidden="true"></i> Случайни
+                                </button>
+                            </form>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="col-lg-7" aria-labelledby="questions-title">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <h2 class="section-title mb-0 me-auto" id="questions-title">Въпроси: @paged.TotalCount</h2>
+            @if (query.HasFilters)
+            {
+                <a asp-action="Pick" asp-route-id="@quiz.Id" class="small">Изчисти филтрите</a>
+            }
+        </div>
+
+        @if (paged.TotalCount == 0)
+        {
+            <p class="text-body-secondary">Няма въпроси по избраните критерии.</p>
+        }
+        else
+        {
+            <form method="post" asp-action="Add" asp-route-id="@quiz.Id" data-bank-picker>
+                @foreach (var (name, value) in hidden)
+                {
+                    <input type="hidden" name="@name" value="@value" />
+                }
+                <div class="form-check mb-2" data-pick-all hidden>
+                    <input class="form-check-input" type="checkbox" id="pickAll" />
+                    <label class="form-check-label small" for="pickAll">Отметни всички на страницата</label>
+                </div>
+
+                @{
+                    string? lastPath = null;
+                }
+                @foreach (var item in paged.Items)
+                {
+                    var question = item.Question;
+                    var inputId = $"pick-{question.Id}";
+                    if (item.Path != lastPath)
+                    {
+                        lastPath = item.Path;
+                        <h3 class="h6 mt-3 mb-2"><i class="bi bi-folder" aria-hidden="true"></i> @Shown(item.Path)</h3>
+                    }
+                    <div class="card mb-2">
+                        <div class="card-body py-2 d-flex gap-2 align-items-start">
+                            <input class="form-check-input flex-shrink-0 mt-1" type="checkbox" name="questionIds" value="@question.Id" id="@inputId"
+                                   disabled="@item.AlreadyAdded" aria-label="Избери: @QuestionSummary.Of(question)" />
+                            <div class="flex-grow-1 text-break" style="min-width: 0">
+                                <label for="@inputId" class="d-block question-text">@Html.QuestionText(question, compact: true)</label>
+                                <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                    <span class="badge text-bg-light">@QuestionLabels.Type(question.Type)</span>
+                                    @if (question.Type != QuestionType.Description)
+                                    {
+                                        <span class="badge text-bg-light">@question.Points т.</span>
+                                    }
+                                    @if (item.AlreadyAdded)
+                                    {
+                                        <span class="badge text-bg-success"><i class="bi bi-check-lg" aria-hidden="true"></i> в теста</span>
+                                    }
+                                </div>
+                                @if (question.Options.Count > 0)
+                                {
+                                    <details class="small mt-1">
+                                        <summary class="text-body-secondary">Отговори</summary>
+                                        <partial name="_QuestionOptionsList" model="question" />
+                                    </details>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <div class="sticky-bottom bg-body border-top py-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Добави избраните <span data-pick-count></span>
+                    </button>
+                </div>
+            </form>
+        }
+
+        @if (paged.TotalPages > 1)
+        {
+            <nav aria-label="Страници с въпроси" class="mt-3">
+                <ul class="pagination justify-content-center flex-wrap">
+                    <li class="page-item @(paged.HasPrevious ? "" : "disabled")">
+                        <a class="page-link" asp-action="Pick" asp-all-route-data="Model.Link(query, paged.Page - 1)" aria-label="Предишна"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+                    </li>
+                    @for (var p = 1; p <= paged.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == paged.Page ? "active" : "")" aria-current="@(p == paged.Page ? "page" : null)">
+                            <a class="page-link" asp-action="Pick" asp-all-route-data="Model.Link(query, p)">@p</a>
+                        </li>
+                    }
+                    <li class="page-item @(paged.HasNext ? "" : "disabled")">
+                        <a class="page-link" asp-action="Pick" asp-all-route-data="Model.Link(query, paged.Page + 1)" aria-label="Следваща"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    </li>
+                </ul>
+            </nav>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/sl-bank-picker.js" asp-append-version="true"></script>
+}

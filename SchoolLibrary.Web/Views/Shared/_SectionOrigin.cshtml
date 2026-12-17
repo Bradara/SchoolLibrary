@@ -1,0 +1,18 @@
+@using SchoolLibrary.Services.Quizzes
+@using SchoolLibrary.ViewModels
+@model SectionLabel
+@* Where a question comes from: the subjects, the grades and the path of its section. *@
+<span class="d-inline-flex flex-wrap align-items-center gap-1 small">
+    @foreach (var subject in Model.Subjects)
+    {
+        var (icon, color) = SubjectLook.Of(subject);
+        <span class="subj-tag" style="--subj:@color"><i class="bi @icon" aria-hidden="true"></i> @subject.Name</span>
+    }
+    @foreach (var grade in Model.Grades)
+    {
+        <span class="grade-tag">@grade.Name</span>
+    }
+    <a asp-controller="Sections" asp-action="Details" asp-route-id="@Model.Id" class="text-body-secondary text-decoration-none">
+        <i class="bi bi-folder" aria-hidden="true"></i> @Model.Path.Replace(SectionPaths.Separator, " › ")
+    </a>
+</span>

@@ -321,29 +321,8 @@ public class QuizManageViewModel
 
     public QuestionFormViewModel NewQuestion { get; set; } = new();
 
-    /// <summary>The quiz's composition items (pinned questions and random-from-section draws), ordered.</summary>
-    public IReadOnlyList<QuizItem> Items { get; set; } = new List<QuizItem>();
-
-    /// <summary>The teacher's sections with their full paths, in tree order, for the pickers.</summary>
-    public IReadOnlyList<SectionOption> Sections { get; set; } = new List<SectionOption>();
-
-    /// <summary>The teacher's bank questions (with section), for the "pin a question" picker.</summary>
-    public IReadOnlyList<Question> BankQuestions { get; set; } = new List<Question>();
-
-    /// <summary>Whether the teacher has any section at all (the pickers may be empty only because of the filter).</summary>
-    public bool HasSections { get; set; }
-
-    /// <summary>The subjects of the teacher's sections, for the bank filter.</summary>
-    public IReadOnlyList<SchoolLibrary.Services.Resources.SubjectFacet> BankSubjects { get; set; } = new List<SchoolLibrary.Services.Resources.SubjectFacet>();
-
-    public IReadOnlyList<GradeLevel> BankGrades { get; set; } = new List<GradeLevel>();
-
-    /// <summary>The chosen bank filter (null = all).</summary>
-    public int? BankSubject { get; set; }
-
-    public int? BankGrade { get; set; }
-
-    public bool BankFiltered => BankSubject != null || BankGrade != null;
+    /// <summary>The quiz's lines (pinned questions and random draws) with their topics, and the totals.</summary>
+    public QuizComposition Composition { get; set; } = null!;
 }
 
 /// <summary>The new/edit section form. <see cref="ParentId"/> is set when creating a subsection.</summary>

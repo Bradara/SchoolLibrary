@@ -1,0 +1,31 @@
+@using SchoolLibrary.ViewModels
+@model SchoolLibrary.Services.Quizzes.QuizComposition
+@* The totals of a quiz and how its questions are spread over the topics. *@
+<div class="border rounded-3 p-3 mb-3">
+    <div>
+        <strong>@QuestionLabels.Count(Model.QuestionCount)</strong> · <strong>@QuestionLabels.Points(Model)</strong>
+        @if (Model.MinPoints != Model.MaxPoints)
+        {
+            <span class="small text-body-secondary">(според изтеглените въпроси)</span>
+        }
+    </div>
+    @if (Model.Topics.Count > 0)
+    {
+        <ul class="list-unstyled mb-0 mt-2">
+            @foreach (var topic in Model.Topics)
+            {
+                <li class="d-flex align-items-start gap-2 mb-1">
+                    <span class="badge rounded-pill text-bg-secondary" title="Брой въпроси">@topic.Count</span>
+                    @if (topic.Section == null)
+                    {
+                        <span class="small text-body-secondary">извън банката</span>
+                    }
+                    else
+                    {
+                        <partial name="_SectionOrigin" model="topic.Section" />
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>

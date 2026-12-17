@@ -1,0 +1,79 @@
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Quizzes
+@using SchoolLibrary.ViewModels
+@model QuizCompositionModel
+@* The lines of a quiz with their origin (subject, grade, topic), in order, with the buttons to arrange them. *@
+@{
+    var rows = Model.Composition.Rows;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mt-4 mb-2">
+    <h2 class="h5 mb-0 me-auto">Състав на теста</h2>
+    <a asp-controller="QuizBank" asp-action="Pick" asp-route-id="@Model.QuizId" class="btn btn-primary">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> Добави от банката
+    </a>
+</div>
+
+<partial name="_CompositionSummary" model="Model.Composition" />
+
+@if (rows.Count == 0)
+{
+    <p class="text-body-secondary">Още няма въпроси от банката. Изберете ги по предмет, клас и тема от „Добави от банката“ или напишете нов по-долу.</p>
+}
+else
+{
+    <ol class="list-group mb-3">
+        @for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var item = row.Item;
+            <li class="list-group-item d-flex align-items-start gap-2">
+                <span class="badge rounded-pill text-bg-secondary mt-1">@(i + 1)</span>
+                <div class="flex-grow-1 text-break" style="min-width: 0">
+                    @if (item.Kind == QuizItemKind.RandomFromSection)
+                    {
+                        <div>
+                            <i class="bi bi-shuffle" aria-hidden="true"></i>
+                            <strong>@item.PickCount @(item.PickCount == 1 ? "случаен въпрос" : "случайни въпроса")</strong>
+                            <span class="text-body-secondary">от @row.Pool</span>
+                            @if (row.IsShort)
+                            {
+                                <span class="badge text-bg-warning" title="В темата няма достатъчно други въпроси">по-малко от исканите</span>
+                            }
+                        </div>
+                    }
+                    else if (item.Question != null)
+                    {
+                        <div>
+                            @QuestionSummary.Of(item.Question)
+                            <span class="badge text-bg-light">@QuestionLabels.Type(item.Question.Type)</span>
+                            @if (item.Question.Type != QuestionType.Description)
+                            {
+                                <span class="badge text-bg-light">@item.Question.Points т.</span>
+                            }
+                        </div>
+                    }
+                    @if (row.Section != null)
+                    {
+                        <partial name="_SectionOrigin" model="row.Section" />
+                    }
+                </div>
+                <div class="d-inline-flex gap-1 flex-shrink-0" role="group" aria-label="Подредба на ред @(i + 1)">
+                    <form method="post" asp-action="MoveItem" asp-route-id="@Model.QuizId">
+                        <input type="hidden" name="itemId" value="@item.Id" />
+                        <input type="hidden" name="up" value="true" />
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Нагоре" disabled="@(i == 0)"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                    </form>
+                    <form method="post" asp-action="MoveItem" asp-route-id="@Model.QuizId">
+                        <input type="hidden" name="itemId" value="@item.Id" />
+                        <input type="hidden" name="up" value="false" />
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Надолу" disabled="@(i == rows.Count - 1)"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                    </form>
+                    <form method="post" asp-action="DeleteItem" asp-route-id="@Model.QuizId">
+                        <input type="hidden" name="itemId" value="@item.Id" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Премахни от теста"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    </form>
+                </div>
+            </li>
+        }
+    </ol>
+}
