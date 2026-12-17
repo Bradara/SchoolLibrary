@@ -31,6 +31,10 @@
     <div class="col-lg-7">
         <form method="post" asp-action="EditQuestion" asp-route-id="@sectionId" asp-route-questionId="@questionId" class="question-form">
             <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+            @if (ViewBag.ReturnUrl is string hiddenUrl)
+            {
+                <input type="hidden" name="returnUrl" value="@hiddenUrl" />
+            }
 
             <div class="mb-2">
                 <label asp-for="Text" class="form-label"></label>
@@ -48,7 +52,14 @@
             <partial name="_QuestionAnswersEditor" model="Model" />
 
             <button type="submit" class="btn btn-primary">Запази</button>
-            <a asp-action="Details" asp-route-id="@sectionId" class="btn btn-link">Отказ</a>
+            @if (ViewBag.ReturnUrl is string cancelUrl)
+            {
+                <a href="@cancelUrl" class="btn btn-link">Отказ</a>
+            }
+            else
+            {
+                <a asp-action="Details" asp-route-id="@sectionId" class="btn btn-link">Отказ</a>
+            }
         </form>
     </div>
     @if (ViewBag.ImagesPanel is SchoolLibrary.ViewModels.QuestionImagesPanelModel imagesPanel)

@@ -39,55 +39,7 @@
     return;
 }
 
-<form method="get" asp-action="Pick" asp-route-id="@quiz.Id" role="search" class="mb-3">
-    @foreach (var (name, value) in query.ToRouteValues().Where(v => v.Key is not ("search" or "type")))
-    {
-        <input type="hidden" name="@name" value="@value" />
-    }
-    <div class="d-flex flex-wrap gap-2">
-        <div class="search-box">
-            <label class="visually-hidden" for="bankSearch">Търсене в текста на въпросите</label>
-            <i class="bi bi-search" aria-hidden="true"></i>
-            <input id="bankSearch" type="search" name="search" value="@query.Search" class="form-control"
-                   maxlength="100" placeholder="Търсене в текста на въпросите" />
-        </div>
-        <select name="type" class="form-select w-auto" aria-label="Вид на въпроса">
-            <option value="">Всички видове</option>
-            @foreach (var type in Enum.GetValues<QuestionType>())
-            {
-                <option value="@type" selected="@(query.Type == type)">@QuestionLabels.Type(type)</option>
-            }
-        </select>
-        <button type="submit" class="btn btn-primary">Търси</button>
-    </div>
-</form>
-
-@if (Model.Subjects.Count > 0)
-{
-    <div class="chip-row mb-2" role="group" aria-label="Предмет">
-        <span class="label">Предмет:</span>
-        <a asp-action="Pick" asp-all-route-data="Model.Link(query with { CategoryId = null })"
-           class="chip @(query.CategoryId == null ? "active" : null)" aria-current="@(query.CategoryId == null ? "true" : null)">Всички</a>
-        @foreach (var subject in Model.Subjects)
-        {
-            var active = query.CategoryId == subject.CategoryId;
-            var (icon, _) = SubjectLook.Of(subject.Icon, subject.Color);
-            <a asp-action="Pick" asp-all-route-data="Model.Link(query with { CategoryId = subject.CategoryId })"
-               class="chip @(active ? "active" : null)" aria-current="@(active ? "true" : null)"><i class="bi @icon" aria-hidden="true"></i> @subject.Name</a>
-        }
-    </div>
-}
-<div class="chip-row mb-3" role="group" aria-label="Клас">
-    <span class="label">Клас:</span>
-    <a asp-action="Pick" asp-all-route-data="Model.Link(query with { GradeLevelId = null })"
-       class="chip @(query.GradeLevelId == null ? "active" : null)" aria-current="@(query.GradeLevelId == null ? "true" : null)">Всички</a>
-    @foreach (var grade in Model.GradeLevels)
-    {
-        var active = query.GradeLevelId == grade.Id;
-        <a asp-action="Pick" asp-all-route-data="Model.Link(query with { GradeLevelId = grade.Id })"
-           class="chip @(active ? "active" : null)" aria-current="@(active ? "true" : null)" aria-label="@grade.Name">@((Grades)grade.Number)</a>
-    }
-</div>
+<partial name="_BankFilters" model="Model" />
 
 <div class="row g-4">
     <section class="col-lg-5" aria-labelledby="topics-title">
@@ -215,25 +167,7 @@
             </form>
         }
 
-        @if (paged.TotalPages > 1)
-        {
-            <nav aria-label="Страници с въпроси" class="mt-3">
-                <ul class="pagination justify-content-center flex-wrap">
-                    <li class="page-item @(paged.HasPrevious ? "" : "disabled")">
-                        <a class="page-link" asp-action="Pick" asp-all-route-data="Model.Link(query, paged.Page - 1)" aria-label="Предишна"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-                    </li>
-                    @for (var p = 1; p <= paged.TotalPages; p++)
-                    {
-                        <li class="page-item @(p == paged.Page ? "active" : "")" aria-current="@(p == paged.Page ? "page" : null)">
-                            <a class="page-link" asp-action="Pick" asp-all-route-data="Model.Link(query, p)">@p</a>
-                        </li>
-                    }
-                    <li class="page-item @(paged.HasNext ? "" : "disabled")">
-                        <a class="page-link" asp-action="Pick" asp-all-route-data="Model.Link(query, paged.Page + 1)" aria-label="Следваща"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-                    </li>
-                </ul>
-            </nav>
-        }
+        <partial name="_BankPager" model="Model" />
     </section>
 </div>
 

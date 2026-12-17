@@ -61,6 +61,21 @@ namespace SchoolLibrary.Controllers
             });
         }
 
+        // GET: Sections/Questions?search=дроби&categoryId=2&type=Matching — the questions of all sections
+        public async Task<IActionResult> Questions([FromServices] IQuizCompositionService bank, BankQuery query, int page = 1)
+        {
+            var ownerId = IsAdministrator ? null : CurrentUserId;
+            var offer = await bank.SearchBankAsync(ownerId, query.ToFilter(), page);
+
+            return View(new BankBrowseViewModel
+            {
+                Query = query with { SectionId = offer.SectionId },
+                Offer = offer,
+                Subjects = await _sections.GetSubjectFacetsAsync(ownerId),
+                GradeLevels = await _gradeLevels.GetAllAsync()
+            });
+        }
+
         // GET: Sections/Details/5 — a section with its questions
         public async Task<IActionResult> Details(int id)
         {
@@ -282,7 +297,7 @@ namespace SchoolLibrary.Controllers
         }
 
         // GET: Sections/EditQuestion/5?questionId=9
-        public async Task<IActionResult> EditQuestion(int id, int questionId)
+        public async Task<IActionResult> EditQuestion(int id, int questionId, string? returnUrl = null)
         {
             var question = await _questions.GetQuestionAsync(questionId);
             if (question?.Section == null)
@@ -299,13 +314,14 @@ namespace SchoolLibrary.Controllers
             ViewBag.QuestionId = questionId;
             ViewBag.AnsweredAttempts = await _questions.CountAnsweredAttemptsAsync(questionId);
             ViewBag.ImagesPanel = QuestionImagesPanelModel.For(question);
+            ViewBag.ReturnUrl = LocalOrNull(returnUrl);
             return View(QuestionFormViewModel.FromQuestion(question));
         }
 
         // POST: Sections/EditQuestion/5?questionId=9
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditQuestion(int id, int questionId, QuestionFormViewModel vm)
+        public async Task<IActionResult> EditQuestion(int id, int questionId, QuestionFormViewModel vm, string? returnUrl = null)
         {
             var result = await _questions.UpdateAsync(questionId, vm.ToInput(), CurrentUserId, IsAdministrator);
             if (result.Error == ServiceError.NotFound)
@@ -323,6 +339,7 @@ namespace SchoolLibrary.Controllers
                 ModelState.AddModelError(string.Empty, result.Message!);
                 ViewBag.SectionId = id;
                 ViewBag.QuestionId = questionId;
+                ViewBag.ReturnUrl = LocalOrNull(returnUrl);
                 ViewBag.AnsweredAttempts = await _questions.CountAnsweredAttemptsAsync(questionId);
                 if (await _questions.GetQuestionAsync(questionId) is { } current)
                 {
@@ -333,8 +350,12 @@ namespace SchoolLibrary.Controllers
             }
 
             TempData["SuccessMessage"] = "Въпросът е променен.";
-            return RedirectToAction(nameof(Details), new { id });
+            return LocalOrNull(returnUrl) is { } back ? LocalRedirect(back) : RedirectToAction(nameof(Details), new { id });
         }
+
+        // Only an address on this site, never one given by a crafted link (open redirect)
+        private string? LocalOrNull(string? url)
+            => !string.IsNullOrEmpty(url) && Url.IsLocalUrl(url) ? url : null;
 
         // GET: Sections/Export/5 — the section and its subsections as a Moodle XML file
         public async Task<IActionResult> Export(int id, [FromServices] IQuestionExportService export)

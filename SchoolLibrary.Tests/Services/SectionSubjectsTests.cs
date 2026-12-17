@@ -256,7 +256,7 @@ public class SectionSubjectsTests
         var all = await service.GetSubjectFacetsAsync(Owner);
         var sixthOnly = await service.GetSubjectFacetsAsync(Owner, new SectionFilter(CategoryId: math.Id, GradeLevelId: sixth.Id));
 
-        Assert.Equal(new[] { ("Български език", 1), ("Математика", 2) }, all.Select(f => (f.Name, f.Count)));
+        Assert.Equal(new[] { ("Български език", 1), ("Математика", 2), ("Без предмет", 1) }, all.Select(f => (f.Name, f.Count)));
         Assert.Equal("bi-calculator", all[1].Icon);
         // the chosen subject does not narrow the tiles, the grade does
         Assert.Equal(new[] { ("Български език", 1), ("Математика", 1) }, sixthOnly.Select(f => (f.Name, f.Count)));
@@ -327,5 +327,22 @@ public class SectionSubjectsTests
         Assert.Null(SectionService.NormalizeSearch("   "));
         Assert.Equal("обикновени дроби", SectionService.NormalizeSearch("  Обикновени \t ДРОБИ "));
         Assert.Equal(SectionService.MaxSearchLength, SectionService.NormalizeSearch(new string('а', 300))!.Length);
+    }
+
+    [Fact]
+    public async Task NoSubject_IsTheLastTile_AndFiltersTheSectionsWithoutASubject()
+    {
+        var (context, service, math, _, fifth, _) = Setup();
+        using var _ = context;
+        await CreateAsync(service, "Дроби", [math.Id], [fifth.Id]);
+        var bare = await CreateAsync(service, "Стар раздел", [], [fifth.Id]);
+        await CreateAsync(service, "Подраздел", [], [], parentId: bare.Id);
+        await CreateAsync(service, "Чужд", [], [], Other);
+
+        var facets = await service.GetSubjectFacetsAsync(Owner);
+        var page = await service.GetManagedAsync(Owner, 1, 10, new SectionFilter(CategoryId: SectionFilter.NoSubject));
+
+        Assert.Equal(new[] { ("Математика", 1), (SectionFilter.NoSubjectName, 1) }, facets.Select(f => (f.Name, f.Count)));
+        Assert.Equal("Стар раздел", Assert.Single(page.Items).Section.Name);
     }
 }

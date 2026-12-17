@@ -1,0 +1,69 @@
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Quizzes
+@using SchoolLibrary.ViewModels
+@model BankBrowseViewModel
+@* The filters of a page that browses bank questions: text, type (and topic), then subject and grade chips. *@
+@{
+    var query = Model.Query;
+    // The address without filters: they are fields of the form
+    Dictionary<string, string> Path() => Model.Link(new BankQuery());
+}
+<form method="get" asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="@Path()" role="search" class="mb-3">
+    @foreach (var (name, value) in query.ToRouteValues().Where(v => v.Key is not ("search" or "type") && !(v.Key == "sectionId" && Model.ShowTopicList)))
+    {
+        <input type="hidden" name="@name" value="@value" />
+    }
+    <div class="d-flex flex-wrap gap-2">
+        <div class="search-box">
+            <label class="visually-hidden" for="bankSearch">Търсене в текста на въпросите</label>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="bankSearch" type="search" name="search" value="@query.Search" class="form-control"
+                   maxlength="100" placeholder="Търсене в текста на въпросите" />
+        </div>
+        <select name="type" class="form-select w-auto" aria-label="Вид на въпроса">
+            <option value="">Всички видове</option>
+            @foreach (var type in Enum.GetValues<QuestionType>())
+            {
+                <option value="@type" selected="@(query.Type == type)">@QuestionLabels.Type(type)</option>
+            }
+        </select>
+        @if (Model.ShowTopicList)
+        {
+            <select name="sectionId" class="form-select" style="max-width: 20rem" aria-label="Тема">
+                <option value="">Всички теми</option>
+                @foreach (var topic in Model.Offer.Topics)
+                {
+                    <option value="@topic.Id" selected="@(query.SectionId == topic.Id)">@topic.Path.Replace(SectionPaths.Separator, " › ") (@topic.QuestionCount)</option>
+                }
+            </select>
+        }
+        <button type="submit" class="btn btn-primary">Търси</button>
+    </div>
+</form>
+
+@if (Model.Subjects.Count > 0)
+{
+    <div class="chip-row mb-2" role="group" aria-label="Предмет">
+        <span class="label">Предмет:</span>
+        <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="Model.Link(query with { CategoryId = null })"
+           class="chip @(query.CategoryId == null ? "active" : null)" aria-current="@(query.CategoryId == null ? "true" : null)">Всички</a>
+        @foreach (var subject in Model.Subjects)
+        {
+            var active = query.CategoryId == subject.CategoryId;
+            var (icon, _) = SubjectLook.Of(subject.Icon, subject.Color);
+            <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="Model.Link(query with { CategoryId = subject.CategoryId })"
+               class="chip @(active ? "active" : null)" aria-current="@(active ? "true" : null)"><i class="bi @icon" aria-hidden="true"></i> @subject.Name</a>
+        }
+    </div>
+}
+<div class="chip-row mb-3" role="group" aria-label="Клас">
+    <span class="label">Клас:</span>
+    <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="Model.Link(query with { GradeLevelId = null })"
+       class="chip @(query.GradeLevelId == null ? "active" : null)" aria-current="@(query.GradeLevelId == null ? "true" : null)">Всички</a>
+    @foreach (var grade in Model.GradeLevels)
+    {
+        var active = query.GradeLevelId == grade.Id;
+        <a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="Model.Link(query with { GradeLevelId = grade.Id })"
+           class="chip @(active ? "active" : null)" aria-current="@(active ? "true" : null)" aria-label="@grade.Name">@((Grades)grade.Number)</a>
+    }
+</div>

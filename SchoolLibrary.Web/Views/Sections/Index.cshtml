@@ -15,6 +15,8 @@
     <a asp-action="Create" class="btn btn-primary">+ Нов раздел</a>
 </div>
 
+<partial name="_BankTabs" model="new BankTabsModel(false, query.CategoryId, query.GradeLevelId)" />
+
 @if (paged.TotalCount == 0 && !query.HasFilters)
 {
     <div class="alert alert-info text-center py-5">
@@ -94,6 +96,11 @@ else
         <h2 class="section-title mb-0 me-auto">@(query.HasFilters ? $"Намерени: {paged.TotalCount}" : $"Раздели: {paged.TotalCount}")</h2>
         <partial name="_ViewToggle" />
     </div>
+
+    @if (query.CategoryId == SchoolLibrary.Services.Quizzes.SectionFilter.NoSubject && paged.TotalCount > 0)
+    {
+        <p class="small text-body-secondary">Тези раздели не излизат при избор на предмет. Задайте им предмет и клас от молива на картата.</p>
+    }
 
     @if (paged.TotalCount == 0)
     {

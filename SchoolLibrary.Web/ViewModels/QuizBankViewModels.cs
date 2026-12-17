@@ -44,13 +44,9 @@ public record BankQuery(string? Search = null, int? CategoryId = null, int? Grad
     }
 }
 
-/// <summary>The page that adds bank questions to a quiz: filters, topics with random draws, questions to tick.</summary>
-public class BankPickViewModel
+/// <summary>A page that browses the questions of the bank: the filters, the topics and one page of questions.</summary>
+public class BankBrowseViewModel
 {
-    public Quiz Quiz { get; set; } = null!;
-
-    public QuizComposition Composition { get; set; } = null!;
-
     public BankQuery Query { get; set; } = new();
 
     public BankOffer Offer { get; set; } = null!;
@@ -59,10 +55,37 @@ public class BankPickViewModel
 
     public IReadOnlyList<GradeLevel> GradeLevels { get; set; } = [];
 
-    /// <summary>The address of this page with the given filters.</summary>
-    public Dictionary<string, string> Link(BankQuery query, int page = 1)
+    /// <summary>The page the filters and the page links lead to.</summary>
+    public virtual string Controller => "Sections";
+
+    public virtual string Action => "Questions";
+
+    /// <summary>Whether the topic is chosen from a list beside the search (the quiz page has its own topic tree).</summary>
+    public virtual bool ShowTopicList => true;
+
+    /// <summary>The route values of this page with the given filters.</summary>
+    public virtual Dictionary<string, string> Link(BankQuery query, int page = 1) => query.ToRouteValues(page);
+}
+
+/// <summary>The switch between the sections and the questions of the bank, with the filters both have.</summary>
+public record BankTabsModel(bool Questions, int? CategoryId, int? GradeLevelId);
+
+/// <summary>The page that adds bank questions to a quiz: also the composition so far and random draws from a topic.</summary>
+public class BankPickViewModel : BankBrowseViewModel
+{
+    public Quiz Quiz { get; set; } = null!;
+
+    public QuizComposition Composition { get; set; } = null!;
+
+    public override string Controller => "QuizBank";
+
+    public override string Action => "Pick";
+
+    public override bool ShowTopicList => false;
+
+    public override Dictionary<string, string> Link(BankQuery query, int page = 1)
     {
-        var values = query.ToRouteValues(page);
+        var values = base.Link(query, page);
         values["id"] = Quiz.Id.ToString(CultureInfo.InvariantCulture);
         return values;
     }

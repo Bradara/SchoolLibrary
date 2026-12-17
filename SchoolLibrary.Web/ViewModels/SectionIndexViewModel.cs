@@ -80,7 +80,9 @@ public class SectionIndexViewModel
 
             if (Query.CategoryId is { } categoryId)
             {
-                var name = Categories.FirstOrDefault(c => c.Id == categoryId)?.Name ?? "Предмет";
+                var name = categoryId == SectionFilter.NoSubject
+                    ? SectionFilter.NoSubjectName
+                    : Categories.FirstOrDefault(c => c.Id == categoryId)?.Name ?? "Предмет";
                 filters.Add(new SectionActiveFilter(name, Query with { CategoryId = null }));
             }
 

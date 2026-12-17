@@ -1,0 +1,9 @@
+@using SchoolLibrary.ViewModels
+@model BankTabsModel
+@* The two views of the bank: its sections, or the questions of all sections. The subject and the grade carry over. *@
+<nav class="kind-switch mb-3" aria-label="Изглед на банката">
+    <a asp-action="Index" asp-all-route-data="new SectionQuery(null, Model.CategoryId, Model.GradeLevelId).ToRouteValues()"
+       class="@(Model.Questions ? null : "active")" aria-current="@(Model.Questions ? null : "page")"><i class="bi bi-collection" aria-hidden="true"></i> Раздели</a>
+    <a asp-action="Questions" asp-all-route-data="new BankQuery(null, Model.CategoryId, Model.GradeLevelId).ToRouteValues()"
+       class="@(Model.Questions ? "active" : null)" aria-current="@(Model.Questions ? "page" : null)"><i class="bi bi-question-circle" aria-hidden="true"></i> Въпроси</a>
+</nav>

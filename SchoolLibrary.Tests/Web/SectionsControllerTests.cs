@@ -82,6 +82,59 @@ public class SectionsControllerTests
         Assert.False(Assert.IsType<SectionIndexViewModel>(Assert.IsType<ViewResult>(result).Model).Query.HasFilters);
     }
 
+    [Fact]
+    public async Task Index_WithoutASubject_NamesTheFilter()
+    {
+        _sections.Setup(s => s.GetManagedAsync("t1", 1, It.IsAny<int>(), new SectionFilter(null, SectionFilter.NoSubject, null))).ReturnsAsync(EmptyPage());
+
+        var result = await Controller("t1", Roles.Teacher).Index(categoryId: SectionFilter.NoSubject);
+
+        var model = Assert.IsType<SectionIndexViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal("Без предмет", Assert.Single(model.ActiveFilters).Label);
+    }
+
+    // ---------- Questions ----------
+
+    [Theory]
+    [InlineData(Roles.Teacher, "t1")]
+    [InlineData(Roles.Administrator, null)]
+    public async Task Questions_SearchesTheOwnBank_OrEveryoneForAnAdministrator(string role, string? ownerId)
+    {
+        var offer = new BankOffer([], new PagedResult<BankQuestion>([], 0, 1, 20), SectionId: null);
+        var bank = new Mock<IQuizCompositionService>();
+        bank.Setup(b => b.SearchBankAsync(ownerId, new BankFilter("дроби", 3, 5, 7), 2, It.IsAny<int>())).ReturnsAsync(offer);
+
+        var result = await Controller("t1", role).Questions(bank.Object, new BankQuery("дроби", 3, 5, 7), 2);
+
+        var model = Assert.IsType<BankBrowseViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Same(offer, model.Offer);
+        Assert.Equal(new BankQuery("дроби", 3, 5), model.Query); // the topic is not among the offered ones
+    }
+
+    [Theory]
+    [InlineData("/Sections/Questions?page=2#q-9", true)]
+    [InlineData("https://evil.example/", false)]
+    public async Task EditQuestion_Post_ReturnsOnlyToALocalAddress(string returnUrl, bool local)
+    {
+        _questions.Setup(q => q.UpdateAsync(9, It.IsAny<QuestionInput>(), "t1", false))
+            .ReturnsAsync(ServiceResult<Question>.Success(new Question()));
+        var controller = Controller("t1", Roles.Teacher);
+        var url = new Mock<IUrlHelper>();
+        url.Setup(u => u.IsLocalUrl(It.IsAny<string>())).Returns((string u) => u.StartsWith('/'));
+        controller.Url = url.Object;
+
+        var result = await controller.EditQuestion(5, 9, new QuestionFormViewModel(), returnUrl);
+
+        if (local)
+        {
+            Assert.Equal(returnUrl, Assert.IsType<LocalRedirectResult>(result).Url);
+        }
+        else
+        {
+            Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        }
+    }
+
     // ---------- Details ----------
 
     [Fact]

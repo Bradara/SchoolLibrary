@@ -1,0 +1,23 @@
+@model SchoolLibrary.ViewModels.BankBrowseViewModel
+@{
+    var paged = Model.Offer.Questions;
+}
+@if (paged.TotalPages > 1)
+{
+    <nav aria-label="Страници с въпроси" class="mt-3">
+        <ul class="pagination justify-content-center flex-wrap">
+            <li class="page-item @(paged.HasPrevious ? "" : "disabled")">
+                <a class="page-link" asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="Model.Link(Model.Query, paged.Page - 1)" aria-label="Предишна"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+            </li>
+            @for (var p = 1; p <= paged.TotalPages; p++)
+            {
+                <li class="page-item @(p == paged.Page ? "active" : "")" aria-current="@(p == paged.Page ? "page" : null)">
+                    <a class="page-link" asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="Model.Link(Model.Query, p)">@p</a>
+                </li>
+            }
+            <li class="page-item @(paged.HasNext ? "" : "disabled")">
+                <a class="page-link" asp-controller="@Model.Controller" asp-action="@Model.Action" asp-all-route-data="Model.Link(Model.Query, paged.Page + 1)" aria-label="Следваща"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            </li>
+        </ul>
+    </nav>
+}

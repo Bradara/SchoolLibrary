@@ -20,6 +20,11 @@ public record SectionInput(
 public record SectionFilter(string? Search = null, int? CategoryId = null, int? GradeLevelId = null)
 {
     public static readonly SectionFilter None = new();
+
+    /// <summary>A <see cref="CategoryId"/> that stands for the sections without any subject (real ids start at 1).</summary>
+    public const int NoSubject = 0;
+
+    public const string NoSubjectName = "Без предмет";
 }
 
 /// <summary>A section with the number of questions it holds and of subsections it has, for the lists.</summary>

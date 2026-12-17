@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
+using SchoolLibrary.Data.Common;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Resources;
@@ -56,11 +57,18 @@ public class SectionService : ISectionService
             .Select(g => new { g.Key.Id, g.Key.Name, g.Key.Icon, g.Key.Color, Count = g.Count() })
             .ToListAsync();
 
+        // The sections still without a subject come last, as if it were one, so that they can be found and completed
+        var without = await ApplyFilter(TopLevel(ownerId), withoutSubject with { CategoryId = SectionFilter.NoSubject }).CountAsync();
+
         // Ordered here, so that the order follows Bulgarian rules whatever the database collation is
         var bulgarian = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("bg-BG"), ignoreCase: true);
         return rows
             .Select(r => new SubjectFacet(r.Id, r.Name, r.Icon, r.Color, r.Count))
             .OrderBy(r => r.Name, bulgarian)
+            .Concat(without > 0
+                ? [new SubjectFacet(SectionFilter.NoSubject, SectionFilter.NoSubjectName,
+                    SubjectAppearance.DefaultIcon, SubjectAppearance.DefaultColor, without)]
+                : Array.Empty<SubjectFacet>())
             .ToList();
     }
 
@@ -81,7 +89,9 @@ public class SectionService : ISectionService
 
         if (filter.CategoryId is { } categoryId)
         {
-            query = query.Where(s => s.Categories.Any(c => c.Id == categoryId));
+            query = categoryId == SectionFilter.NoSubject
+                ? query.Where(s => !s.Categories.Any())
+                : query.Where(s => s.Categories.Any(c => c.Id == categoryId));
         }
 
         if (filter.GradeLevelId is { } gradeLevelId)

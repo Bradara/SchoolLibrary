@@ -190,6 +190,31 @@ public class QuizCompositionServiceTests
         Assert.Equal(new[] { "Прочети текста" }, Texts(offer));
     }
 
+    [Fact]
+    public async Task SearchBank_LooksInOneTeachersBank_OrInAllForTheAdministrator()
+    {
+        var bank = new Bank();
+
+        var own = await bank.Service.SearchBankAsync(Owner, new BankFilter("А"));
+        var foreign = await bank.Service.SearchBankAsync(Owner, new BankFilter("таен"));
+        var all = await bank.Service.SearchBankAsync(null, new BankFilter("таен"));
+
+        Assert.Equal(5, own.Questions.TotalCount);
+        Assert.All(own.Questions.Items, q => Assert.False(q.AlreadyAdded));
+        Assert.Empty(foreign.Questions.Items);
+        Assert.Equal("Чужд", Assert.Single(all.Questions.Items).Path);
+    }
+
+    [Fact]
+    public async Task SearchBank_WithoutASubject_KeepsTheSectionsThatHaveNone()
+    {
+        var bank = new Bank();
+
+        var offer = await bank.Service.SearchBankAsync(Owner, new BankFilter(CategoryId: SectionFilter.NoSubject));
+
+        Assert.Equal(new[] { "Кой е хан Аспарух?" }, Texts(offer)); // not "Дроби": its root has a subject
+    }
+
     // ---------- Adding ----------
 
     [Fact]

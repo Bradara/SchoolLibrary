@@ -17,6 +17,7 @@ public interface ISectionService
     /// <summary>
     /// The subjects of the owner's top-level sections with the number of sections in each, by Bulgarian name
     /// order; the filter applies without its subject (so the tiles show what each subject would give).
+    /// Sections without a subject are counted last, under <see cref="SectionFilter.NoSubject"/>.
     /// </summary>
     Task<IReadOnlyList<SubjectFacet>> GetSubjectFacetsAsync(string? ownerId, SectionFilter? filter = null);
 

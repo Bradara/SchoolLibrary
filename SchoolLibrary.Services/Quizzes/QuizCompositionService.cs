@@ -106,16 +106,24 @@ public class QuizCompositionService : IQuizCompositionService
 
     public async Task<BankOffer> GetOfferAsync(Quiz quiz, BankFilter filter, int page = 1, int pageSize = 20)
     {
-        var sections = await _sections.GetAllForOwnerAsync(quiz.OwnerId, filter.CategoryId, filter.GradeLevelId);
-        var byId = sections.ToDictionary(s => s.Id);
-        var tree = SectionPaths.Build(sections);
-        var position = tree.Select((s, index) => (s.Id, index)).ToDictionary(s => s.Id, s => s.index);
-
         var pinned = (await _context.QuizItems.AsNoTracking()
                 .Where(i => i.QuizId == quiz.Id && i.QuestionId != null)
                 .Select(i => i.QuestionId!.Value)
                 .ToListAsync())
             .ToHashSet();
+
+        return await SearchAsync(quiz.OwnerId, pinned, filter, page, pageSize);
+    }
+
+    public Task<BankOffer> SearchBankAsync(string? ownerId, BankFilter filter, int page = 1, int pageSize = 20)
+        => SearchAsync(ownerId, [], filter, page, pageSize);
+
+    private async Task<BankOffer> SearchAsync(string? ownerId, HashSet<int> pinned, BankFilter filter, int page, int pageSize)
+    {
+        var sections = await _sections.GetAllForOwnerAsync(ownerId, filter.CategoryId, filter.GradeLevelId);
+        var byId = sections.ToDictionary(s => s.Id);
+        var tree = SectionPaths.Build(sections);
+        var position = tree.Select((s, index) => (s.Id, index)).ToDictionary(s => s.Id, s => s.index);
 
         var sectionIds = byId.Keys.ToList();
         var bank = _context.Questions.AsNoTracking()
