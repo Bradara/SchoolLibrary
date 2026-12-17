@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using SchoolLibrary.Data.Enums;
 
 namespace SchoolLibrary.Data.Models
@@ -73,6 +74,13 @@ namespace SchoolLibrary.Data.Models
         public Section? Section { get; set; }
 
         public ICollection<AnswerOption> Options { get; set; } = new List<AnswerOption>();
+
+        /// <summary>
+        /// For a matching question whose answers were shuffled: the answer texts in the order the student sees
+        /// them. Not stored; null means the default (alphabetical) order.
+        /// </summary>
+        [NotMapped]
+        public IReadOnlyList<string>? ShuffledChoices { get; set; }
 
         /// <summary>For a code question: the tests the program is run with. Empty for the other types.</summary>
         public ICollection<CodeTestCase> TestCases { get; set; } = new List<CodeTestCase>();

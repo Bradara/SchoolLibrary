@@ -21,12 +21,20 @@ public static class QuizShuffle
 
     /// <summary>
     /// Replaces the question's options with the same options in random order. True/false options keep
-    /// their fixed order ("Вярно" first), which students expect.
+    /// their fixed order ("Вярно" first), which students expect. The items of a matching question keep their order too (they may be numbered gaps
+    /// in a text); only the answers to choose from are shuffled.
     /// </summary>
     public static void ShuffleOptions(Question question, Random rng)
     {
         if (question.Type == QuestionType.TrueFalse)
         {
+            return;
+        }
+
+        if (question.Type == QuestionType.Matching)
+        {
+            question.ShuffledChoices = null; // always start from the same order, so a seed gives the same result
+            question.ShuffledChoices = Shuffle(MatchingAnswers.Choices(question), rng);
             return;
         }
 

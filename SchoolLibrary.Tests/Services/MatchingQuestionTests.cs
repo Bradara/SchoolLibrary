@@ -53,6 +53,47 @@ public class MatchingQuestionTests
     }
 
     [Fact]
+    public void ShuffleOptions_KeepsTheItemsInOrder_AndShufflesOnlyTheAnswers()
+    {
+        var orders = new HashSet<string>();
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var question = Question();
+
+            QuizShuffle.ShuffleOptions(question, new Random(seed));
+
+            Assert.Equal(new[] { 1, 2, 3 }, MatchingAnswers.Items(question).Select(o => o.Id));
+            Assert.Equal(MatchingAnswers.Choices(Question()), MatchingAnswers.Choices(question).Order());
+            orders.Add(string.Join("|", MatchingAnswers.Choices(question)));
+        }
+
+        Assert.True(orders.Count > 1);
+    }
+
+    [Fact]
+    public void ShuffleOptionsForAttempt_SameAttempt_GivesTheSameAnswerOrder()
+    {
+        var token = Guid.NewGuid();
+        var first = Question();
+        var reloaded = Question();
+
+        QuizShuffle.ShuffleOptionsForAttempt(first, token);
+        QuizShuffle.ShuffleOptionsForAttempt(reloaded, token);
+        QuizShuffle.ShuffleOptionsForAttempt(reloaded, token);
+
+        Assert.Equal(MatchingAnswers.Choices(first), MatchingAnswers.Choices(reloaded));
+    }
+
+    [Fact]
+    public void Items_FollowTheTeachersOrder()
+    {
+        var question = Question();
+        question.Options = question.Options.Reverse().ToList();
+
+        Assert.Equal(new[] { 1, 2, 3 }, MatchingAnswers.Items(question).Select(o => o.Id));
+    }
+
+    [Fact]
     public void OptionFor_FindsTheFirstOptionWithTheAnswer()
     {
         Assert.Equal(1, MatchingAnswers.OptionFor(Question(), "метал")!.Id);
