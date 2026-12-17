@@ -13,6 +13,12 @@ public interface IQuizItemService
     Task<ServiceResult<QuizItem>> AddFixedQuestionAsync(int quizId, int questionId, string userId, bool isAdministrator);
 
     /// <summary>
+    /// Pins several bank questions at once, in the given order, and returns how many were added; those already
+    /// in the quiz are skipped. Nothing is added when one of them is missing or from someone else's bank.
+    /// </summary>
+    Task<ServiceResult<int>> AddQuestionsAsync(int quizId, IReadOnlyCollection<int> questionIds, string userId, bool isAdministrator);
+
+    /// <summary>
     /// Creates a new question in the owner's root bank section and pins it to the quiz, so a question
     /// typed on the quiz lives in the bank. Fails when the quiz is missing, not allowed, or input invalid.
     /// </summary>

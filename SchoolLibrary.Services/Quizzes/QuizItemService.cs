@@ -10,6 +10,9 @@ public class QuizItemService : IQuizItemService
 {
     public const int MaxPickCount = 100;
 
+    /// <summary>The most questions pinned with one request.</summary>
+    public const int MaxQuestionsAtOnce = 100;
+
     /// <summary>The root bank section new quiz questions land in when they are not filed elsewhere.</summary>
     public const string DefaultSectionName = "Некласифицирани";
 
@@ -37,7 +40,7 @@ public class QuizItemService : IQuizItemService
             return guard;
         }
 
-        if (!await _context.Questions.AnyAsync(q => q.Id == questionId))
+        if (!await BankOf(quizId).AnyAsync(q => q.Id == questionId))
         {
             return ServiceResult<QuizItem>.Failure(ServiceError.NotFound, "Въпросът не е намерен.");
         }
@@ -54,6 +57,60 @@ public class QuizItemService : IQuizItemService
         await _context.SaveChangesAsync();
         return ServiceResult<QuizItem>.Success(item);
     }
+
+    public async Task<ServiceResult<int>> AddQuestionsAsync(int quizId, IReadOnlyCollection<int> questionIds, string userId, bool isAdministrator)
+    {
+        var guard = await EnsureManageableAsync(quizId, userId, isAdministrator);
+        if (guard != null)
+        {
+            return ServiceResult<int>.Failure(guard.Error, guard.Message!);
+        }
+
+        var ids = questionIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid, "Изберете поне един въпрос.");
+        }
+
+        if (ids.Count > MaxQuestionsAtOnce)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid, $"Наведнъж се добавят най-много {MaxQuestionsAtOnce} въпроса.");
+        }
+
+        if (await BankOf(quizId).CountAsync(q => ids.Contains(q.Id)) != ids.Count)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid, "Някой от избраните въпроси вече не е в банката.");
+        }
+
+        var present = await _context.QuizItems
+            .Where(i => i.QuizId == quizId && i.QuestionId != null)
+            .Select(i => i.QuestionId!.Value)
+            .ToListAsync();
+        var added = ids.Except(present).ToList();
+
+        var order = await NextOrderAsync(quizId);
+        foreach (var id in added)
+        {
+            _context.QuizItems.Add(new QuizItem
+            {
+                QuizId = quizId,
+                Kind = QuizItemKind.FixedQuestion,
+                QuestionId = id,
+                Order = order++
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        return ServiceResult<int>.Success(added.Count);
+    }
+
+    /// <summary>
+    /// The bank questions a quiz may use: those of its owner (any, when the owner's account was deleted).
+    /// Without this a teacher could read someone else's question by pinning its id.
+    /// </summary>
+    private IQueryable<Question> BankOf(int quizId)
+        => _context.Questions.Where(q => q.SectionId != null
+            && _context.Quizzes.Any(z => z.Id == quizId && (z.OwnerId == null || z.OwnerId == q.Section!.OwnerId)));
 
     public async Task<ServiceResult<QuizItem>> AddNewQuestionAsync(int quizId, QuestionInput input, string userId, bool isAdministrator)
     {
@@ -120,7 +177,9 @@ public class QuizItemService : IQuizItemService
             return guard;
         }
 
-        if (!await _context.Sections.AnyAsync(s => s.Id == sectionId))
+        // Only the sections of the quiz owner: anyone else's questions would show through the quiz
+        if (!await _context.Sections.AnyAsync(s => s.Id == sectionId
+            && _context.Quizzes.Any(q => q.Id == quizId && (q.OwnerId == null || q.OwnerId == s.OwnerId))))
         {
             return ServiceResult<QuizItem>.Failure(ServiceError.NotFound, "Разделът не е намерен.");
         }
