@@ -95,6 +95,45 @@ public class SectionsControllerTests
 
     // ---------- Questions ----------
 
+    [Fact]
+    public async Task Questions_OffersEverySectionToMoveTo_GroupedByTeacher()
+    {
+        var bank = new Mock<IQuizCompositionService>();
+        bank.Setup(b => b.SearchBankAsync(null, It.IsAny<BankFilter>(), 1, It.IsAny<int>()))
+            .ReturnsAsync(new BankOffer([], new PagedResult<BankQuestion>([], 0, 1, 20), null));
+        _sections.Setup(s => s.GetAllForOwnerAsync(null, null, null)).ReturnsAsync(new List<Section>
+        {
+            new() { Id = 1, Name = "Математика", OwnerId = "t1", Owner = new ApplicationUser { FirstName = "Ана", LastName = "А" } },
+            new() { Id = 2, Name = "Дроби", ParentId = 1, OwnerId = "t1" },
+            new() { Id = 3, Name = "История" }
+        });
+
+        var result = await Controller("admin", Roles.Administrator).Questions(bank.Object, new BankQuery("дроби"));
+
+        var model = Assert.IsType<BankQuestionsViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.True(model.ShowOwners);
+        Assert.Equal(new[] { "Ана А", "Изтрит профил" }, model.Targets.Select(t => t.Owner));
+        Assert.Equal(new[] { "Математика", "Математика > Дроби" }, model.Targets[0].Sections.Select(s => s.Path));
+    }
+
+    [Fact]
+    public async Task MoveAndDelete_FromTheQuestionsView_ReturnThere()
+    {
+        const string back = "/Sections/Questions?search=x";
+        _questions.Setup(q => q.MoveQuestionsAsync(It.IsAny<IReadOnlyCollection<int>>(), 8, "t1", false)).ReturnsAsync(ServiceResult<int>.Success(1));
+        _questions.Setup(q => q.DeleteQuestionsAsync(It.IsAny<IReadOnlyCollection<int>>(), "t1", false))
+            .ReturnsAsync(ServiceResult<QuestionDeleteSummary>.Success(new QuestionDeleteSummary(2, 0)));
+        var controller = Controller("t1", Roles.Teacher);
+        var url = new Mock<IUrlHelper>();
+        url.Setup(u => u.IsLocalUrl(back)).Returns(true);
+        controller.Url = url.Object;
+
+        Assert.Equal(back, Assert.IsType<LocalRedirectResult>(await controller.MoveQuestions(0, [1, 2, 3], 8, back)).Url);
+        Assert.StartsWith("Не са преместени 2", controller.TempDataText("ErrorMessage"));
+        Assert.Equal(back, Assert.IsType<LocalRedirectResult>(await controller.DeleteQuestions(0, [1, 2], back)).Url);
+        Assert.Equal(back, Assert.IsType<LocalRedirectResult>(await controller.DeleteQuestions(0, [], back)).Url);
+    }
+
     [Theory]
     [InlineData(Roles.Teacher, "t1")]
     [InlineData(Roles.Administrator, null)]
@@ -106,7 +145,7 @@ public class SectionsControllerTests
 
         var result = await Controller("t1", role).Questions(bank.Object, new BankQuery("дроби", 3, 5, 7), 2);
 
-        var model = Assert.IsType<BankBrowseViewModel>(Assert.IsType<ViewResult>(result).Model);
+        var model = Assert.IsType<BankQuestionsViewModel>(Assert.IsType<ViewResult>(result).Model);
         Assert.Same(offer, model.Offer);
         Assert.Equal(new BankQuery("дроби", 3, 5), model.Query); // the topic is not among the offered ones
     }

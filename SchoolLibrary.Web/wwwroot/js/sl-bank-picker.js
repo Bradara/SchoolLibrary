@@ -1,5 +1,5 @@
-// The page that adds bank questions to a quiz: "tick all on the page", the number of ticked questions on the
-// button, and no empty submits. Without JavaScript the form works as it is and the server answers.
+// A list of bank questions to tick (to add them to a quiz, to move or to delete them): "tick all on the page",
+// the number of ticked questions, and no empty submits. Without JavaScript the form works as it is and the server answers.
 (() => {
     'use strict';
 
@@ -12,12 +12,12 @@
     const allRow = form.querySelector('[data-pick-all]');
     const all = allRow.querySelector('input');
     const count = form.querySelector('[data-pick-count]');
-    const submit = form.querySelector('button[type="submit"]');
+    const submits = form.querySelectorAll('button[type="submit"]');
 
     const update = () => {
         const ticked = boxes.filter(box => box.checked).length;
         count.textContent = ticked > 0 ? `(${ticked})` : '';
-        submit.disabled = ticked === 0;
+        submits.forEach(button => { button.disabled = ticked === 0; });
         all.checked = ticked > 0 && ticked === boxes.length;
         all.indeterminate = ticked > 0 && ticked < boxes.length;
     };

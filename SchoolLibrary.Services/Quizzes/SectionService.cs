@@ -134,6 +134,7 @@ public class SectionService : ISectionService
     {
         var all = await _context.Sections.AsNoTracking()
             .Where(s => ownerId == null || s.OwnerId == ownerId)
+            .Include(s => s.Owner)
             .OrderBy(s => s.Name)
             .ThenBy(s => s.Id)
             .ToListAsync();

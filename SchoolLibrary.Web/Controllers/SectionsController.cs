@@ -67,8 +67,20 @@ namespace SchoolLibrary.Controllers
             var ownerId = IsAdministrator ? null : CurrentUserId;
             var offer = await bank.SearchBankAsync(ownerId, query.ToFilter(), page);
 
-            return View(new BankBrowseViewModel
+            // The picker offers every section, whatever the filters are; the administrator's is grouped by teacher
+            var sections = await _sections.GetAllForOwnerAsync(ownerId);
+            var paths = SectionPaths.Build(sections).ToDictionary(s => s.Id);
+            var targets = sections
+                .GroupBy(s => s.OwnerId)
+                .Select(g => new BankTargetGroup(g.First().Owner?.FullName ?? "Изтрит профил",
+                    paths.Values.Where(p => g.Any(s => s.Id == p.Id)).ToList()))
+                .OrderBy(g => g.Owner)
+                .ToList();
+
+            return View(new BankQuestionsViewModel
             {
+                Targets = targets,
+                ShowOwners = IsAdministrator,
                 Query = query with { SectionId = offer.SectionId },
                 Offer = offer,
                 Subjects = await _sections.GetSubjectFacetsAsync(ownerId),
@@ -350,8 +362,12 @@ namespace SchoolLibrary.Controllers
             }
 
             TempData["SuccessMessage"] = "Въпросът е променен.";
-            return LocalOrNull(returnUrl) is { } back ? LocalRedirect(back) : RedirectToAction(nameof(Details), new { id });
+            return BackTo(returnUrl, id);
         }
+
+        // To the page the form was on, or to the section
+        private IActionResult BackTo(string? returnUrl, int id)
+            => LocalOrNull(returnUrl) is { } back ? LocalRedirect(back) : RedirectToAction(nameof(Details), new { id });
 
         // Only an address on this site, never one given by a crafted link (open redirect)
         private string? LocalOrNull(string? url)
@@ -441,12 +457,12 @@ namespace SchoolLibrary.Controllers
         // POST: Sections/DeleteQuestions/5 — bulk-delete the checked questions
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteQuestions(int id, int[] questionIds)
+        public async Task<IActionResult> DeleteQuestions(int id, int[] questionIds, string? returnUrl = null)
         {
             if (questionIds is not { Length: > 0 })
             {
                 TempData["ErrorMessage"] = "Изберете поне един въпрос.";
-                return RedirectToAction(nameof(Details), new { id });
+                return BackTo(returnUrl, id);
             }
 
             var summary = (await _questions.DeleteQuestionsAsync(questionIds, CurrentUserId, IsAdministrator)).Value!;
@@ -456,18 +472,18 @@ namespace SchoolLibrary.Controllers
                 TempData["ErrorMessage"] = $"Не са изтрити {summary.KeptSolved}, защото вече са решавани в тест (резултатите на учениците се запазват).";
             }
 
-            return RedirectToAction(nameof(Details), new { id });
+            return BackTo(returnUrl, id);
         }
 
         // POST: Sections/MoveQuestions/5 — bulk-move the checked questions into another section
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> MoveQuestions(int id, int[] questionIds, int targetSectionId)
+        public async Task<IActionResult> MoveQuestions(int id, int[] questionIds, int targetSectionId, string? returnUrl = null)
         {
             if (questionIds is not { Length: > 0 })
             {
                 TempData["ErrorMessage"] = "Изберете поне един въпрос.";
-                return RedirectToAction(nameof(Details), new { id });
+                return BackTo(returnUrl, id);
             }
 
             var result = await _questions.MoveQuestionsAsync(questionIds, targetSectionId, CurrentUserId, IsAdministrator);
@@ -482,7 +498,13 @@ namespace SchoolLibrary.Controllers
             }
 
             TempData["SuccessMessage"] = $"Преместени въпроси: {result.Value}.";
-            return RedirectToAction(nameof(Details), new { id });
+            var left = questionIds.Distinct().Count() - result.Value;
+            if (left > 0)
+            {
+                TempData["ErrorMessage"] = $"Не са преместени {left}: вече са в избрания раздел или не са във вашата банка.";
+            }
+
+            return BackTo(returnUrl, id);
         }
 
         // Loads a section's subsections, ancestors (for the breadcrumb) and questions for the manage page

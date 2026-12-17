@@ -67,6 +67,18 @@ public class BankBrowseViewModel
     public virtual Dictionary<string, string> Link(BankQuery query, int page = 1) => query.ToRouteValues(page);
 }
 
+/// <summary>A teacher's sections to move questions to.</summary>
+public record BankTargetGroup(string Owner, IReadOnlyList<SectionOption> Sections);
+
+/// <summary>The questions of all sections, to be found, edited, moved and deleted.</summary>
+public class BankQuestionsViewModel : BankBrowseViewModel
+{
+    public IReadOnlyList<BankTargetGroup> Targets { get; set; } = [];
+
+    /// <summary>The administrator sees every teacher's sections, so the picker says whose they are.</summary>
+    public bool ShowOwners { get; set; }
+}
+
 /// <summary>The switch between the sections and the questions of the bank, with the filters both have.</summary>
 public record BankTabsModel(bool Questions, int? CategoryId, int? GradeLevelId);
 

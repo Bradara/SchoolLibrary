@@ -1,7 +1,7 @@
 @using SchoolLibrary.Data.Enums
 @using SchoolLibrary.Services.Quizzes
 @using SchoolLibrary.ViewModels
-@model BankBrowseViewModel
+@model BankQuestionsViewModel
 
 @{
     ViewData["Title"] = "Въпроси в банката";
@@ -36,6 +36,15 @@
     </p>
 }
 
+@if (paged.Items.Count > 0)
+{
+<form method="post" asp-action="MoveQuestions" data-bank-picker>
+    <input type="hidden" name="returnUrl" value="@here" />
+    <div class="form-check mb-2" data-pick-all hidden>
+        <input class="form-check-input" type="checkbox" id="pickAll" />
+        <label class="form-check-label small" for="pickAll">Отметни всички на страницата</label>
+    </div>
+
 @{
     string? lastPath = null;
 }
@@ -53,8 +62,10 @@
     }
     <div class="card mb-2" id="q-@question.Id">
         <div class="card-body py-2 d-flex gap-2 align-items-start">
+            <input class="form-check-input flex-shrink-0 mt-1" type="checkbox" name="questionIds" value="@question.Id" id="pick-@question.Id"
+                   aria-label="Избери: @QuestionSummary.Of(question)" />
             <div class="flex-grow-1 text-break" style="min-width: 0">
-                <div class="question-text">@Html.QuestionText(question, compact: true)</div>
+                <label for="pick-@question.Id" class="d-block question-text">@Html.QuestionText(question, compact: true)</label>
                 <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
                     <span class="badge text-bg-light">@QuestionLabels.Type(question.Type)</span>
                     @if (question.Type != QuestionType.Description)
@@ -76,4 +87,41 @@
     </div>
 }
 
+    <div class="sticky-bottom bg-body border-top py-2 d-flex flex-wrap align-items-center gap-2">
+        <span class="small text-body-secondary">Избрани <span data-pick-count>въпроси</span>:</span>
+        <select name="targetSectionId" class="form-select form-select-sm" style="max-width: 20rem" required aria-label="Премести в раздел">
+            <option value="">Премести в…</option>
+            @foreach (var group in Model.Targets)
+            {
+                if (Model.ShowOwners)
+                {
+                    <optgroup label="@group.Owner">
+                        @foreach (var target in group.Sections)
+                        {
+                            <option value="@target.Id">@target.Path.Replace(SectionPaths.Separator, " › ")</option>
+                        }
+                    </optgroup>
+                }
+                else
+                {
+                    foreach (var target in group.Sections)
+                    {
+                        <option value="@target.Id">@target.Path.Replace(SectionPaths.Separator, " › ")</option>
+                    }
+                }
+            }
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-folder-symlink" aria-hidden="true"></i> Премести</button>
+        <button type="submit" asp-action="DeleteQuestions" formnovalidate class="btn btn-sm btn-outline-danger"
+                onclick="return confirm('Да изтрия ли избраните въпроси? Ще бъдат махнати и от тестовете, в които са включени. Решаваните въпроси се запазват.');">
+            <i class="bi bi-trash" aria-hidden="true"></i> Изтрий
+        </button>
+    </div>
+</form>
+}
+
 <partial name="_BankPager" model="Model" />
+
+@section Scripts {
+    <script src="~/js/sl-bank-picker.js" asp-append-version="true"></script>
+}
