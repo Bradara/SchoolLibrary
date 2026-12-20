@@ -1,5 +1,7 @@
 // One question per screen (partial _QuizQuestionList): shows one [data-quiz-page] at a time, with
 // "Предишен/Следващ въпрос", a numbered navigator that marks the answered questions, and the submit button
+// A code question with "Провери" is green only after a check passed all tests with the program now in the box;
+// before that, a program (even the teacher's starting code) makes it yellow, so it is not taken for solved.
 // on the last screen and under the navigator. All answers stay in the one form; nothing is sent until submit.
 // Submitting with unanswered questions first lists them and asks again (on the page, not with a browser dialog,
 // which would count as leaving an exam). The timer's and proctoring's own submits are not stopped.
@@ -66,6 +68,42 @@
         return false;
     }
 
+    // Code questions that passed all tests: question id -> hash of the program that passed. Only a hash is kept,
+    // for this tab, so that a reloaded exam page keeps the green marks without storing the programs.
+    var passedKey = storageKey + ":passed";
+    var passed = {};
+    try {
+        passed = JSON.parse(sessionStorage.getItem(passedKey) || "{}") || {};
+    } catch (e) {
+        passed = {};
+    }
+
+    function normalizeCode(text) {
+        return (text || "").replace(/\r\n?/g, "\n").trim();
+    }
+
+    function hash(text) {
+        var h = 5381;
+        for (var i = 0; i < text.length; i++) {
+            h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+        }
+        return text.length + ":" + (h >>> 0).toString(36);
+    }
+
+    // "answered" (green), "started" (yellow: a checked code question not yet passing) or "" (no answer)
+    function state(page) {
+        var check = page.querySelector("[data-code-check]");
+        var code = check ? document.getElementById(check.dataset.codeId) : null;
+        if (code) {
+            var program = normalizeCode(code.value);
+            if (program === "") {
+                return "";
+            }
+            return passed[check.dataset.questionId] === hash(program) ? "answered" : "started";
+        }
+        return isAnswered(page) ? "answered" : "";
+    }
+
     function unanswered() {
         var numbers = [];
         pages.forEach(function (page, index) {
@@ -79,16 +117,18 @@
     function refreshNav() {
         navItems.forEach(function (item) {
             var index = Number(item.dataset.pagerGoto);
-            var answered = isAnswered(pages[index]);
+            var status = state(pages[index]);
+            var answered = status === "answered";
             var isCurrent = index === current;
             item.classList.toggle("sl-quiz-nav-answered", answered);
+            item.classList.toggle("sl-quiz-nav-started", status === "started");
             item.classList.toggle("sl-quiz-nav-current", isCurrent);
             if (isCurrent) {
                 item.setAttribute("aria-current", "step");
             } else {
                 item.removeAttribute("aria-current");
             }
-            item.setAttribute("aria-label", "Въпрос " + (index + 1) + (answered ? ", с отговор" : ", без отговор"));
+            item.setAttribute("aria-label", "Въпрос " + (index + 1) + (answered ? ", с отговор" : status === "started" ? ", програмата не минава всички тестове" : ", без отговор"));
         });
     }
 
@@ -168,6 +208,10 @@
     pager.querySelector("[data-pager-fallback]").hidden = true;
     buttons.hidden = false;
     nav.hidden = false;
+    var startedLegend = nav.querySelector("[data-pager-started-legend]");
+    if (startedLegend) {
+        startedLegend.hidden = !pager.querySelector("[data-code-check]");
+    }
     position.hidden = false;
 
     prev.addEventListener("click", function () {
@@ -198,6 +242,7 @@
     form.addEventListener("submit", function () {
         try {
             sessionStorage.removeItem(storageKey);
+            sessionStorage.removeItem(passedKey);
         } catch (e) {
             // Nothing stored
         }
@@ -206,6 +251,22 @@
     // The navigator follows the answers as they are given
     form.addEventListener("input", refreshNav);
     form.addEventListener("change", refreshNav);
+
+    // "Провери" (sl-code-check.js) tells which program passed all tests
+    pager.addEventListener("sl-code-checked", function (event) {
+        var detail = event.detail || {};
+        if (detail.passed) {
+            passed[detail.questionId] = hash(normalizeCode(detail.code));
+        } else {
+            delete passed[detail.questionId];
+        }
+        try {
+            sessionStorage.setItem(passedKey, JSON.stringify(passed));
+        } catch (e) {
+            // Private mode: the marks last until the page is reloaded
+        }
+        refreshNav();
+    });
 
     // An invalid field on a hidden screen would block the submit without showing why: open its screen first
     form.addEventListener("invalid", function (event) {

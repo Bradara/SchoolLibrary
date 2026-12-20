@@ -1,4 +1,4 @@
-@model SchoolLibrary.ViewModels.SectionManageViewModel
+﻿@model SchoolLibrary.ViewModels.SectionManageViewModel
 
 @{
     var topic = Model.Section;
@@ -88,8 +88,13 @@ else
     var canMove = Model.TargetSections.Count > 0;
     @* The checkboxes belong to this form; "move" and "delete" post it to different actions *@
     <form id="selectionForm" method="post" asp-action="MoveQuestions" asp-route-id="@topic.Id"
-          class="card card-body py-2 mb-2"
+          class="card card-body py-2 mb-2" data-bank-picker
           onsubmit="return document.querySelectorAll('input[name=questionIds][form=selectionForm]:checked').length > 0 || (alert('Изберете поне един въпрос.'), false);">
+        <div class="form-check mb-2" data-pick-all hidden>
+            <input class="form-check-input" type="checkbox" id="pickAll" />
+            <label class="form-check-label small" for="pickAll">Отметни всички</label>
+            <span class="small text-body-secondary ms-1" data-pick-count></span>
+        </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             <span class="small text-body-secondary">Отметни въпроси и</span>
             @if (canMove)
@@ -205,4 +210,5 @@ ANSWER: B
 
 @section Scripts {
     <partial name="_QuestionEditorScripts" />
+    <script src="~/js/sl-bank-picker.js" asp-append-version="true"></script>
 }

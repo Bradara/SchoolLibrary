@@ -1210,6 +1210,13 @@ mark.sl-diff {
   font-weight: 600;
 }
 
+.sl-quiz-nav-item.sl-quiz-nav-started {
+  background: var(--bs-warning-bg-subtle);
+  border-color: var(--bs-warning-border-subtle);
+  color: var(--bs-warning-text-emphasis);
+  font-weight: 600;
+}
+
 .sl-quiz-nav-item.sl-quiz-nav-current {
   border-color: var(--bs-primary);
   box-shadow: inset 0 0 0 2px var(--bs-primary);
@@ -1229,6 +1236,11 @@ mark.sl-diff {
 .sl-quiz-nav-swatch.sl-quiz-nav-answered {
   background: var(--bs-success-bg-subtle);
   border-color: var(--bs-success-border-subtle);
+}
+
+.sl-quiz-nav-swatch.sl-quiz-nav-started {
+  background: var(--bs-warning-bg-subtle);
+  border-color: var(--bs-warning-border-subtle);
 }
 
 /* ---------- Subjects: icon, tile and the admin picker ---------- */

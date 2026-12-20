@@ -8,7 +8,8 @@
         return;
     }
 
-    const boxes = [...form.querySelectorAll('input[name="questionIds"]:not(:disabled)')];
+    // form.elements also holds the boxes outside the form that point to it with form="…" (the section page)
+    const boxes = [...form.elements].filter(box => box.name === 'questionIds' && box.type === 'checkbox' && !box.disabled);
     const allRow = form.querySelector('[data-pick-all]');
     const all = allRow.querySelector('input');
     const count = form.querySelector('[data-pick-count]');
@@ -27,11 +28,8 @@
         boxes.forEach(box => { box.checked = all.checked; });
         update();
     });
-    form.addEventListener('change', event => {
-        if (event.target !== all) {
-            update();
-        }
-    });
+    // A box outside the form does not bubble its change to the form
+    boxes.forEach(box => box.addEventListener('change', update));
     // The browser may restore the ticks after going back
     window.addEventListener('pageshow', update);
     update();

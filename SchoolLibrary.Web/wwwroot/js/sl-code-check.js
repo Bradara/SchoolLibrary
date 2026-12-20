@@ -181,6 +181,14 @@
             .then(function (data) {
                 render(result, data);
 
+                // The question navigator (sl-quiz-pager.js) turns green only for a program that passed every test
+                if (data.ok && data.status === "Graded") {
+                    box.dispatchEvent(new CustomEvent("sl-code-checked", {
+                        bubbles: true,
+                        detail: { questionId: box.dataset.questionId, code: body.get("code"), passed: !!data.passed }
+                    }));
+                }
+
                 if (data.ok && data.counted) {
                     var wrong = Number(counter.dataset.wrong || "0");
                     // The exam's count comes from the server; while practising it is kept here
