@@ -1,12 +1,15 @@
-@* The course as the viewer sees it. A first, read-only version: editing the topics and the members comes with the
-   course editor *@
+@* The course as the viewer sees it. Its teachers edit the topics and items here; a visitor of an open or public
+   course can join; a member can leave. "Преглед като ученик" shows the page without the hidden parts *@
 @model SchoolLibrary.Services.Courses.CourseView
+@using SchoolLibrary.Data.Enums
 @using SchoolLibrary.Services.Courses
 @using SchoolLibrary.ViewModels
 @using SchoolLibrary.Extensions
 @{
     ViewData["Title"] = Model.Title;
-    var role = CourseLabels.Role(Model.Role);
+    var role = Model.IsPreview ? null : CourseLabels.Role(Model.Role);
+    var teacherTools = Model.SeesHidden && !Model.IsPreview;
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
 
 <partial name="_MessagePartial" />
@@ -18,6 +21,14 @@
     </ol>
 </nav>
 
+@if (Model.IsPreview)
+{
+    <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
+        <span class="me-auto"><i class="bi bi-eye" aria-hidden="true"></i> Така курса го вижда записан ученик: без скритите теми и елементи и без материалите, които не са за ученици.</span>
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm btn-primary">Обратно към редакцията</a>
+    </div>
+}
+
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
     <h1 class="h2 mb-0 me-2">@Model.Title</h1>
     <span class="badge text-bg-light border"><i class="bi @CourseLabels.AccessIcon(Model.Access)" aria-hidden="true"></i> @CourseLabels.Access(Model.Access)</span>
@@ -27,7 +38,7 @@
     }
     @if (Model.IsArchived)
     {
-        <span class="badge text-bg-warning">Архивиран</span>
+        <span class="badge text-bg-warning">Архивиран — само за четене</span>
     }
     @if (Model.IsHiddenByAdmin)
     {
@@ -51,6 +62,64 @@
     }
 </p>
 
+@* What the viewer can do with the course as a whole *@
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (teacherTools)
+    {
+        <a asp-action="Details" asp-route-id="@Model.Id" asp-route-preview="true" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye" aria-hidden="true"></i> Преглед като ученик</a>
+    }
+    @if (Model.SeesMembers && !Model.IsPreview)
+    {
+        <a asp-controller="CourseMembers" asp-action="Index" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-people" aria-hidden="true"></i> Участници
+            @if (Model.PendingCount > 0)
+            {
+                <span class="badge text-bg-danger">@Model.PendingCount<span class="visually-hidden"> чакат одобрение</span></span>
+            }
+        </a>
+    }
+    @if (Model.CanEditSettings && !Model.IsPreview)
+    {
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear" aria-hidden="true"></i> Настройки</a>
+    }
+    @if (Model.CanManage && !Model.IsPreview)
+    {
+        <form method="post" asp-action="Archive" asp-route-id="@Model.Id" class="d-inline"
+              data-confirm="@(Model.IsArchived ? "Да се възстанови ли курсът от архива?" : "Да се архивира ли курсът? Ще остане само за четене.")">
+            <input type="hidden" name="archived" value="@(Model.IsArchived ? "false" : "true")" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi @(Model.IsArchived ? "bi-box-arrow-up" : "bi-archive")" aria-hidden="true"></i> @(Model.IsArchived ? "Възстанови" : "Архивирай")</button>
+        </form>
+    }
+    @if (Model.Role == CourseViewerRole.Administrator && !Model.IsPreview)
+    {
+        <form method="post" asp-action="Hide" asp-route-id="@Model.Id" class="d-inline">
+            <input type="hidden" name="hidden" value="@(Model.IsHiddenByAdmin ? "false" : "true")" />
+            <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi @(Model.IsHiddenByAdmin ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i> @(Model.IsHiddenByAdmin ? "Покажи курса" : "Скрий курса")</button>
+        </form>
+    }
+    @if (Model.CanManage && !Model.IsPreview)
+    {
+        <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> Изтрий</a>
+    }
+    @if (Model.CanJoin)
+    {
+        <form method="post" asp-action="Join" asp-route-id="@Model.Id" class="d-inline">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-person-plus" aria-hidden="true"></i> Запиши се</button>
+        </form>
+    }
+    else if (!signedIn && Model.Access == CourseAccess.Public)
+    {
+        <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })" class="btn btn-sm btn-outline-primary">Влезте, за да се запишете</a>
+    }
+    @if (Model.CanLeave && !Model.IsPreview)
+    {
+        <form method="post" asp-action="Leave" asp-route-id="@Model.Id" class="d-inline ms-auto"
+              data-confirm="@(Model.Role == CourseViewerRole.Pending ? "Да се оттегли ли заявката за записване?" : "Да напуснете ли курса?")">
+            <button type="submit" class="btn btn-sm btn-outline-danger">@(Model.Role == CourseViewerRole.Pending ? "Оттегли заявката" : "Напусни курса")</button>
+        </form>
+    }
+</div>
+
 @Html.MarkdownBlock(Model.Description)
 
 @if (!Model.ContentVisible)
@@ -60,65 +129,55 @@
         {
             <text>Заявката ви за записване чака одобрение от учителя.</text>
         }
+        else if (Model.CanJoin)
+        {
+            <text>Запишете се, за да видите темите и материалите на курса.</text>
+        }
         else
         {
             <text>Съдържанието на курса е за записаните участници.</text>
         }
     </div>
 }
-else if (Model.Topics.Count == 0)
-{
-    <p class="text-body-secondary mt-4">Курсът все още няма теми.</p>
-}
 else
 {
-    <div class="mt-4">
-        @foreach (var topic in Model.Topics)
+    <div class="row g-4 mt-1">
+        @if (Model.Topics.Count > 1)
         {
-            <section class="card mb-3" aria-labelledby="topic-@topic.Id">
-                <div class="card-body">
-                    <h2 class="h5 card-title" id="topic-@topic.Id">
-                        @topic.Number. @topic.Title
-                        @if (topic.IsHidden)
+            <nav class="col-lg-3 order-lg-2" aria-label="Теми на курса">
+                <div class="course-toc">
+                    <h2 class="section-title">Теми</h2>
+                    <ol class="list-unstyled small mb-0">
+                        @foreach (var topic in Model.Topics)
                         {
-                            <span class="badge text-bg-secondary fw-normal ms-1">скрита</span>
+                            <li><a href="#topic-@topic.Id" class="@(topic.IsHidden ? "text-body-secondary" : null)">@topic.Number. @topic.Title</a></li>
                         }
-                    </h2>
-                    @if (!string.IsNullOrWhiteSpace(topic.Summary))
-                    {
-                        <p class="text-body-secondary small">@topic.Summary</p>
-                    }
-                    @if (topic.Items.Count == 0)
-                    {
-                        <p class="small text-body-secondary mb-0">Няма съдържание.</p>
-                    }
-                    else
-                    {
-                        <ul class="list-unstyled mb-0">
-                            @foreach (var item in topic.Items)
-                            {
-                                <li class="py-1">
-                                    <i class="bi @item.Icon" aria-hidden="true"></i>
-                                    <span class="visually-hidden">@item.Label:</span>
-                                    @item.Title
-                                    @if (item.IsHidden)
-                                    {
-                                        <span class="badge text-bg-secondary fw-normal">скрит</span>
-                                    }
-                                    @if (item.NotForStudents)
-                                    {
-                                        <span class="badge text-bg-warning fw-normal">не е видим за учениците</span>
-                                    }
-                                    @if (item.Note != null)
-                                    {
-                                        <div class="small text-body-secondary ms-4">@item.Note</div>
-                                    }
-                                </li>
-                            }
-                        </ul>
-                    }
+                    </ol>
                 </div>
-            </section>
+            </nav>
         }
+        <div class="@(Model.Topics.Count > 1 ? "col-lg-9 order-lg-1" : "col-12")">
+            @if (Model.Topics.Count == 0)
+            {
+                <p class="text-body-secondary">@(Model.CanEditContent && !Model.IsPreview ? "Курсът още няма теми. Започнете с първата тема отдолу." : "Курсът все още няма теми.")</p>
+            }
+            @for (var i = 0; i < Model.Topics.Count; i++)
+            {
+                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i)" />
+            }
+
+            @if (Model.CanEditContent && !Model.IsPreview)
+            {
+                <form method="post" asp-controller="CourseContent" asp-action="AddTopic" class="card card-body mb-3" id="new-topic">
+                    <input type="hidden" name="courseId" value="@Model.Id" />
+                    <h2 class="h6">Нова тема</h2>
+                    <label class="form-label small mb-1" for="new-topic-title">Име</label>
+                    <input class="form-control mb-2" id="new-topic-title" name="title" maxlength="200" required placeholder="напр. Тема 1. Дроби" />
+                    <label class="form-label small mb-1" for="new-topic-summary">Кратко описание (по желание)</label>
+                    <textarea class="form-control mb-2" id="new-topic-summary" name="summary" rows="2" maxlength="1000"></textarea>
+                    <div><button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави тема</button></div>
+                </form>
+            }
+        </div>
     </div>
 }

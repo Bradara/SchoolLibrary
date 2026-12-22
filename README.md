@@ -24,6 +24,7 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core, PostgreSQL and ASP
 - [Tests and coverage](#tests-and-coverage)
 - [Getting started](#getting-started)
 - [Deployment](#deployment)
+- [Bulgarian voice for reading aloud](#bulgarian-voice-for-reading-aloud)
 - [Writing documents locally](#writing-documents-locally)
 - [Why PostgreSQL](#why-postgresql)
 
@@ -51,7 +52,7 @@ Teachers also build **quizzes** from their own **question bank**: open practice 
   - *EPUB* (epub.js): font, line spacing, justified text, hyphenation, two pages; bookmarks, full-text search, highlights in four colors with notes (downloadable as Markdown).
   - *Markdown*: a contents menu from the headings, "whole document" or "by chapter" (chapters start at the highest heading level used at least twice), and the place where the reader stopped, saved like the other readers (on the server when signed in, in the browser for a visitor) and offered with a "continue from …" button instead of a jump; bookmarks (kept like the EPUB ones) and full-text search with highlighted matches that leaves formulas, diagrams and graphs out; highlights in four colors with notes (downloadable as Markdown), kept as a quote (the passage and a little text around it), so they are found again after the teacher edits the document; a highlight whose text was removed stays in the list of notes; read aloud, where a simple formula is spoken in words ("x^2 + 1" → "x squared plus 1"), any other formula, a diagram, a graph or a block of code is named in a word, and "by chapter" opens the next chapter when the reading gets there.
   - Both remember the last page — in the account for signed-in users (on any device), in `localStorage` for guests.
-  - *Read aloud* in all three readers with the browser's own voices (Web Speech API): the current sentence is highlighted and the page follows it, with a choice of voice and speed. The text never leaves the browser.
+  - *Read aloud* in all three readers with the browser's own voices (Web Speech API): the current sentence is highlighted and the page follows it, with a choice of voice and speed. The text never leaves the browser. See [Bulgarian voice for reading aloud](#bulgarian-voice-for-reading-aloud) for adding a Bulgarian voice.
 - **Find resources** (teachers): a topic is searched in a fixed list of sources (Wikipedia, Wikisource, Wikibooks, PhET, Project Gutenberg, Internet Archive, GeoGebra, Scratch and, when an API key is set, YouTube). Each suggestion shows its source, license, whether it can be embedded and whether the catalog already has it; nothing is saved until the teacher ticks it. Users never give an address to fetch, so the server cannot be made to call arbitrary hosts. YouTube results are embeddable videos only, with strict safe search; Creative Commons videos get CC BY 3.0, the rest the standard YouTube license.
 - **Licenses**: required for every resource, managed by administrators, shown in the list and the details.
 - **Duplicate protection**: links are normalized and must be unique across the platform.
@@ -443,6 +444,28 @@ docker compose up -d --build
 ```
 
 `scripts/backup-db.sh` dumps the database and removes old dumps; run it from cron.
+
+## Bulgarian voice for reading aloud
+
+The readers use the voices installed in the browser and the operating system. When there is no
+Bulgarian voice, the reader shows a message instead of reading with a voice for another language.
+A Bulgarian voice can be added in several ways:
+
+- **Windows:** Settings → Time & language → Speech → "Add voices" → Bulgarian. The Microsoft Ivan
+  voice works offline in Chrome and Edge. Edge also offers the online voices Kalina and Borislav.
+- **BGMTTS** ([github.com/Bradara/bgmtts-tools](https://github.com/Bradara/bgmtts-tools)): a free
+  Bulgarian voice (female and male) based on the [bgmtts](https://huggingface.co/monydochev/bgmtts)
+  model (MIT license). It runs entirely on the computer, offline, and the text is not sent anywhere.
+  The files are in [Releases](https://github.com/Bradara/bgmtts-tools/releases):
+  - *Chrome and Edge:* an extension. The voices "BGMTTS Симона" and "BGMTTS Симеон" appear in the
+    reader's voice list. To install it, unzip the archive, open `chrome://extensions`, turn on
+    "Developer mode" and choose "Load unpacked".
+  - *Firefox:* the signed add-on (`.xpi`) is dropped onto the Firefox window. It reads selected text
+    and whole pages with its own player, but does not appear as a voice in the site's reader,
+    because Firefox has no API for that.
+  - *Windows (all programs):* an installer that adds the voices to the system (SAPI 5). Firefox,
+    Word, NVDA and Balabolka then see them, and in Firefox they also appear in the site's reader.
+    Chrome and Edge do not list SAPI 5 voices, so there the extension is used.
 
 ## Writing documents locally
 

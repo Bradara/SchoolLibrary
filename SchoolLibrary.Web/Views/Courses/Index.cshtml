@@ -13,10 +13,16 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h1 class="mb-0"><i class="bi bi-easel2" aria-hidden="true"></i> Курсове</h1>
-    @if (Model.CanCreate)
-    {
-        <a asp-action="Create" class="btn btn-primary">+ Нов курс</a>
-    }
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.IsSignedIn)
+        {
+            <a asp-action="Enroll" class="btn btn-outline-primary"><i class="bi bi-key" aria-hidden="true"></i> Запиши се с код</a>
+        }
+        @if (Model.CanCreate)
+        {
+            <a asp-action="Create" class="btn btn-primary">+ Нов курс</a>
+        }
+    </div>
 </div>
 
 @* The scope switch keeps the other choices; its numbers already count them *@

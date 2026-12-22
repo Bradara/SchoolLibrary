@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SchoolLibrary.Extensions;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Common;
@@ -100,11 +102,12 @@ namespace SchoolLibrary.Controllers
             return signedIn && counts.Mine > 0 ? CourseScope.Mine : CourseScope.Shared;
         }
 
-        // GET: Courses/Details/5 — the course as the viewer sees it; a course they may not see is "not found"
+        // GET: Courses/Details/5 — the course as the viewer sees it; a course they may not see is "not found".
+        // ?preview=true shows its teachers the course as a student sees it.
         [AllowAnonymous]
-        public async Task<IActionResult> Details(int id)
+        public async Task<IActionResult> Details(int id, bool preview = false)
         {
-            var course = await _courses.GetAsync(id, Viewer);
+            var course = await _courses.GetAsync(id, Viewer, preview);
             return course == null ? NotFound() : View(course);
         }
 
@@ -141,6 +144,182 @@ namespace SchoolLibrary.Controllers
 
             await FillChoicesAsync(model, licenses);
             return View(model);
+        }
+
+        // GET: Courses/Edit/5 — the settings: only the owner, while the course is not archived
+        public async Task<IActionResult> Edit(int id, [FromServices] ILicenseService licenses)
+        {
+            var settings = await _courses.GetSettingsAsync(id, Viewer);
+            if (!settings.Succeeded)
+            {
+                return Refused(settings, id);
+            }
+
+            var input = settings.Value!;
+            var model = new CourseFormViewModel
+            {
+                Title = input.Title,
+                Description = input.Description,
+                Access = input.Access,
+                LicenseId = input.LicenseId,
+                SelectedCategoryIds = input.CategoryIds?.ToList() ?? new(),
+                SelectedGradeLevelIds = input.GradeLevelIds?.ToList() ?? new()
+            };
+            await FillChoicesAsync(model, licenses);
+            ViewData["CourseId"] = id;
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, [FromServices] ILicenseService licenses, CourseFormViewModel model)
+        {
+            if (ModelState.IsValid)
+            {
+                var result = await _courses.UpdateAsync(id, model.ToInput(), Viewer);
+                if (result.Succeeded)
+                {
+                    TempData["SuccessMessage"] = "Настройките са запазени.";
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                if (result.Error is ServiceError.NotFound or ServiceError.Forbidden or ServiceError.Conflict)
+                {
+                    return Refused(result, id);
+                }
+
+                ModelState.AddModelError(string.Empty, result.Message!);
+            }
+
+            await FillChoicesAsync(model, licenses);
+            ViewData["CourseId"] = id;
+            return View(model);
+        }
+
+        // POST: Courses/Archive/5 — archive (read-only) or restore: the owner or an administrator
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Archive(int id, bool archived)
+        {
+            var result = await _courses.SetArchivedAsync(id, archived, Viewer);
+            return Done(result, id, archived ? "Курсът е архивиран." : "Курсът е възстановен от архива.");
+        }
+
+        // POST: Courses/Hide/5 — an administrator hides the course from everyone but its teachers
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.Administrator)]
+        public async Task<IActionResult> Hide(int id, bool hidden)
+        {
+            var result = await _courses.SetHiddenByAdminAsync(id, hidden, Viewer);
+            return Done(result, id, hidden ? "Курсът е скрит." : "Курсът отново се вижда.");
+        }
+
+        // GET: Courses/Delete/5 — the confirmation
+        public async Task<IActionResult> Delete(int id)
+        {
+            var course = await _courses.GetAsync(id, Viewer);
+            if (course == null)
+            {
+                return NotFound();
+            }
+
+            return course.CanManage ? View(course) : Forbid();
+        }
+
+        [HttpPost, ActionName(nameof(Delete))]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id)
+        {
+            var result = await _courses.DeleteAsync(id, Viewer);
+            if (!result.Succeeded)
+            {
+                return Refused(result, id);
+            }
+
+            TempData["SuccessMessage"] = "Курсът е изтрит.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // POST: Courses/Join/5 — a signed-in visitor joins an open or public course
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Join([FromServices] ICourseMembershipService members, int id)
+        {
+            var result = await members.JoinAsync(id, Viewer);
+            if (!result.Succeeded)
+            {
+                return Refused(result, id);
+            }
+
+            TempData["SuccessMessage"] = result.Value!.IsPending ? "Заявката е изпратена на учителя." : "Записахте се в курса.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // POST: Courses/Leave/5 — a member leaves (the owner cannot)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Leave([FromServices] ICourseMembershipService members, int id)
+        {
+            var result = await members.LeaveAsync(id, Viewer);
+            if (!result.Succeeded)
+            {
+                return Refused(result, id);
+            }
+
+            TempData["SuccessMessage"] = "Напуснахте курса.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // GET: Courses/Enroll?code=ABCD2345 — the code from the teacher (also as a link)
+        public IActionResult Enroll(string? code = null) => View(new CourseEnrollViewModel { Code = code });
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.CourseCode)]
+        public async Task<IActionResult> Enroll([FromServices] ICourseMembershipService members, CourseEnrollViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var result = await members.JoinByCodeAsync(model.Code, Viewer);
+            if (!result.Succeeded)
+            {
+                ModelState.AddModelError(string.Empty, result.Message!);
+                return View(model);
+            }
+
+            TempData["SuccessMessage"] = result.Value!.IsPending
+                ? "Заявката е изпратена. Ще видите съдържанието, след като учителят ви одобри."
+                : "Записахте се в курса.";
+            return RedirectToAction(nameof(Details), new { id = result.Value.CourseId });
+        }
+
+        /// <summary>Not found and forbidden as such; a conflict or a wrong value as a message on the course page.</summary>
+        private IActionResult Refused(ServiceResult result, int id) => result.Error switch
+        {
+            ServiceError.NotFound => NotFound(),
+            ServiceError.Forbidden => Forbid(),
+            _ => Message(result.Message!, id)
+        };
+
+        private IActionResult Message(string error, int id)
+        {
+            TempData["ErrorMessage"] = error;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        private IActionResult Done(ServiceResult result, int id, string success)
+        {
+            if (!result.Succeeded)
+            {
+                return Refused(result, id);
+            }
+
+            TempData["SuccessMessage"] = success;
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         private async Task FillChoicesAsync(CourseFormViewModel model, ILicenseService licenses)

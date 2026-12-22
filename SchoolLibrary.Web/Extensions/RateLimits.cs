@@ -18,6 +18,9 @@ namespace SchoolLibrary.Extensions
         /// <summary>Entering an exam code and the student's name (POST).</summary>
         public const string ExamEntry = "exam-entry";
 
+        /// <summary>Entering a course code (POST): signed-in users only, counted by account.</summary>
+        public const string CourseCode = "course-code";
+
         /// <summary>Running programs on the code server: checking and submitting a practice quiz, checking during an exam.</summary>
         public const string CodeRun = "code-run";
 
@@ -29,6 +32,7 @@ namespace SchoolLibrary.Extensions
 
         public const int SignInPerAddress = 30;
         public const int ExamEntryPerAddress = 120;
+        public const int CourseCodesPerUser = 10;
         public const int CodeRunsPerUser = 20;
         public const int CodeRunsPerAddress = 120;
         public const int PostsPerUser = 10;
@@ -48,6 +52,7 @@ namespace SchoolLibrary.Extensions
 
                 options.AddPolicy(SignIn, ForSignIn);
                 options.AddPolicy(ExamEntry, ForExamEntry);
+                options.AddPolicy(CourseCode, ForCourseCode);
                 options.AddPolicy(CodeRun, ForCodeRun);
                 options.AddPolicy(Posting, ForPosting);
                 options.AddPolicy(ExternalSearch, ForExternalSearch);
@@ -58,6 +63,9 @@ namespace SchoolLibrary.Extensions
 
         public static RateLimitPartition<string> ForExamEntry(HttpContext context)
             => IsPost(context) ? ByAddress(context, ExamEntryPerAddress) : NoLimit();
+
+        public static RateLimitPartition<string> ForCourseCode(HttpContext context)
+            => IsPost(context) ? ByUserOrAddress(context, CourseCodesPerUser) : NoLimit();
 
         public static RateLimitPartition<string> ForCodeRun(HttpContext context)
             => !IsPost(context) ? NoLimit()

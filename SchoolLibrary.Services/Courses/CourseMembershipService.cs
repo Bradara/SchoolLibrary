@@ -88,7 +88,9 @@ public class CourseMembershipService : ICourseMembershipService
             return ServiceResult<PagedResult<CourseCandidate>>.Failure(ServiceError.Invalid, "Непозната роля в курса.");
         }
 
-        var loaded = await LoadCourseAsync(courseId, viewer, Manages(role));
+        // An administrator searches teachers only to give the course to one of them
+        var loaded = await LoadCourseAsync(courseId, viewer,
+            r => Manages(role)(r) || (role == CourseRole.Teacher && r == CourseViewerRole.Administrator), allowArchived: viewer.IsAdministrator);
         if (!loaded.Succeeded)
         {
             return ServiceResult<PagedResult<CourseCandidate>>.Failure(loaded.Error, loaded.Message!);
@@ -489,11 +491,12 @@ public class CourseMembershipService : ICourseMembershipService
         where r.Name == Roles.Teacher
         select ur.UserId;
 
-    private async Task<ServiceResult<Course>> LoadCourseAsync(int courseId, ResourceViewer viewer, Func<CourseViewerRole, bool> allowed)
+    private async Task<ServiceResult<Course>> LoadCourseAsync(int courseId, ResourceViewer viewer, Func<CourseViewerRole, bool> allowed,
+        bool allowArchived = false)
     {
         var course = await _context.Courses.FirstOrDefaultAsync(c => c.Id == courseId);
         return course == null
             ? ServiceResult<Course>.Failure(ServiceError.NotFound, CourseChecks.CourseNotFound)
-            : await CourseChecks.CheckAsync(_context, course, viewer, allowed, allowArchived: false, course);
+            : await CourseChecks.CheckAsync(_context, course, viewer, allowed, allowArchived, course);
     }
 }

@@ -18,7 +18,8 @@ public class CourseService : ICourseService
 {
     public const int MaxTopics = 100;
 
-    private const string CourseNotFound = CourseChecks.CourseNotFound;
+    /// <summary>The message of a course the viewer may not see (also for one that does not exist).</summary>
+    public const string CourseNotFound = CourseChecks.CourseNotFound;
     private const string TopicNotFound = "Темата не е намерена.";
     private const string ItemNotFound = "Елементът не е намерен.";
 
@@ -31,7 +32,16 @@ public class CourseService : ICourseService
 
     // ---------- Reading ----------
 
-    public async Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer)
+    /// <summary>
+    /// The viewer of a preview "as a student": signed in, with a student's audience and no resources of their own,
+    /// so a catalog resource shows only when a student would see it.
+    /// </summary>
+    public static readonly ResourceViewer PreviewStudent =
+        new("preview:student", ResourceAudience.Guests | ResourceAudience.Students, false);
+
+    public const int CandidatePageSize = 10;
+
+    public async Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer, bool asStudent = false)
     {
         var course = await _context.Courses
             .AsNoTracking()
@@ -51,8 +61,20 @@ public class CourseService : ICourseService
             return null;
         }
 
+        var realRole = role;
+        var preview = asStudent && CourseRights.SeesHidden(role);
+        var itemViewer = viewer;
+        if (preview)
+        {
+            role = CourseViewerRole.Student;
+            itemViewer = PreviewStudent;
+        }
+
         var contentVisible = CourseRights.CanSeeContent(course, role);
-        var topics = contentVisible ? await LoadTopicsAsync(course, viewer, role) : Array.Empty<CourseTopicView>();
+        var topics = contentVisible ? await LoadTopicsAsync(course, itemViewer, role) : Array.Empty<CourseTopicView>();
+        var pending = CourseRights.ManagesStudents(realRole) && !preview
+            ? await _context.CourseMembers.CountAsync(m => m.CourseId == courseId && m.Status == CourseMemberStatus.Pending)
+            : 0;
 
         return new CourseView(
             course.Id,
@@ -71,7 +93,9 @@ public class CourseService : ICourseService
             CourseRights.CanEditSettings(course, role),
             CourseRights.CanManage(role),
             CourseRights.CanJoinFreely(course, role),
-            topics);
+            topics,
+            preview,
+            pending);
     }
 
     private static readonly System.Globalization.CultureInfo BulgarianCulture = new("bg-BG");
@@ -166,6 +190,140 @@ public class CourseService : ICourseService
     private static CourseItemView Unavailable(CourseItem item, CourseItemKind kind, int targetId) =>
         new(item.Id, kind, targetId, "Недостъпно съдържание", "bi-slash-circle", "Недостъпно", item.Note,
             item.IsHidden, IsAvailable: false);
+
+    public async Task<ServiceResult<CourseInput>> GetSettingsAsync(int courseId, ResourceViewer viewer)
+    {
+        var loaded = await LoadCourseAsync(courseId, viewer, CourseRights.EditsSettings, withTags: true);
+        if (!loaded.Succeeded)
+        {
+            return ServiceResult<CourseInput>.Failure(loaded.Error, loaded.Message!);
+        }
+
+        var course = loaded.Value!;
+        return ServiceResult<CourseInput>.Success(new CourseInput(course.Title, course.Description, course.Access, course.LicenseId,
+            course.Categories.Select(c => c.Id).ToList(), course.GradeLevels.Select(g => g.Id).ToList()));
+    }
+
+    public async Task<ServiceResult<PagedResult<CourseItemCandidate>>> GetCandidatesAsync(
+        int topicId, CourseItemSource source, string? search, bool sameSubject, int page, ResourceViewer viewer)
+    {
+        var loaded = await LoadTopicAsync(topicId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return ServiceResult<PagedResult<CourseItemCandidate>>.Failure(loaded.Error, loaded.Message!);
+        }
+
+        var topic = loaded.Value!;
+        var courseId = topic.CourseId;
+        var userId = viewer.UserId;
+        page = Math.Max(1, page);
+        var term = ReaderText.OneLine(search, 101).ToLower();
+        var added = await _context.CourseItems.AsNoTracking()
+            .Where(i => i.TopicId == topicId)
+            .Select(i => new { i.ResourceId, i.QuizId, i.ExamAssignmentId })
+            .ToListAsync();
+
+        int total;
+        List<CourseItemCandidate> items;
+        switch (source)
+        {
+            case CourseItemSource.Lessons:
+            case CourseItemSource.Free:
+            case CourseItemSource.Uploads:
+            {
+                var kind = source switch
+                {
+                    CourseItemSource.Lessons => ResourceKind.Lesson,
+                    CourseItemSource.Free => ResourceKind.External,
+                    _ => ResourceKind.Upload
+                };
+                var query = _context.Resources.AsNoTracking().VisibleTo(viewer)
+                    .Where(r => r.Kind == kind && (r.CourseId == null || r.CourseId == courseId));
+                if (sameSubject)
+                {
+                    var subjectIds = await _context.Courses.Where(c => c.Id == courseId)
+                        .SelectMany(c => c.Categories).Select(c => c.Id).ToListAsync();
+                    if (subjectIds.Count > 0)
+                    {
+                        query = query.Where(r => r.Categories.Any(c => subjectIds.Contains(c.Id)));
+                    }
+                }
+
+                if (term.Length > 0)
+                {
+                    query = query.Where(r => r.Title.ToLower().Contains(term) || r.Author.ToLower().Contains(term));
+                }
+
+                total = await query.CountAsync();
+                var resources = await query
+                    .Include(r => r.File)
+                    .OrderByDescending(r => r.CourseId == courseId).ThenByDescending(r => r.CreatedOn).ThenByDescending(r => r.Id)
+                    .Skip((page - 1) * CandidatePageSize).Take(CandidatePageSize)
+                    .ToListAsync();
+                var addedIds = added.Where(a => a.ResourceId != null).Select(a => a.ResourceId!.Value).ToHashSet();
+                items = resources.Select(r =>
+                {
+                    var media = ResourceMedia.For(r);
+                    var origin = r.CourseId == courseId ? "в курса" : string.IsNullOrWhiteSpace(r.Author) ? null : r.Author;
+                    var detail = origin == null ? media.Label : $"{media.Label} · {origin}";
+                    return new CourseItemCandidate(CourseItemKind.Resource, r.Id, r.Title, detail, media.Icon, addedIds.Contains(r.Id));
+                }).ToList();
+                break;
+            }
+
+            case CourseItemSource.Quizzes:
+            {
+                var query = _context.Quizzes.AsNoTracking()
+                    .Where(q => q.Mode == QuizMode.Practice
+                        && (q.CourseId == courseId || (q.CourseId == null && userId != null && q.OwnerId == userId)));
+                if (term.Length > 0)
+                {
+                    query = query.Where(q => q.Title.ToLower().Contains(term));
+                }
+
+                total = await query.CountAsync();
+                var quizzes = await query
+                    .OrderByDescending(q => q.CreatedOn).ThenByDescending(q => q.Id)
+                    .Skip((page - 1) * CandidatePageSize).Take(CandidatePageSize)
+                    .ToListAsync();
+                var addedIds = added.Where(a => a.QuizId != null).Select(a => a.QuizId!.Value).ToHashSet();
+                items = quizzes.Select(q => new CourseItemCandidate(CourseItemKind.Quiz, q.Id, q.Title,
+                    q.IsPublished ? "Публикувано" : "Непубликувано — учениците няма да го виждат",
+                    LessonStepLooks.QuizIcon, addedIds.Contains(q.Id))).ToList();
+                break;
+            }
+
+            case CourseItemSource.Exams:
+            {
+                var query = _context.ExamAssignments.AsNoTracking()
+                    .Where(e => userId != null && e.SchoolClass.OwnerId == userId);
+                if (term.Length > 0)
+                {
+                    query = query.Where(e => e.Quiz.Title.ToLower().Contains(term) || e.SchoolClass.Name.ToLower().Contains(term));
+                }
+
+                total = await query.CountAsync();
+                var exams = await query
+                    .Include(e => e.Quiz)
+                    .Include(e => e.SchoolClass)
+                    .OrderByDescending(e => e.CreatedOn).ThenByDescending(e => e.Id)
+                    .Skip((page - 1) * CandidatePageSize).Take(CandidatePageSize)
+                    .ToListAsync();
+                var addedIds = added.Where(a => a.ExamAssignmentId != null).Select(a => a.ExamAssignmentId!.Value).ToHashSet();
+                items = exams.Select(e => new CourseItemCandidate(CourseItemKind.Exam, e.Id, e.Quiz.Title,
+                    $"{e.SchoolClass.Name} · {(e.IsOpen ? "отворен" : "затворен")}",
+                    LessonStepLooks.ExamIcon, addedIds.Contains(e.Id))).ToList();
+                break;
+            }
+
+            default:
+                return ServiceResult<PagedResult<CourseItemCandidate>>.Failure(ServiceError.Invalid, "Непознат вид съдържание.");
+        }
+
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)CandidatePageSize));
+        return ServiceResult<PagedResult<CourseItemCandidate>>.Success(
+            new PagedResult<CourseItemCandidate>(items, total, Math.Min(page, totalPages), CandidatePageSize));
+    }
 
     // ---------- The course ----------
 

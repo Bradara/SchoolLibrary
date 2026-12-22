@@ -1,0 +1,25 @@
+@model SchoolLibrary.ViewModels.CourseEnrollViewModel
+@{
+    ViewData["Title"] = "Записване с код";
+}
+
+<h1 class="h3 mb-3"><i class="bi bi-key" aria-hidden="true"></i> Записване в курс с код</h1>
+
+<div class="row">
+    <div class="col-md-7 col-lg-5">
+        <p class="text-body-secondary">Въведете кода, който сте получили от учителя.</p>
+        <form method="post" asp-action="Enroll">
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+            <label asp-for="Code" class="form-label"></label>
+            <input asp-for="Code" class="form-control form-control-lg text-uppercase mb-1" autocomplete="off" autocapitalize="characters"
+                   spellcheck="false" placeholder="ABCD2345" />
+            <span asp-validation-for="Code" class="text-danger small d-block mb-2"></span>
+            <button type="submit" class="btn btn-primary mt-2">Запиши се</button>
+            <a asp-action="Index" class="btn btn-link mt-2">Отказ</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,267 @@
+@* The members of a course. Its teachers add people from a search (by name or e-mail), approve and remove them and
+   manage the code; an administrator reads the list and can give the course to another teacher *@
+@model SchoolLibrary.ViewModels.CourseMembersPageViewModel
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    var m = Model.Members;
+    ViewData["Title"] = "Участници — " + m.Title;
+    var searching = Model.Candidates != null;
+}
+
+<partial name="_MessagePartial" />
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@m.CourseId">@m.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Участници</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3"><i class="bi bi-people" aria-hidden="true"></i> Участници</h1>
+
+@if (m.IsArchived)
+{
+    <div class="alert alert-warning">Курсът е архивиран: списъкът е само за четене.</div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        @if (m.Pending.Count > 0)
+        {
+            <section class="card mb-3 border-warning" aria-labelledby="pending-heading">
+                <div class="card-body">
+                    <h2 class="h6" id="pending-heading">Чакат одобрение (@m.Pending.Count)</h2>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var p in m.Pending)
+                        {
+                            <li class="d-flex flex-wrap align-items-center gap-2 py-1">
+                                <span class="me-auto">@p.FullName <span class="small text-body-secondary">@p.Email</span></span>
+                                @if (m.CanManageStudents)
+                                {
+                                    <form method="post" asp-action="Approve" asp-route-id="@m.CourseId" class="d-inline">
+                                        <input type="hidden" name="userIds" value="@p.UserId" />
+                                        <button type="submit" class="btn btn-sm btn-success">Одобри</button>
+                                    </form>
+                                    <form method="post" asp-action="Remove" asp-route-id="@m.CourseId" class="d-inline" data-confirm="Да се откаже ли заявката на @p.FullName?">
+                                        <input type="hidden" name="userId" value="@p.UserId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Откажи</button>
+                                    </form>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    @if (m.CanManageStudents && m.Pending.Count > 1)
+                    {
+                        <form method="post" asp-action="Approve" asp-route-id="@m.CourseId" class="mt-2">
+                            @foreach (var p in m.Pending)
+                            {
+                                <input type="hidden" name="userIds" value="@p.UserId" />
+                            }
+                            <button type="submit" class="btn btn-sm btn-outline-success">Одобри всички</button>
+                        </form>
+                    }
+                </div>
+            </section>
+        }
+
+        <section class="card mb-3" aria-labelledby="teachers-heading">
+            <div class="card-body">
+                <h2 class="h6" id="teachers-heading">Учители (@(m.Teachers.Count + (m.OwnerName != null ? 1 : 0)))</h2>
+                <ul class="list-unstyled mb-0">
+                    @if (m.OwnerName != null)
+                    {
+                        <li class="py-1">@m.OwnerName <span class="badge text-bg-secondary fw-normal">създател</span></li>
+                    }
+                    @foreach (var t in m.Teachers)
+                    {
+                        <li class="d-flex flex-wrap align-items-center gap-2 py-1">
+                            <span class="me-auto">@t.FullName <span class="small text-body-secondary">@t.Email</span></span>
+                            @if (m.CanTransfer)
+                            {
+                                <form method="post" asp-action="Transfer" asp-route-id="@m.CourseId" class="d-inline" data-confirm="Да се прехвърли ли курсът на @t.FullName?">
+                                    <input type="hidden" name="userId" value="@t.UserId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Направи създател</button>
+                                </form>
+                            }
+                            @if (m.CanManageTeachers)
+                            {
+                                <form method="post" asp-action="Remove" asp-route-id="@m.CourseId" class="d-inline" data-confirm="Да се махне ли @t.FullName от учителите на курса?">
+                                    <input type="hidden" name="userId" value="@t.UserId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Махни @t.FullName"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                </form>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+
+        <section class="card mb-3" aria-labelledby="students-heading">
+            <div class="card-body">
+                <h2 class="h6" id="students-heading">Ученици (@m.Students.Count)</h2>
+                @if (m.Students.Count == 0)
+                {
+                    <p class="small text-body-secondary mb-0">Все още няма записани ученици. Добавете ги от търсенето или им дайте кода на курса.</p>
+                }
+                else
+                {
+                    <ol class="mb-0 ps-3">
+                        @foreach (var s in m.Students)
+                        {
+                            <li class="py-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <span class="me-auto">@s.FullName <span class="small text-body-secondary">@s.Email</span></span>
+                                    @if (m.CanManageStudents)
+                                    {
+                                        <form method="post" asp-action="Remove" asp-route-id="@m.CourseId" class="d-inline" data-confirm="Да се махне ли @s.FullName от курса?">
+                                            <input type="hidden" name="userId" value="@s.UserId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Махни @s.FullName"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                        </form>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ol>
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="col-lg-5">
+        @if (m.CanManageStudents)
+        {
+            <section class="card mb-3" aria-labelledby="code-heading">
+                <div class="card-body">
+                    <h2 class="h6" id="code-heading"><i class="bi bi-key" aria-hidden="true"></i> Код за записване</h2>
+                    @if (m.EnrollCode != null)
+                    {
+                        <p class="display-6 font-monospace mb-1">@m.EnrollCode</p>
+                        <p class="small mb-2">Учениците въвеждат кода от „Курсове → Запиши се с код“ или отварят връзката:<br />
+                            <code class="user-select-all">@Model.EnrollLink</code></p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <form method="post" asp-action="SetCode" asp-route-id="@m.CourseId" data-confirm="Да се смени ли кодът? Старият спира да работи.">
+                                <input type="hidden" name="enabled" value="true" />
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Нов код</button>
+                            </form>
+                            <form method="post" asp-action="SetCode" asp-route-id="@m.CourseId">
+                                <input type="hidden" name="enabled" value="false" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Изключи кода</button>
+                            </form>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="small text-body-secondary">Без код в курса влизат само хората, които добавите.</p>
+                        <form method="post" asp-action="SetCode" asp-route-id="@m.CourseId">
+                            <input type="hidden" name="enabled" value="true" />
+                            <button type="submit" class="btn btn-sm btn-primary">Създай код</button>
+                        </form>
+                    }
+                    <form method="post" asp-action="SetRequireApproval" asp-route-id="@m.CourseId" class="mt-3">
+                        <input type="hidden" name="requireApproval" value="@(m.RequireApproval ? "false" : "true")" />
+                        <p class="small mb-1">@(m.RequireApproval ? "Записаните с код чакат вашето одобрение." : "Записаните с код влизат веднага.")</p>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">@(m.RequireApproval ? "Пускай ги веднага" : "Искай одобрение")</button>
+                    </form>
+                </div>
+            </section>
+        }
+
+        @if (Model.CanSearch(CourseRole.Student) || Model.CanSearch(CourseRole.Teacher))
+        {
+            <section class="card mb-3" aria-labelledby="add-heading">
+                <div class="card-body">
+                    <h2 class="h6" id="add-heading"><i class="bi bi-person-plus" aria-hidden="true"></i> @(m.CanManageStudents ? "Добави участници" : "Прехвърли на учител")</h2>
+                    <form method="get" asp-action="Index" role="search" class="mb-2">
+                        <input type="hidden" name="id" value="@m.CourseId" />
+                        <div class="search-box mb-2">
+                            <label class="visually-hidden" for="memberSearch">Име или имейл</label>
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <input id="memberSearch" type="search" name="search" value="@Model.Search" class="form-control" maxlength="100"
+                                   minlength="@CourseMembershipService.MinSearchLength" placeholder="Име или имейл" required />
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            @if (Model.CanSearch(CourseRole.Student))
+                            {
+                                <div class="form-check form-check-inline me-0">
+                                    <input class="form-check-input" type="radio" name="role" value="Student" id="role-student" checked="@(Model.SearchRole == CourseRole.Student)" />
+                                    <label class="form-check-label" for="role-student">ученици</label>
+                                </div>
+                            }
+                            @if (Model.CanSearch(CourseRole.Teacher))
+                            {
+                                <div class="form-check form-check-inline me-0">
+                                    <input class="form-check-input" type="radio" name="role" value="Teacher" id="role-teacher" checked="@(Model.SearchRole == CourseRole.Teacher || !Model.CanSearch(CourseRole.Student))" />
+                                    <label class="form-check-label" for="role-teacher">учители</label>
+                                </div>
+                            }
+                            <button type="submit" class="btn btn-sm btn-primary ms-auto">Търси</button>
+                        </div>
+                    </form>
+
+                    @if (searching)
+                    {
+                        var found = Model.Candidates!;
+                        if (found.TotalCount == 0)
+                        {
+                            <p class="small text-body-secondary mb-0">Няма намерени потребители (членовете на курса не излизат).</p>
+                        }
+                        else if (Model.SearchRole == CourseRole.Teacher && !m.CanManageTeachers)
+                        {
+                            <ul class="list-unstyled mb-0">
+                                @foreach (var c in found.Items)
+                                {
+                                    <li class="d-flex flex-wrap align-items-center gap-2 py-1">
+                                        <span class="me-auto">@c.FullName <span class="small text-body-secondary">@c.Email</span></span>
+                                        <form method="post" asp-action="Transfer" asp-route-id="@m.CourseId" class="d-inline" data-confirm="Да се прехвърли ли курсът на @c.FullName?">
+                                            <input type="hidden" name="userId" value="@c.UserId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">Прехвърли</button>
+                                        </form>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <form method="post" asp-action="Add" asp-route-id="@m.CourseId">
+                                <input type="hidden" name="role" value="@Model.SearchRole" />
+                                <ul class="list-unstyled mb-2">
+                                    @foreach (var c in found.Items)
+                                    {
+                                        <li class="form-check py-1">
+                                            <input class="form-check-input" type="checkbox" name="userIds" value="@c.UserId" id="add-@c.UserId" />
+                                            <label class="form-check-label" for="add-@c.UserId">
+                                                @c.FullName <span class="small text-body-secondary">@c.Email</span>
+                                                @if (c.IsTeacher && Model.SearchRole == CourseRole.Student)
+                                                {
+                                                    <span class="badge text-bg-light border fw-normal">учител</span>
+                                                }
+                                            </label>
+                                        </li>
+                                    }
+                                </ul>
+                                <button type="submit" class="btn btn-sm btn-primary">Добави избраните като @(Model.SearchRole == CourseRole.Teacher ? "учители" : "ученици")</button>
+                            </form>
+                        }
+
+                        if (found.TotalPages > 1)
+                        {
+                            <nav aria-label="Страници с потребители" class="mt-2">
+                                <ul class="pagination pagination-sm flex-wrap mb-0">
+                                    @for (var p = 1; p <= found.TotalPages; p++)
+                                    {
+                                        <li class="page-item @(p == found.Page ? "active" : "")" aria-current="@(p == found.Page ? "page" : null)">
+                                            <a class="page-link" asp-action="Index" asp-all-route-data="Model.RouteValues(p)">@p</a>
+                                        </li>
+                                    }
+                                </ul>
+                            </nav>
+                        }
+                    }
+                </div>
+            </section>
+        }
+    </div>
+</div>

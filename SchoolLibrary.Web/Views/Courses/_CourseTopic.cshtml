@@ -1,0 +1,178 @@
+@* One topic of the course page. The course's teachers get the editing buttons: each is a small form (POST with the
+   anti-forgery token) that goes back to the same place on the page *@
+@model SchoolLibrary.ViewModels.CourseTopicModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.Course;
+    var topic = Model.Topic;
+    var edits = Model.Edits;
+}
+<section class="card mb-3 course-topic @(topic.IsHidden ? "is-hidden" : null)" id="topic-@topic.Id" aria-labelledby="topic-title-@topic.Id">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-start gap-2">
+            <h2 class="h5 card-title mb-1 me-auto" id="topic-title-@topic.Id">
+                @topic.Number. @topic.Title
+                @if (topic.IsHidden)
+                {
+                    <span class="badge text-bg-secondary fw-normal ms-1"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита от учениците</span>
+                }
+            </h2>
+            @if (edits)
+            {
+                <div class="btn-group btn-group-sm" role="group" aria-label="Тема @topic.Number">
+                    <form method="post" asp-controller="CourseContent" asp-action="MoveTopic" class="d-inline">
+                        <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="direction" value="-1" />
+                        <button type="submit" class="btn btn-outline-secondary" disabled="@Model.IsFirst" aria-label="Премести темата нагоре" data-sl-tip="Нагоре" data-sl-placement="top"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                    </form>
+                    <form method="post" asp-controller="CourseContent" asp-action="MoveTopic" class="d-inline">
+                        <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="direction" value="1" />
+                        <button type="submit" class="btn btn-outline-secondary" disabled="@Model.IsLast" aria-label="Премести темата надолу" data-sl-tip="Надолу" data-sl-placement="top"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                    </form>
+                    <form method="post" asp-controller="CourseContent" asp-action="SetTopicHidden" class="d-inline">
+                        <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="hidden" value="@(topic.IsHidden ? "false" : "true")" />
+                        <button type="submit" class="btn btn-outline-secondary" aria-label="@(topic.IsHidden ? "Покажи темата на учениците" : "Скрий темата от учениците")"
+                                data-sl-tip="@(topic.IsHidden ? "Покажи на учениците" : "Скрий от учениците")" data-sl-placement="top"><i class="bi @(topic.IsHidden ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i></button>
+                    </form>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#topic-edit-@topic.Id"
+                            aria-expanded="false" aria-controls="topic-edit-@topic.Id" aria-label="Преименувай темата" data-sl-tip="Преименувай" data-sl-placement="top"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                    <form method="post" asp-controller="CourseContent" asp-action="DeleteTopic" class="d-inline"
+                          data-confirm="Да се изтрие ли темата „@topic.Title“? Материалите и упражненията остават, махат се само от курса.">
+                        <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+                        <button type="submit" class="btn btn-outline-danger" aria-label="Изтрий темата" data-sl-tip="Изтрий темата" data-sl-placement="top"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    </form>
+                </div>
+            }
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(topic.Summary))
+        {
+            <p class="text-body-secondary small mb-2 course-summary">@topic.Summary</p>
+        }
+
+        @if (edits)
+        {
+            <form method="post" asp-controller="CourseContent" asp-action="UpdateTopic" class="collapse border rounded p-2 mb-2" id="topic-edit-@topic.Id">
+                <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+                <label class="form-label small mb-1" for="topic-title-input-@topic.Id">Име на темата</label>
+                <input class="form-control form-control-sm mb-2" id="topic-title-input-@topic.Id" name="title" value="@topic.Title" maxlength="200" required />
+                <label class="form-label small mb-1" for="topic-summary-input-@topic.Id">Кратко описание</label>
+                <textarea class="form-control form-control-sm mb-2" id="topic-summary-input-@topic.Id" name="summary" rows="2" maxlength="1000">@topic.Summary</textarea>
+                <button type="submit" class="btn btn-sm btn-primary">Запази</button>
+            </form>
+        }
+
+        @if (topic.Items.Count == 0)
+        {
+            <p class="small text-body-secondary mb-0">@(edits ? "Темата все още е празна." : "Няма съдържание.")</p>
+        }
+        else
+        {
+            <ol class="list-unstyled mb-0 course-items">
+                @for (var i = 0; i < topic.Items.Count; i++)
+                {
+                    var item = topic.Items[i];
+                    var link = CourseLinks.Item(Url, course, item);
+                    <li class="course-item @(item.IsHidden ? "is-hidden" : null)" id="item-@item.Id">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="course-item-icon" aria-hidden="true"><i class="bi @item.Icon"></i></span>
+                            <span class="me-auto">
+                                <span class="visually-hidden">@item.Label:</span>
+                                @if (link != null)
+                                {
+                                    <a href="@link">@item.Title</a>
+                                }
+                                else
+                                {
+                                    <span class="text-body-secondary">@item.Title</span>
+                                }
+                                <span class="small text-body-secondary">· @item.Label@(item.ClassName != null ? $" · {item.ClassName}" : null)</span>
+                                @if (item.IsClosed)
+                                {
+                                    <span class="badge text-bg-light border fw-normal">затворен</span>
+                                }
+                                @if (item.IsHidden)
+                                {
+                                    <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрит</span>
+                                }
+                                @if (course.SeesHidden && item.NotForStudents)
+                                {
+                                    <span class="badge text-bg-warning fw-normal">учениците не го виждат</span>
+                                }
+                                @if (course.SeesHidden && !item.IsAvailable)
+                                {
+                                    <span class="badge text-bg-danger fw-normal">вече не е достъпно — махнете го</span>
+                                }
+                            </span>
+                            @if (edits)
+                            {
+                                <div class="btn-group btn-group-sm" role="group" aria-label="@item.Title">
+                                    <form method="post" asp-controller="CourseContent" asp-action="MoveItem" class="d-inline">
+                                        <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="direction" value="-1" />
+                                        <button type="submit" class="btn btn-outline-secondary" disabled="@(i == 0)" aria-label="Нагоре: @item.Title"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                                    </form>
+                                    <form method="post" asp-controller="CourseContent" asp-action="MoveItem" class="d-inline">
+                                        <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="direction" value="1" />
+                                        <button type="submit" class="btn btn-outline-secondary" disabled="@(i == topic.Items.Count - 1)" aria-label="Надолу: @item.Title"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                                    </form>
+                                    <form method="post" asp-controller="CourseContent" asp-action="SetItemHidden" class="d-inline">
+                                        <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="hidden" value="@(item.IsHidden ? "false" : "true")" />
+                                        <button type="submit" class="btn btn-outline-secondary" aria-label="@(item.IsHidden ? "Покажи" : "Скрий"): @item.Title"
+                                                data-sl-tip="@(item.IsHidden ? "Покажи на учениците" : "Скрий от учениците")" data-sl-placement="top"><i class="bi @(item.IsHidden ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i></button>
+                                    </form>
+                                    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#item-edit-@item.Id"
+                                            aria-expanded="false" aria-controls="item-edit-@item.Id" aria-label="Указание и тема: @item.Title"
+                                            data-sl-tip="Указание, друга тема" data-sl-placement="top"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                    <form method="post" asp-controller="CourseContent" asp-action="RemoveItem" class="d-inline"
+                                          data-confirm="Да се махне ли „@item.Title“ от темата? Самият материал остава.">
+                                        <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+                                        <button type="submit" class="btn btn-outline-danger" aria-label="Махни от темата: @item.Title" data-sl-tip="Махни от темата" data-sl-placement="top"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                        @if (item.Note != null)
+                        {
+                            <div class="small text-body-secondary course-item-note"><i class="bi bi-info-circle" aria-hidden="true"></i> @item.Note</div>
+                        }
+                        @if (edits)
+                        {
+                            <div class="collapse border rounded p-2 mt-2" id="item-edit-@item.Id">
+                                <form method="post" asp-controller="CourseContent" asp-action="SetItemNote" class="d-flex flex-wrap gap-2 align-items-end mb-2">
+                                    <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+                                    <div class="flex-grow-1">
+                                        <label class="form-label small mb-1" for="note-@item.Id">Указание към учениците</label>
+                                        <input class="form-control form-control-sm" id="note-@item.Id" name="note" value="@item.Note" maxlength="200" placeholder="напр. Прочетете до стр. 12" />
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-primary">Запази</button>
+                                </form>
+                                @if (course.Topics.Count > 1)
+                                {
+                                    <form method="post" asp-controller="CourseContent" asp-action="MoveItemToTopic" class="d-flex flex-wrap gap-2 align-items-end">
+                                        <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+                                        <div class="flex-grow-1">
+                                            <label class="form-label small mb-1" for="move-@item.Id">Премести в тема</label>
+                                            <select class="form-select form-select-sm" id="move-@item.Id" name="topicId">
+                                                @foreach (var other in course.Topics.Where(t => t.Id != topic.Id))
+                                                {
+                                                    <option value="@other.Id">@other.Number. @other.Title</option>
+                                                }
+                                            </select>
+                                        </div>
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">Премести</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </li>
+                }
+            </ol>
+        }
+
+        @if (edits)
+        {
+            <a asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id"
+               class="btn btn-sm btn-outline-primary mt-3"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави в темата</a>
+        }
+    </div>
+</section>

@@ -230,6 +230,18 @@ public class CourseMembershipServiceTests
     }
 
     [Fact]
+    public async Task FindCandidates_AdministratorSearchesTeachersToTransfer()
+    {
+        var course = AddCourse(archived: true);
+
+        var teachers = await _service.FindCandidatesAsync(course.Id, "елена", CourseRole.Teacher, 1, TestViewers.Administrator());
+        var students = await _service.FindCandidatesAsync(course.Id, "анна", CourseRole.Student, 1, TestViewers.Administrator());
+
+        Assert.Equal(new[] { OtherTeacher }, teachers.Value!.Items.Select(c => c.UserId));
+        Assert.Equal(ServiceError.Forbidden, students.Error);
+    }
+
+    [Fact]
     public async Task FindCandidates_StudentCannotSearch()
     {
         var course = AddCourse();

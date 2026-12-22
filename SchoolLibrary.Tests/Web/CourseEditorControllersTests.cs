@@ -1,0 +1,399 @@
+using Microsoft.AspNetCore.Mvc;
+using Moq;
+using SchoolLibrary.Controllers;
+using SchoolLibrary.Data.Constants;
+using SchoolLibrary.Data.Enums;
+using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Categories;
+using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.GradeLevels;
+using SchoolLibrary.Services.Licenses;
+using SchoolLibrary.Services.Resources;
+using SchoolLibrary.ViewModels;
+
+namespace SchoolLibrary.Tests.Web;
+
+/// <summary>The course page actions, the content editor and the member page.</summary>
+public class CourseEditorControllersTests
+{
+    private readonly Mock<ICourseService> _courses = new();
+    private readonly Mock<ICourseMembershipService> _members = new();
+    private readonly Mock<ICourseCatalogService> _catalog = new();
+    private readonly Mock<ICategoryService> _categories = new();
+    private readonly Mock<IGradeLevelService> _gradeLevels = new();
+    private readonly Mock<ILicenseService> _licenses = new();
+
+    public CourseEditorControllersTests()
+    {
+        _categories.Setup(c => c.GetOptionsAsync()).ReturnsAsync(new List<Category>());
+        _gradeLevels.Setup(g => g.GetAllAsync()).ReturnsAsync(new List<GradeLevel>());
+        _licenses.Setup(l => l.GetOptionsAsync()).ReturnsAsync(new List<License>());
+    }
+
+    private CoursesController Courses(string? userId = "t1", params string[] roles) =>
+        new CoursesController(_catalog.Object, _courses.Object, _categories.Object, _gradeLevels.Object)
+            .WithUser(userId, roles.Length == 0 ? new[] { Roles.Teacher } : roles);
+
+    private CourseContentController Content() => new CourseContentController(_courses.Object).WithUser("t1", Roles.Teacher);
+
+    private CourseMembersController Members(string userId = "t1") =>
+        new CourseMembersController(_members.Object).WithUser(userId, Roles.Teacher);
+
+    private static CourseView View(int id = 5, CourseViewerRole role = CourseViewerRole.Owner, params CourseTopicView[] topics) =>
+        new(id, "Курс", null, CourseAccess.Private, role, "Учител", null, new List<string>(), new List<string>(),
+            false, false, true, true, true, true, false, topics);
+
+    private static void AssertBackTo(IActionResult result, int courseId, string? fragment)
+    {
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal("Courses", redirect.ControllerName);
+        Assert.Equal("Details", redirect.ActionName);
+        Assert.Equal(courseId, redirect.RouteValues!["id"]);
+        Assert.Equal(fragment, redirect.Fragment);
+    }
+
+    // ---------- The course page ----------
+
+    [Fact]
+    public async Task Details_PassesThePreview()
+    {
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), true)).ReturnsAsync(View() with { IsPreview = true });
+
+        var result = await Courses().Details(5, preview: true);
+
+        Assert.True(Assert.IsType<CourseView>(Assert.IsType<ViewResult>(result).Model).IsPreview);
+    }
+
+    [Fact]
+    public async Task Edit_Get_FillsTheForm()
+    {
+        _courses.Setup(c => c.GetSettingsAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseInput>.Success(new CourseInput("Курс", "Опис", CourseAccess.Open, 2, new[] { 3 }, new[] { 4 })));
+
+        var result = await Courses().Edit(5, _licenses.Object);
+
+        var model = Assert.IsType<CourseFormViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(("Курс", CourseAccess.Open, 2), (model.Title, model.Access, model.LicenseId));
+        Assert.Equal(new[] { 3 }, model.SelectedCategoryIds);
+        Assert.Equal(new[] { 4 }, model.SelectedGradeLevelIds);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    [InlineData(ServiceError.Conflict, typeof(RedirectToActionResult))]
+    public async Task Edit_Get_Refused(ServiceError error, Type expected)
+    {
+        _courses.Setup(c => c.GetSettingsAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseInput>.Failure(error, "Не."));
+
+        Assert.IsType(expected, await Courses().Edit(5, _licenses.Object));
+    }
+
+    [Fact]
+    public async Task Edit_Post_SavesAndGoesBack()
+    {
+        _courses.Setup(c => c.UpdateAsync(5, It.IsAny<CourseInput>(), It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+
+        var result = await Courses().Edit(5, _licenses.Object, new CourseFormViewModel { Title = "Нов" });
+
+        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+    }
+
+    [Fact]
+    public async Task Edit_Post_InvalidStaysOnTheForm()
+    {
+        _courses.Setup(c => c.UpdateAsync(5, It.IsAny<CourseInput>(), It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult.Failure(ServiceError.Invalid, "Изберете лиценз."));
+        var controller = Courses();
+
+        var result = await controller.Edit(5, _licenses.Object, new CourseFormViewModel { Title = "Нов" });
+
+        Assert.IsType<ViewResult>(result);
+        Assert.False(controller.ModelState.IsValid);
+    }
+
+    [Fact]
+    public async Task Archive_ShowsTheOutcome()
+    {
+        _courses.Setup(c => c.SetArchivedAsync(5, true, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        var controller = Courses();
+
+        var result = await controller.Archive(5, true);
+
+        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Equal("Курсът е архивиран.", controller.TempDataText("SuccessMessage"));
+    }
+
+    [Fact]
+    public async Task Delete_Get_OnlyForThoseWhoManage()
+    {
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View(role: CourseViewerRole.Teacher) with { CanManage = false });
+
+        Assert.IsType<ForbidResult>(await Courses().Delete(5));
+    }
+
+    [Fact]
+    public async Task Delete_Post_ConflictIsAMessage()
+    {
+        _courses.Setup(c => c.DeleteAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult.Failure(ServiceError.Conflict, "Има собствени материали."));
+        var controller = Courses();
+
+        var result = await controller.DeleteConfirmed(5);
+
+        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Equal("Има собствени материали.", controller.TempDataText("ErrorMessage"));
+    }
+
+    [Fact]
+    public async Task Delete_Post_GoesToTheList()
+    {
+        _courses.Setup(c => c.DeleteAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(await Courses().DeleteConfirmed(5)).ActionName);
+    }
+
+    [Fact]
+    public async Task Join_SaysWhenItWaits()
+    {
+        _members.Setup(m => m.JoinAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseJoinResult>.Success(new CourseJoinResult(5, IsPending: true)));
+        var controller = Courses("s1", Roles.Student);
+
+        await controller.Join(_members.Object, 5);
+
+        Assert.Contains("заявката", controller.TempDataText("SuccessMessage"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Leave_GoesToTheList()
+    {
+        _members.Setup(m => m.LeaveAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(await Courses("s1", Roles.Student).Leave(_members.Object, 5)).ActionName);
+    }
+
+    [Fact]
+    public async Task Enroll_OpensTheCourse()
+    {
+        _members.Setup(m => m.JoinByCodeAsync("abcd2345", It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseJoinResult>.Success(new CourseJoinResult(9, false)));
+
+        var result = await Courses("s1", Roles.Student).Enroll(_members.Object, new CourseEnrollViewModel { Code = "abcd2345" });
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal("Details", redirect.ActionName);
+        Assert.Equal(9, redirect.RouteValues!["id"]);
+    }
+
+    [Fact]
+    public async Task Enroll_WrongCodeStaysOnTheForm()
+    {
+        _members.Setup(m => m.JoinByCodeAsync("NOPE", It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseJoinResult>.Failure(ServiceError.NotFound, "Няма курс с този код."));
+        var controller = Courses("s1", Roles.Student);
+
+        var result = await controller.Enroll(_members.Object, new CourseEnrollViewModel { Code = "NOPE" });
+
+        Assert.IsType<ViewResult>(result);
+        Assert.Contains("Няма курс с този код.", controller.ModelState[string.Empty]!.Errors.Select(e => e.ErrorMessage));
+    }
+
+    [Fact]
+    public void Enroll_Get_TakesTheCodeFromTheLink()
+    {
+        var result = Courses("s1", Roles.Student).Enroll("ABCD2345");
+
+        Assert.Equal("ABCD2345", Assert.IsType<CourseEnrollViewModel>(Assert.IsType<ViewResult>(result).Model).Code);
+    }
+
+    // ---------- The content editor ----------
+
+    [Fact]
+    public async Task AddTopic_GoesToTheNewTopic()
+    {
+        _courses.Setup(c => c.AddTopicAsync(5, new CourseTopicInput("Дроби", null), It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<int>.Success(12));
+
+        AssertBackTo(await Content().AddTopic(5, "Дроби", null), 5, "topic-12");
+    }
+
+    [Fact]
+    public async Task AddTopic_InvalidShowsTheMessage()
+    {
+        _courses.Setup(c => c.AddTopicAsync(5, It.IsAny<CourseTopicInput>(), It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<int>.Failure(ServiceError.Invalid, "Въведете име на темата."));
+        var controller = Content();
+
+        AssertBackTo(await controller.AddTopic(5, "", null), 5, "new-topic");
+        Assert.Equal("Въведете име на темата.", controller.TempDataText("ErrorMessage"));
+    }
+
+    [Fact]
+    public async Task MoveItem_BackToTheItem()
+    {
+        _courses.Setup(c => c.MoveItemAsync(7, -1, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+
+        AssertBackTo(await Content().MoveItem(7, 5, -1), 5, "item-7");
+    }
+
+    [Theory]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    public async Task Editing_RefusedAsSuch(ServiceError error, Type expected)
+    {
+        _courses.Setup(c => c.SetItemHiddenAsync(7, true, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Failure(error, "Не."));
+
+        Assert.IsType(expected, await Content().SetItemHidden(7, 5, true));
+    }
+
+    [Fact]
+    public async Task Add_ParsesTheTicks()
+    {
+        List<CourseTarget>? sent = null;
+        _courses.Setup(c => c.AddItemsAsync(12, It.IsAny<IEnumerable<CourseTarget>>(), It.IsAny<ResourceViewer>()))
+            .Callback<int, IEnumerable<CourseTarget>, ResourceViewer>((_, t, _) => sent = t.ToList())
+            .ReturnsAsync(ServiceResult<int>.Success(3));
+        var controller = Content();
+
+        var result = await controller.Add(12, 5, new List<string> { "r:1", "q:2", "e:3" });
+
+        AssertBackTo(result, 5, "topic-12");
+        Assert.Equal(new[] { new CourseTarget(CourseItemKind.Resource, 1), new CourseTarget(CourseItemKind.Quiz, 2), new CourseTarget(CourseItemKind.Exam, 3) }, sent);
+        Assert.Equal("Добавени са 3 елемента.", controller.TempDataText("SuccessMessage"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("x:1")]
+    [InlineData("r:-4")]
+    public async Task Add_NothingOrForgedTicks_BackToThePicker(string? value)
+    {
+        var controller = Content();
+
+        var result = await controller.Add(12, 5, value == null ? null : new List<string> { "r:1", value });
+
+        Assert.Equal(nameof(CourseContentController.Pick), Assert.IsType<RedirectToActionResult>(result).ActionName);
+        _courses.Verify(c => c.AddItemsAsync(It.IsAny<int>(), It.IsAny<IEnumerable<CourseTarget>>(), It.IsAny<ResourceViewer>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Pick_TopicOfAnotherCourse_IsNotFound()
+    {
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View());
+
+        Assert.IsType<NotFoundResult>(await Content().Pick(99, 5));
+    }
+
+    [Fact]
+    public async Task Pick_ShowsTheTab()
+    {
+        var topic = new CourseTopicView(12, 1, "Тема", null, false, new List<CourseItemView>());
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View(5, CourseViewerRole.Owner, topic));
+        _courses.Setup(c => c.GetCandidatesAsync(12, CourseItemSource.Quizzes, "дроби", true, 2, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<PagedResult<CourseItemCandidate>>.Success(
+                new PagedResult<CourseItemCandidate>(new List<CourseItemCandidate>(), 0, 2, 10)));
+
+        var result = await Content().Pick(12, 5, CourseItemSource.Quizzes, " дроби ", true, 2);
+
+        var model = Assert.IsType<CoursePickViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(CourseItemSource.Quizzes, model.Source);
+        Assert.Equal("дроби", model.Search);
+        Assert.Equal("Quizzes", model.RouteValues()["source"]);
+        Assert.Equal("Lessons", model.RouteValues(CourseItemSource.Lessons)["source"]);
+        Assert.False(model.RouteValues(CourseItemSource.Lessons).ContainsKey("search"));
+    }
+
+    // ---------- Members ----------
+
+    private static CourseMembersView MembersView(bool manageStudents = true, bool manageTeachers = true, bool transfer = false, string? code = null) =>
+        new(5, "Курс", CourseViewerRole.Owner, "t1", "Учител", code, false, false, manageStudents, manageTeachers, transfer,
+            new List<CourseMemberView>(), new List<CourseMemberView>(), new List<CourseMemberView>());
+
+    [Fact]
+    public async Task Members_SearchesOnlyWithText()
+    {
+        _members.Setup(m => m.GetMembersAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseMembersView>.Success(MembersView()));
+
+        var result = await Members().Index(5);
+
+        Assert.Null(Assert.IsType<CourseMembersPageViewModel>(Assert.IsType<ViewResult>(result).Model).Candidates);
+        _members.Verify(m => m.FindCandidatesAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CourseRole>(), It.IsAny<int>(), It.IsAny<ResourceViewer>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Members_SearchFindsCandidates()
+    {
+        _members.Setup(m => m.GetMembersAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseMembersView>.Success(MembersView()));
+        _members.Setup(m => m.FindCandidatesAsync(5, "иван", CourseRole.Teacher, 2, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<PagedResult<CourseCandidate>>.Success(
+                new PagedResult<CourseCandidate>(new List<CourseCandidate> { new("u2", "Иван", "i@example.com", true) }, 11, 2, 10)));
+
+        var result = await Members().Index(5, " иван ", CourseRole.Teacher, 2);
+
+        var model = Assert.IsType<CourseMembersPageViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Single(model.Candidates!.Items);
+        Assert.Equal("Teacher", model.RouteValues(3)["role"]);
+    }
+
+    [Fact]
+    public async Task Members_CoTeacherCannotSearchTeachers()
+    {
+        _members.Setup(m => m.GetMembersAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseMembersView>.Success(MembersView(manageTeachers: false)));
+
+        var result = await Members().Index(5, "иван", CourseRole.Teacher);
+
+        Assert.Null(Assert.IsType<CourseMembersPageViewModel>(Assert.IsType<ViewResult>(result).Model).Candidates);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    public async Task Members_ListRefused(ServiceError error, Type expected)
+    {
+        _members.Setup(m => m.GetMembersAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseMembersView>.Failure(error, "Не."));
+
+        Assert.IsType(expected, await Members().Index(5));
+    }
+
+    [Fact]
+    public async Task Members_AddCountsThem()
+    {
+        _members.Setup(m => m.AddMembersAsync(5, It.IsAny<IEnumerable<string>>(), CourseRole.Student, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<int>.Success(2));
+        var controller = Members();
+
+        var result = await controller.Add(5, new List<string> { "a", "b" });
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Equal("Добавени са 2 участници.", controller.TempDataText("SuccessMessage"));
+    }
+
+    [Fact]
+    public async Task Members_NotAMemberIsAMessageNotA404()
+    {
+        _members.Setup(m => m.RemoveMemberAsync(5, "x", It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult.Failure(ServiceError.NotFound, "Потребителят не е член на курса."));
+        var controller = Members();
+
+        var result = await controller.Remove(5, "x");
+
+        Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal("Потребителят не е член на курса.", controller.TempDataText("ErrorMessage"));
+    }
+
+    [Fact]
+    public async Task Members_UnknownCourseIsA404()
+    {
+        _members.Setup(m => m.SetCodeAsync(5, true, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<string?>.Failure(ServiceError.NotFound, CourseService.CourseNotFound));
+
+        Assert.IsType<NotFoundResult>(await Members().SetCode(5, true));
+    }
+}

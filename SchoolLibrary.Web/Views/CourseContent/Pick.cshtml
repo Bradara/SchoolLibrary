@@ -1,0 +1,119 @@
+@* The picker of one topic: tabs by kind, a search, and checkboxes; the ticked items go to the end of the topic *@
+@model SchoolLibrary.ViewModels.CoursePickViewModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    ViewData["Title"] = "Добави в темата";
+    var paged = Model.Candidates;
+    var tabs = new[] { CourseItemSource.Lessons, CourseItemSource.Free, CourseItemSource.Uploads, CourseItemSource.Quizzes, CourseItemSource.Exams };
+    var resources = Model.Source is CourseItemSource.Lessons or CourseItemSource.Free or CourseItemSource.Uploads;
+}
+
+<partial name="_MessagePartial" />
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.Course.Id">@Model.Course.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Добави в темата</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-1">Добави в темата</h1>
+<p class="text-body-secondary mb-3">@Model.Topic.Number. @Model.Topic.Title</p>
+
+<nav class="kind-switch mb-3" aria-label="Вид съдържание">
+    @foreach (var tab in tabs)
+    {
+        var active = tab == Model.Source;
+        <a asp-action="Pick" asp-all-route-data="Model.RouteValues(tab)" class="@(active ? "active" : null)" aria-current="@(active ? "page" : null)">
+            <i class="bi @CoursePickViewModel.TabIcon(tab)" aria-hidden="true"></i> @CoursePickViewModel.TabLabel(tab)
+        </a>
+    }
+</nav>
+
+<form method="get" asp-action="Pick" role="search" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <input type="hidden" name="id" value="@Model.Topic.Id" />
+    <input type="hidden" name="courseId" value="@Model.Course.Id" />
+    <input type="hidden" name="source" value="@Model.Source" />
+    <div class="search-box">
+        <label class="visually-hidden" for="pickSearch">Търсене</label>
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input id="pickSearch" type="search" name="search" value="@Model.Search" class="form-control" maxlength="100"
+               placeholder="@(resources ? "Търсене по заглавие или автор" : "Търсене по заглавие")" />
+    </div>
+    @if (resources && Model.Course.Subjects.Count > 0)
+    {
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="sameSubject" value="true" id="sameSubject" checked="@Model.SameSubject" onchange="this.form.submit()" />
+            <label class="form-check-label" for="sameSubject">Само по предметите на курса</label>
+        </div>
+    }
+    <button type="submit" class="btn btn-primary">Търси</button>
+</form>
+
+@if (Model.Source == CourseItemSource.Quizzes)
+{
+    <p class="small text-body-secondary">Само вашите упражнения. Учениците виждат упражнението, след като го публикувате.</p>
+}
+else if (Model.Source == CourseItemSource.Exams)
+{
+    <p class="small text-body-secondary">Само вашите изпити за клас. Засега учениците влизат в изпита с кода му; влизането направо от курса предстои.</p>
+}
+else
+{
+    <p class="small text-body-secondary">От каталога — всичко, което виждате. Учениците ще го видят, ако видимостта на материала включва учениците.</p>
+}
+
+@if (paged.TotalCount == 0)
+{
+    <p class="text-body-secondary">Няма намерено съдържание.</p>
+}
+else
+{
+    <form method="post" asp-action="Add">
+        <input type="hidden" name="topicId" value="@Model.Topic.Id" />
+        <input type="hidden" name="courseId" value="@Model.Course.Id" />
+        <ul class="list-group mb-3">
+            @foreach (var candidate in paged.Items)
+            {
+                var value = CourseTargetValue.Format(candidate.Kind, candidate.Id);
+                var inputId = "pick-" + value.Replace(':', '-');
+                <li class="list-group-item d-flex align-items-center gap-2">
+                    <input class="form-check-input mt-0" type="checkbox" name="targets" value="@value" id="@inputId" disabled="@candidate.AlreadyAdded" />
+                    <label class="form-check-label flex-grow-1" for="@inputId">
+                        <i class="bi @candidate.Icon" aria-hidden="true"></i> @candidate.Title
+                        <span class="small text-body-secondary d-block">@candidate.Detail</span>
+                    </label>
+                    @if (candidate.AlreadyAdded)
+                    {
+                        <span class="badge text-bg-light border">вече е в темата</span>
+                    }
+                </li>
+            }
+        </ul>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <button type="submit" class="btn btn-primary">Добави избраните</button>
+            <a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.Course.Id" asp-fragment="topic-@Model.Topic.Id" class="btn btn-link">Обратно към курса</a>
+        </div>
+    </form>
+
+    @if (paged.TotalPages > 1)
+    {
+        <nav aria-label="Страници" class="mt-3">
+            <ul class="pagination justify-content-center flex-wrap">
+                @for (var p = 1; p <= paged.TotalPages; p++)
+                {
+                    var values = Model.RouteValues(page: p);
+                    if (!string.IsNullOrWhiteSpace(Model.Search))
+                    {
+                        values["search"] = Model.Search;
+                    }
+                    <li class="page-item @(p == paged.Page ? "active" : "")" aria-current="@(p == paged.Page ? "page" : null)">
+                        <a class="page-link" asp-action="Pick" asp-all-route-data="values">@p</a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

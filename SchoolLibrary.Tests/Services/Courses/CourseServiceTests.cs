@@ -737,4 +737,182 @@ public class CourseServiceTests
         Assert.Equal(ServiceError.NotFound, (await _service.RemoveItemAsync(item.Id, StrangerViewer)).Error);
         Assert.Equal(ServiceError.NotFound, (await _service.RemoveItemAsync(999, OwnerViewer)).Error);
     }
+
+    // ---------- Preview as a student ----------
+
+    [Fact]
+    public async Task Get_PreviewAsStudent_HidesWhatStudentsDoNotSee()
+    {
+        var course = AddCourse();
+        var open = AddTopic(course, "Видима");
+        AddTopic(course, "Скрита", hidden: true);
+        AddItem(open, AddResource("За всички"));
+        AddItem(open, AddResource("Само за учители", ResourceAudience.Teachers));
+        AddItem(open, AddResource("Скрит елемент"), hidden: true);
+        AddItem(open, quiz: AddQuiz("Непубликувано", published: false));
+        AddItem(open, exam: AddExam("Изпит"));
+
+        var view = (await _service.GetAsync(course.Id, OwnerViewer, asStudent: true))!;
+
+        Assert.True(view.IsPreview);
+        Assert.Equal(CourseViewerRole.Student, view.Role);
+        Assert.False(view.CanEditContent);
+        Assert.Equal(new[] { "Видима" }, view.Topics.Select(t => t.Title));
+        Assert.Equal(new[] { "За всички", "Изпит" }, view.Topics[0].Items.Select(i => i.Title));
+    }
+
+    [Fact]
+    public async Task Get_PreviewIsOnlyForTeachers()
+    {
+        var course = AddCourse();
+
+        var view = (await _service.GetAsync(course.Id, StudentViewer, asStudent: true))!;
+
+        Assert.False(view.IsPreview);
+        Assert.Equal(CourseViewerRole.Student, view.Role);
+    }
+
+    [Fact]
+    public async Task Get_PendingCountForTheCourseTeachers()
+    {
+        var course = AddCourse();
+        _context.CourseMembers.Add(new CourseMember { CourseId = course.Id, UserId = "waiting", Status = CourseMemberStatus.Pending, JoinedOn = DateTime.UtcNow });
+        _context.SaveChanges();
+
+        Assert.Equal(1, (await _service.GetAsync(course.Id, CoTeacherViewer))!.PendingCount);
+        Assert.Equal(0, (await _service.GetAsync(course.Id, StudentViewer))!.PendingCount);
+        Assert.Equal(0, (await _service.GetAsync(course.Id, OwnerViewer, asStudent: true))!.PendingCount);
+    }
+
+    [Fact]
+    public async Task Get_CanLeaveForMembersOnly()
+    {
+        var course = AddCourse();
+
+        Assert.True((await _service.GetAsync(course.Id, StudentViewer))!.CanLeave);
+        Assert.True((await _service.GetAsync(course.Id, CoTeacherViewer))!.CanLeave);
+        Assert.False((await _service.GetAsync(course.Id, OwnerViewer))!.CanLeave);
+        Assert.True((await _service.GetAsync(course.Id, CoTeacherViewer))!.SeesMembers);
+        Assert.False((await _service.GetAsync(course.Id, StudentViewer))!.SeesMembers);
+    }
+
+    // ---------- Settings ----------
+
+    [Fact]
+    public async Task GetSettings_ForTheOwner()
+    {
+        var course = AddCourse(CourseAccess.Open);
+        course.Categories.Add(_math);
+        course.GradeLevels.Add(_fifth);
+        _context.SaveChanges();
+
+        var settings = await _service.GetSettingsAsync(course.Id, OwnerViewer);
+
+        Assert.Equal(new CourseInput("Курс", null, CourseAccess.Open, _license.Id), settings.Value! with { CategoryIds = null, GradeLevelIds = null });
+        Assert.Equal(new[] { _math.Id }, settings.Value.CategoryIds);
+        Assert.Equal(new[] { _fifth.Id }, settings.Value.GradeLevelIds);
+    }
+
+    [Fact]
+    public async Task GetSettings_NotForCoTeachersOrArchived()
+    {
+        var course = AddCourse();
+        var archived = AddCourse(archived: true);
+
+        Assert.Equal(ServiceError.Forbidden, (await _service.GetSettingsAsync(course.Id, CoTeacherViewer)).Error);
+        Assert.Equal(ServiceError.Conflict, (await _service.GetSettingsAsync(archived.Id, OwnerViewer)).Error);
+        Assert.Equal(ServiceError.NotFound, (await _service.GetSettingsAsync(course.Id, StrangerViewer)).Error);
+    }
+
+    // ---------- The picker ----------
+
+    [Fact]
+    public async Task Candidates_ResourcesByKind_VisibleAndNotFromOtherCourses()
+    {
+        var course = AddCourse();
+        var other = AddCourse();
+        var topic = AddTopic(course, "Тема");
+        var lesson = AddResource("Урок");
+        lesson.Kind = ResourceKind.Lesson;
+        AddResource("Връзка");
+        AddResource("Чужд, само за автора", ResourceAudience.None, owner: "someone");
+        AddResource("Собствен на курса", courseId: course.Id);
+        AddResource("На друг курс", courseId: other.Id);
+        var added = AddResource("Вече добавен");
+        AddItem(topic, added);
+        _context.SaveChanges();
+
+        var lessons = await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Lessons, null, false, 1, OwnerViewer);
+        var free = await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Free, null, false, 1, OwnerViewer);
+
+        Assert.Equal(new[] { "Урок" }, lessons.Value!.Items.Select(c => c.Title));
+        Assert.Equal(new[] { "Собствен на курса", "Вече добавен", "Връзка" }, free.Value!.Items.Select(c => c.Title));
+        Assert.True(free.Value.Items.Single(c => c.Title == "Вече добавен").AlreadyAdded);
+        Assert.Contains("в курса", free.Value.Items[0].Detail);
+    }
+
+    [Fact]
+    public async Task Candidates_SearchAndSameSubject()
+    {
+        var course = AddCourse();
+        course.Categories.Add(_math);
+        _context.SaveChanges();
+        var topic = AddTopic(course, "Тема");
+        var fractions = AddResource("Дроби");
+        fractions.Categories.Add(_math);
+        AddResource("Дроби без предмет");
+        AddResource("Глаголи");
+        _context.SaveChanges();
+
+        var search = await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Free, "  дроби ", false, 1, OwnerViewer);
+        var subject = await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Free, null, true, 1, OwnerViewer);
+
+        Assert.Equal(2, search.Value!.TotalCount);
+        Assert.Equal(new[] { "Дроби" }, subject.Value!.Items.Select(c => c.Title));
+    }
+
+    [Fact]
+    public async Task Candidates_OwnPracticeQuizzesAndTheCourses()
+    {
+        var course = AddCourse();
+        var topic = AddTopic(course, "Тема");
+        AddQuiz("Мое");
+        AddQuiz("Мое непубликувано", published: false);
+        AddQuiz("Чуждо", owner: "someone");
+        AddQuiz("На курса", owner: "someone", courseId: course.Id);
+        var exam = AddExam("Изпитен тест");
+        _context.Quizzes.Find(exam.QuizId)!.Mode = QuizMode.Exam;
+        _context.SaveChanges();
+
+        var quizzes = await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Quizzes, null, false, 1, OwnerViewer);
+
+        Assert.Equal(new[] { "Мое", "Мое непубликувано", "На курса" }.Order(), quizzes.Value!.Items.Select(c => c.Title).Order());
+        Assert.Contains("Непубликувано", quizzes.Value.Items.Single(c => c.Title == "Мое непубликувано").Detail);
+    }
+
+    [Fact]
+    public async Task Candidates_OwnExams()
+    {
+        var course = AddCourse();
+        var topic = AddTopic(course, "Тема");
+        AddExam("Мой изпит");
+        AddExam("Чужд изпит", owner: "someone");
+
+        var exams = await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Exams, null, false, 1, OwnerViewer);
+
+        Assert.Equal(new[] { "Мой изпит" }, exams.Value!.Items.Select(c => c.Title));
+        Assert.Equal(CourseItemKind.Exam, exams.Value.Items[0].Kind);
+    }
+
+    [Fact]
+    public async Task Candidates_OnlyForTheCourseTeachers()
+    {
+        var course = AddCourse();
+        var topic = AddTopic(course, "Тема");
+
+        Assert.Equal(ServiceError.Forbidden, (await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Free, null, false, 1, StudentViewer)).Error);
+        Assert.Equal(ServiceError.NotFound, (await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Free, null, false, 1, StrangerViewer)).Error);
+        Assert.Equal(ServiceError.Invalid, (await _service.GetCandidatesAsync(topic.Id, (CourseItemSource)9, null, false, 1, OwnerViewer)).Error);
+        Assert.True((await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Free, null, false, 1, CoTeacherViewer)).Succeeded);
+    }
 }

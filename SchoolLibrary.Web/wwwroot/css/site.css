@@ -2238,3 +2238,53 @@ a.lesson-step:focus-visible {
 .lesson-path-footer {
   margin-top: 1.5rem;
 }
+
+/* ---------- Course page ---------- */
+.course-topic.is-hidden {
+    border-style: dashed;
+}
+
+.course-topic.is-hidden > .card-body > :not(.d-flex):not(form) {
+    opacity: .75;
+}
+
+.course-summary {
+    white-space: pre-line;
+}
+
+.course-items > .course-item {
+    padding: .5rem 0;
+    border-top: 1px solid var(--bs-border-color-translucent);
+}
+
+.course-items > .course-item:first-child {
+    border-top: 0;
+}
+
+.course-item.is-hidden > .d-flex > .me-auto {
+    opacity: .7;
+}
+
+.course-item-icon {
+    width: 1.5rem;
+    text-align: center;
+    color: var(--sl-primary, var(--bs-primary));
+}
+
+.course-item-note {
+    margin-left: 2rem;
+}
+
+.course-toc {
+    position: sticky;
+    top: 1rem;
+}
+
+.course-toc li {
+    padding: .15rem 0;
+}
+
+.course-topic,
+.course-item {
+    scroll-margin-top: 1rem;
+}

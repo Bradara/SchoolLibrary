@@ -1,0 +1,166 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using SchoolLibrary.Data.Constants;
+using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.Resources;
+using SchoolLibrary.ViewModels;
+
+namespace SchoolLibrary.Controllers
+{
+    // The course's teachers edit its topics and items. The rights are checked by the service for the topic or the
+    // item itself; the posted course id only says which course page to go back to.
+    // Only teacher accounts can be teachers of a course; an administrator sees courses but does not edit them.
+    [Authorize(Roles = Roles.Teacher)]
+    public class CourseContentController : Controller
+    {
+        private readonly ICourseService _courses;
+
+        public CourseContentController(ICourseService courses)
+        {
+            _courses = courses;
+        }
+
+        private ResourceViewer Viewer => ResourceViewer.For(User);
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddTopic(int courseId, string? title, string? summary)
+        {
+            var result = await _courses.AddTopicAsync(courseId, new CourseTopicInput(title ?? string.Empty, summary), Viewer);
+            return Back(result, courseId, result.Succeeded ? $"topic-{result.Value}" : "new-topic", "Темата е добавена.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateTopic(int id, int courseId, string? title, string? summary) =>
+            Back(await _courses.UpdateTopicAsync(id, new CourseTopicInput(title ?? string.Empty, summary), Viewer), courseId, $"topic-{id}", "Темата е запазена.");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MoveTopic(int id, int courseId, int direction) =>
+            Back(await _courses.MoveTopicAsync(id, direction, Viewer), courseId, $"topic-{id}");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetTopicHidden(int id, int courseId, bool hidden) =>
+            Back(await _courses.SetTopicHiddenAsync(id, hidden, Viewer), courseId, $"topic-{id}",
+                hidden ? "Темата е скрита от учениците." : "Темата се вижда от учениците.");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteTopic(int id, int courseId) =>
+            Back(await _courses.DeleteTopicAsync(id, Viewer), courseId, null, "Темата е изтрита.");
+
+        // GET: CourseContent/Pick/12?courseId=5&source=Quizzes — the picker for one topic, by tabs
+        public async Task<IActionResult> Pick(int id, int courseId, CourseItemSource source = CourseItemSource.Lessons,
+            string? search = null, bool sameSubject = false, int page = 1)
+        {
+            var course = await _courses.GetAsync(courseId, Viewer);
+            var topic = course?.Topics.FirstOrDefault(t => t.Id == id);
+            if (course == null || topic == null)
+            {
+                return NotFound();
+            }
+
+            if (!Enum.IsDefined(source))
+            {
+                source = CourseItemSource.Lessons;
+            }
+
+            search = search?.Trim();
+            var candidates = await _courses.GetCandidatesAsync(id, source, search, sameSubject, page, Viewer);
+            if (!candidates.Succeeded)
+            {
+                return candidates.Error == ServiceError.NotFound ? NotFound() : Back(candidates, courseId, $"topic-{id}");
+            }
+
+            return View(new CoursePickViewModel
+            {
+                Course = course,
+                Topic = topic,
+                Source = source,
+                Search = search,
+                SameSubject = sameSubject,
+                Candidates = candidates.Value!
+            });
+        }
+
+        // POST: CourseContent/Add — the ticked items ("r:12", "q:5", "e:3") at the end of the topic
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Add(int topicId, int courseId, List<string>? targets)
+        {
+            var parsed = (targets ?? new()).Select(CourseTargetValue.Parse).ToList();
+            if (parsed.Count == 0 || parsed.Any(t => t == null))
+            {
+                TempData["ErrorMessage"] = "Изберете какво да добавите.";
+                return RedirectToAction(nameof(Pick), new { id = topicId, courseId });
+            }
+
+            var result = await _courses.AddItemsAsync(topicId, parsed!, Viewer);
+            if (!result.Succeeded)
+            {
+                return Back(result, courseId, $"topic-{topicId}");
+            }
+
+            TempData["SuccessMessage"] = result.Value switch
+            {
+                0 => "Избраното вече е в темата.",
+                1 => "Добавен е 1 елемент.",
+                var n => $"Добавени са {n} елемента."
+            };
+            return RedirectToAction("Details", "Courses", new { id = courseId }, $"topic-{topicId}");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MoveItem(int id, int courseId, int direction) =>
+            Back(await _courses.MoveItemAsync(id, direction, Viewer), courseId, $"item-{id}");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MoveItemToTopic(int id, int courseId, int topicId) =>
+            Back(await _courses.MoveItemToTopicAsync(id, topicId, Viewer), courseId, $"item-{id}", "Елементът е преместен.");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetItemHidden(int id, int courseId, bool hidden) =>
+            Back(await _courses.SetItemHiddenAsync(id, hidden, Viewer), courseId, $"item-{id}");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetItemNote(int id, int courseId, string? note) =>
+            Back(await _courses.SetItemNoteAsync(id, note, Viewer), courseId, $"item-{id}", "Указанието е запазено.");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveItem(int id, int courseId) =>
+            Back(await _courses.RemoveItemAsync(id, Viewer), courseId, null, "Елементът е премахнат от темата.");
+
+        // Back to the course page at the changed place, with the outcome as a message; not found stays not found
+        private IActionResult Back(ServiceResult result, int courseId, string? fragment, string? success = null)
+        {
+            if (result.Error == ServiceError.NotFound)
+            {
+                return NotFound();
+            }
+
+            if (result.Error == ServiceError.Forbidden)
+            {
+                return Forbid();
+            }
+
+            if (!result.Succeeded)
+            {
+                TempData["ErrorMessage"] = result.Message;
+            }
+            else if (success != null)
+            {
+                TempData["SuccessMessage"] = success;
+            }
+
+            return RedirectToAction("Details", "Courses", new { id = courseId }, fragment);
+        }
+    }
+}

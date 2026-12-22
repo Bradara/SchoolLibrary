@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using SchoolLibrary.Data.Common;
 using SchoolLibrary.Data.Enums;
@@ -251,4 +252,169 @@ public class CourseFormViewModel
 
     public CourseInput ToInput() =>
         new(Title, Description, Access, LicenseId, SelectedCategoryIds, SelectedGradeLevelIds);
+}
+
+/// <summary>The code a student got from the teacher.</summary>
+public class CourseEnrollViewModel
+{
+    [Required(ErrorMessage = "Въведете кода на курса")]
+    [StringLength(30, ErrorMessage = "Кодът е твърде дълъг")]
+    [Display(Name = "Код на курса")]
+    public string? Code { get; set; }
+}
+
+/// <summary>A course item in a form value ("r:12", "q:5", "e:3"), so one list of checkboxes holds every kind.</summary>
+public static class CourseTargetValue
+{
+    public static string Format(CourseItemKind kind, int id) => kind switch
+    {
+        CourseItemKind.Quiz => "q:" + id.ToString(CultureInfo.InvariantCulture),
+        CourseItemKind.Exam => "e:" + id.ToString(CultureInfo.InvariantCulture),
+        _ => "r:" + id.ToString(CultureInfo.InvariantCulture)
+    };
+
+    /// <summary>The target, or null for anything else.</summary>
+    public static CourseTarget? Parse(string? value)
+    {
+        if (value is not { Length: > 2 } || value[1] != ':'
+            || !int.TryParse(value.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+        {
+            return null;
+        }
+
+        CourseItemKind? kind = value[0] switch
+        {
+            'r' => CourseItemKind.Resource,
+            'q' => CourseItemKind.Quiz,
+            'e' => CourseItemKind.Exam,
+            _ => null
+        };
+        return kind == null ? null : new CourseTarget(kind.Value, id);
+    }
+}
+
+/// <summary>Where a course item leads.</summary>
+public static class CourseLinks
+{
+    /// <summary>
+    /// The page of an item. A teacher goes to an exam's management page, a student to the exam entry; a resource and
+    /// a practice quiz open as everywhere else. Null for an unavailable item.
+    /// </summary>
+    public static string? Item(IUrlHelper url, CourseView course, CourseItemView item) =>
+        !item.IsAvailable ? null : item.Kind switch
+        {
+            CourseItemKind.Quiz => url.Action("Solve", "Quizzes", new { id = item.TargetId }),
+            CourseItemKind.Exam => course.SeesHidden
+                ? url.Action("Details", "Exams", new { id = item.TargetId })
+                : url.Action("Exam", "Quizzes"),
+            _ => url.Action("Details", "Resources", new { id = item.TargetId })
+        };
+}
+
+/// <summary>The picker of one topic: the tabs, the search and the candidates of one page.</summary>
+public class CoursePickViewModel
+{
+    public CourseView Course { get; set; } = null!;
+
+    public CourseTopicView Topic { get; set; } = null!;
+
+    public CourseItemSource Source { get; set; }
+
+    public string? Search { get; set; }
+
+    public bool SameSubject { get; set; }
+
+    public PagedResult<CourseItemCandidate> Candidates { get; set; } = null!;
+
+    public static string TabLabel(CourseItemSource source) => source switch
+    {
+        CourseItemSource.Lessons => "Уроци",
+        CourseItemSource.Free => "Свободни ресурси",
+        CourseItemSource.Uploads => "Качени материали",
+        CourseItemSource.Quizzes => "Упражнения",
+        _ => "Изпити"
+    };
+
+    public static string TabIcon(CourseItemSource source) => source switch
+    {
+        CourseItemSource.Lessons => "bi-mortarboard",
+        CourseItemSource.Free => "bi-globe2",
+        CourseItemSource.Uploads => "bi-file-earmark-arrow-up",
+        CourseItemSource.Quizzes => "bi-card-checklist",
+        _ => "bi-clipboard-check"
+    };
+
+    /// <summary>The route values of the picker with another tab or page; the search and the subject filter stay.</summary>
+    public Dictionary<string, string> RouteValues(CourseItemSource? source = null, int page = 1)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["id"] = Topic.Id.ToString(CultureInfo.InvariantCulture),
+            ["courseId"] = Course.Id.ToString(CultureInfo.InvariantCulture),
+            ["source"] = (source ?? Source).ToString()
+        };
+        if (!string.IsNullOrWhiteSpace(Search) && source == null)
+        {
+            values["search"] = Search;
+        }
+
+        if (SameSubject)
+        {
+            values["sameSubject"] = "true";
+        }
+
+        if (page > 1)
+        {
+            values["page"] = page.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return values;
+    }
+}
+
+/// <summary>The member page: the members, the code and, for the teachers, the search for new members.</summary>
+public class CourseMembersPageViewModel
+{
+    public CourseMembersView Members { get; set; } = null!;
+
+    /// <summary>The search text and the role it looks for.</summary>
+    public string? Search { get; set; }
+
+    public CourseRole SearchRole { get; set; } = CourseRole.Student;
+
+    /// <summary>The found users, or null before a search.</summary>
+    public PagedResult<CourseCandidate>? Candidates { get; set; }
+
+    /// <summary>The address a student opens to join with the code.</summary>
+    public string? EnrollLink { get; set; }
+
+    /// <summary>Whether the viewer may search for the role at all.</summary>
+    public bool CanSearch(CourseRole role) =>
+        role == CourseRole.Teacher ? Members.CanManageTeachers || Members.CanTransfer : Members.CanManageStudents;
+
+    public Dictionary<string, string> RouteValues(int page)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["id"] = Members.CourseId.ToString(CultureInfo.InvariantCulture),
+            ["search"] = Search ?? string.Empty,
+            ["role"] = SearchRole.ToString()
+        };
+        if (page > 1)
+        {
+            values["page"] = page.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return values;
+    }
+}
+
+/// <summary>One topic on the course page, with its place (for the arrows) and the course's other topics.</summary>
+public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Index)
+{
+    public bool Edits => Course.CanEditContent && !Course.IsPreview;
+
+    public bool IsFirst => Index == 0;
+
+    public bool IsLast => Index == Course.Topics.Count - 1;
 }

@@ -43,9 +43,17 @@ public sealed record CourseView(
     bool CanEditSettings,
     bool CanManage,
     bool CanJoin,
-    IReadOnlyList<CourseTopicView> Topics)
+    IReadOnlyList<CourseTopicView> Topics,
+    bool IsPreview = false,
+    int PendingCount = 0)
 {
     public bool SeesHidden => CourseRights.SeesHidden(Role);
+
+    /// <summary>A member (not the owner) may leave; also a student waiting for approval.</summary>
+    public bool CanLeave => Role is CourseViewerRole.Student or CourseViewerRole.Pending or CourseViewerRole.Teacher;
+
+    /// <summary>The member page is for the course's teachers and administrators.</summary>
+    public bool SeesMembers => CourseRights.SeesMembers(Role);
 }
 
 public sealed record CourseTopicView(
@@ -74,3 +82,25 @@ public sealed record CourseItemView(
     bool FromCatalog = false,
     bool IsClosed = false,
     string? ClassName = null);
+
+/// <summary>Where the teacher picks content for a topic: the tabs of the picker.</summary>
+public enum CourseItemSource
+{
+    /// <summary>Lessons of the catalog the teacher sees, and the course's own.</summary>
+    Lessons,
+
+    /// <summary>Free resources (links).</summary>
+    Free,
+
+    /// <summary>Uploaded materials.</summary>
+    Uploads,
+
+    /// <summary>The teacher's own practice quizzes and the course's.</summary>
+    Quizzes,
+
+    /// <summary>The teacher's own class exams.</summary>
+    Exams
+}
+
+/// <summary>Something the teacher can add to a topic, with whether the topic already has it.</summary>
+public sealed record CourseItemCandidate(CourseItemKind Kind, int Id, string Title, string Detail, string Icon, bool AlreadyAdded);

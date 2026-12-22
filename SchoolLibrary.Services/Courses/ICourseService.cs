@@ -6,8 +6,18 @@ namespace SchoolLibrary.Services.Courses;
 /// <summary>Courses, their topics and items. Every call checks the viewer's rights with <see cref="CourseRights"/>.</summary>
 public interface ICourseService
 {
-    /// <summary>The course as the viewer sees it, or null when they may not see it at all (it is not revealed).</summary>
-    Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer);
+    /// <summary>
+    /// The course as the viewer sees it, or null when they may not see it at all (it is not revealed).
+    /// With <paramref name="asStudent"/> its teachers see it as a student of the course would.
+    /// </summary>
+    Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer, bool asStudent = false);
+
+    /// <summary>The current settings for the owner's form.</summary>
+    Task<ServiceResult<CourseInput>> GetSettingsAsync(int courseId, ResourceViewer viewer);
+
+    /// <summary>Items of one picker tab for a topic, newest first, with those already in the topic marked.</summary>
+    Task<ServiceResult<PagedResult<CourseItemCandidate>>> GetCandidatesAsync(
+        int topicId, CourseItemSource source, string? search, bool sameSubject, int page, ResourceViewer viewer);
 
     /// <summary>Creates a private or shared course owned by the viewer; only teachers create courses.</summary>
     Task<ServiceResult<int>> CreateAsync(CourseInput input, ResourceViewer viewer);

@@ -1,0 +1,33 @@
+@model SchoolLibrary.ViewModels.CourseFormViewModel
+
+@{
+    ViewData["Title"] = "Настройки на курса";
+    var id = (int)ViewData["CourseId"]!;
+}
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@id">@Model.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Настройки</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3">Настройки на курса</h1>
+
+<div class="row">
+    <div class="col-lg-7">
+        <form method="post" asp-action="Edit" asp-route-id="@id">
+            <partial name="_CourseForm" model="Model" />
+            <div class="alert alert-warning small">
+                При смяна към „Отворен“ или „Публичен“ курсът и видимите му теми стават достъпни за повече хора. Скритите теми и елементи остават скрити.
+            </div>
+            <button type="submit" class="btn btn-primary">Запази</button>
+            <a asp-action="Details" asp-route-id="@id" class="btn btn-link">Отказ</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

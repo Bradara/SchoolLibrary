@@ -46,7 +46,7 @@ public class RateLimitTests
 
     public static TheoryData<string> Policies => new()
     {
-        RateLimits.SignIn, RateLimits.ExamEntry, RateLimits.CodeRun, RateLimits.Posting
+        RateLimits.SignIn, RateLimits.ExamEntry, RateLimits.CodeRun, RateLimits.Posting, RateLimits.CourseCode
     };
 
     private static RateLimitPartition<string> For(string policy, HttpContext context) => policy switch
@@ -55,6 +55,7 @@ public class RateLimitTests
         RateLimits.ExamEntry => RateLimits.ForExamEntry(context),
         RateLimits.CodeRun => RateLimits.ForCodeRun(context),
         RateLimits.Posting => RateLimits.ForPosting(context),
+        RateLimits.CourseCode => RateLimits.ForCourseCode(context),
         _ => RateLimits.ForExternalSearch(context)
     };
 
@@ -63,6 +64,14 @@ public class RateLimitTests
     public void OpeningAPage_IsNeverLimited(string policy)
     {
         Assert.Equal(10_000, Allowed(For(policy, Request("GET"))));
+    }
+
+    [Fact]
+    public void CourseCode_CountsTheGuessesOfOneAccount()
+    {
+        Assert.Equal(RateLimits.CourseCodesPerUser, Allowed(RateLimits.ForCourseCode(Request(userId: "student-1"))));
+        Assert.NotEqual(RateLimits.ForCourseCode(Request(userId: "student-1")).PartitionKey,
+            RateLimits.ForCourseCode(Request(userId: "student-2")).PartitionKey);
     }
 
     [Fact]
@@ -125,6 +134,7 @@ public class RateLimitTests
     [InlineData(typeof(QuizzesController), nameof(QuizzesController.CheckCode), RateLimits.CodeRun)]
     [InlineData(typeof(QuizzesController), nameof(QuizzesController.CheckExamCode), RateLimits.CodeRun)]
     [InlineData(typeof(CommentsController), nameof(CommentsController.Add), RateLimits.Posting)]
+    [InlineData(typeof(CoursesController), nameof(CoursesController.Enroll), RateLimits.CourseCode)]
     [InlineData(typeof(ReportsController), nameof(ReportsController.Create), RateLimits.Posting)]
     public void TheActions_HaveTheirLimit(Type controller, string action, string policy)
     {
