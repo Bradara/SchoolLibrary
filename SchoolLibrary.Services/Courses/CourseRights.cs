@@ -108,6 +108,15 @@ public static class CourseRights
     /// <summary>Whether the viewer changes the settings now; an archived course is read-only.</summary>
     public static bool CanEditSettings(Course course, CourseViewerRole role) => course.ArchivedOn == null && EditsSettings(role);
 
+    /// <summary>Whether the viewer sees the member list: the course's teachers and administrators, not the classmates.</summary>
+    public static bool SeesMembers(CourseViewerRole role) => SeesHidden(role);
+
+    /// <summary>Whether the role adds, approves and removes students and changes the code: the course's teachers.</summary>
+    public static bool ManagesStudents(CourseViewerRole role) => role is CourseViewerRole.Teacher or CourseViewerRole.Owner;
+
+    /// <summary>Whether the role adds and removes teachers: only the owner.</summary>
+    public static bool ManagesTeachers(CourseViewerRole role) => role == CourseViewerRole.Owner;
+
     /// <summary>Whether the viewer archives, restores or deletes the course: the owner or an administrator.</summary>
     public static bool CanManage(CourseViewerRole role) =>
         role is CourseViewerRole.Owner or CourseViewerRole.Administrator;

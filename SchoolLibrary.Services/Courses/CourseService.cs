@@ -18,11 +18,9 @@ public class CourseService : ICourseService
 {
     public const int MaxTopics = 100;
 
-    private const string CourseNotFound = "Курсът не е намерен.";
+    private const string CourseNotFound = CourseChecks.CourseNotFound;
     private const string TopicNotFound = "Темата не е намерена.";
     private const string ItemNotFound = "Елементът не е намерен.";
-    private const string NoRights = "Нямате право да променяте този курс.";
-    private const string Archived = "Курсът е архивиран и не може да се променя.";
 
     private readonly ApplicationDbContext _context;
 
@@ -693,9 +691,7 @@ public class CourseService : ICourseService
     // ---------- Loading with the rights ----------
 
     private Task<CourseMember?> MembershipAsync(int courseId, string? userId) =>
-        userId == null
-            ? Task.FromResult<CourseMember?>(null)
-            : _context.CourseMembers.AsNoTracking().FirstOrDefaultAsync(m => m.CourseId == courseId && m.UserId == userId);
+        CourseChecks.MembershipAsync(_context, courseId, userId);
 
     private async Task<ServiceResult<Course>> LoadCourseAsync(
         int courseId, ResourceViewer viewer, Func<CourseViewerRole, bool> allowed, bool withTags = false, bool allowArchived = false)
@@ -728,26 +724,9 @@ public class CourseService : ICourseService
             : await CheckAsync(item.Topic.Course, viewer, CourseRights.EditsContent, false, item);
     }
 
-    // Not found when the viewer does not see the course, forbidden when the role may not do it, a conflict
-    // when only the archive is in the way
-    private async Task<ServiceResult<T>> CheckAsync<T>(
-        Course course, ResourceViewer viewer, Func<CourseViewerRole, bool> allowed, bool allowArchived, T value)
-    {
-        var role = CourseRights.RoleOf(course, viewer, await MembershipAsync(course.Id, viewer.UserId));
-        if (!CourseRights.CanSeeCourse(role))
-        {
-            return ServiceResult<T>.Failure(ServiceError.NotFound, CourseNotFound);
-        }
-
-        if (!allowed(role))
-        {
-            return ServiceResult<T>.Failure(ServiceError.Forbidden, NoRights);
-        }
-
-        return !allowArchived && course.ArchivedOn != null
-            ? ServiceResult<T>.Failure(ServiceError.Conflict, Archived)
-            : ServiceResult<T>.Success(value);
-    }
+    private Task<ServiceResult<T>> CheckAsync<T>(
+        Course course, ResourceViewer viewer, Func<CourseViewerRole, bool> allowed, bool allowArchived, T value) =>
+        CourseChecks.CheckAsync(_context, course, viewer, allowed, allowArchived, value);
 
     private static bool Swap<T>(List<T> list, int index, int direction)
     {
