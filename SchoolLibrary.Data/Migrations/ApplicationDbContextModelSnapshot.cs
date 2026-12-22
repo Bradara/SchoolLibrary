@@ -17,7 +17,7 @@ namespace SchoolLibrary.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -35,6 +35,36 @@ namespace SchoolLibrary.Data.Migrations
                     b.HasIndex("ResourcesId");
 
                     b.ToTable("CategoryResource");
+                });
+
+            modelBuilder.Entity("CourseCategories", b =>
+                {
+                    b.Property<int>("CategoriesId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CategoriesId", "CourseId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("CourseCategories");
+                });
+
+            modelBuilder.Entity("CourseGradeLevels", b =>
+                {
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GradeLevelsId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CourseId", "GradeLevelsId");
+
+                    b.HasIndex("GradeLevelsId");
+
+                    b.ToTable("CourseGradeLevels");
                 });
 
             modelBuilder.Entity("GradeLevelResource", b =>
@@ -609,6 +639,201 @@ namespace SchoolLibrary.Data.Migrations
                     b.HasIndex("ResourceId", "CreatedOn");
 
                     b.ToTable("Comments");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.Course", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Access")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ArchivedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("EnrollCode")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<bool>("IsHiddenByAdmin")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("LicenseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("RequireApproval")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Access");
+
+                    b.HasIndex("EnrollCode")
+                        .IsUnique();
+
+                    b.HasIndex("LicenseId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("Courses", t =>
+                        {
+                            t.HasCheckConstraint("CK_Courses_Access", "\"Access\" BETWEEN 0 AND 2");
+
+                            t.HasCheckConstraint("CK_Courses_License", "\"Access\" = 0 OR \"LicenseId\" IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ExamAssignmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("QuizId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ResourceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TopicId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExamAssignmentId");
+
+                    b.HasIndex("QuizId");
+
+                    b.HasIndex("ResourceId");
+
+                    b.HasIndex("TopicId", "ExamAssignmentId")
+                        .IsUnique();
+
+                    b.HasIndex("TopicId", "Order");
+
+                    b.HasIndex("TopicId", "QuizId")
+                        .IsUnique();
+
+                    b.HasIndex("TopicId", "ResourceId")
+                        .IsUnique();
+
+                    b.ToTable("CourseItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_CourseItems_OneTarget", "(CASE WHEN \"ResourceId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"QuizId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
+
+                            t.HasCheckConstraint("CK_CourseItems_Order", "\"Order\" >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("JoinedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("CourseId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("CourseMembers", t =>
+                        {
+                            t.HasCheckConstraint("CK_CourseMembers_PendingStudent", "\"Status\" = 0 OR \"Role\" = 1");
+
+                            t.HasCheckConstraint("CK_CourseMembers_Role", "\"Role\" BETWEEN 0 AND 1");
+
+                            t.HasCheckConstraint("CK_CourseMembers_Status", "\"Status\" BETWEEN 0 AND 1");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseTopic", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsHidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId", "Order");
+
+                    b.ToTable("CourseTopics", t =>
+                        {
+                            t.HasCheckConstraint("CK_CourseTopics_Order", "\"Order\" >= 1");
+                        });
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.DocumentImage", b =>
@@ -1240,6 +1465,9 @@ namespace SchoolLibrary.Data.Migrations
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)");
 
+                    b.Property<int?>("CourseId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -1280,6 +1508,8 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("CourseId");
 
                     b.HasIndex("OwnerId");
 
@@ -1510,6 +1740,9 @@ namespace SchoolLibrary.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("CourseId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -1546,6 +1779,8 @@ namespace SchoolLibrary.Data.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
 
                     b.HasIndex("LicenseId");
 
@@ -1729,6 +1964,36 @@ namespace SchoolLibrary.Data.Migrations
                     b.HasOne("SchoolLibrary.Data.Models.Resource", null)
                         .WithMany()
                         .HasForeignKey("ResourcesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CourseCategories", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CourseGradeLevels", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.GradeLevel", null)
+                        .WithMany()
+                        .HasForeignKey("GradeLevelsId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1949,6 +2214,85 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Resource");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.Course", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.License", "License")
+                        .WithMany()
+                        .HasForeignKey("LicenseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("License");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItem", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.ExamAssignment", "ExamAssignment")
+                        .WithMany()
+                        .HasForeignKey("ExamAssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("SchoolLibrary.Data.Models.Quiz", "Quiz")
+                        .WithMany()
+                        .HasForeignKey("QuizId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("SchoolLibrary.Data.Models.Resource", "Resource")
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("SchoolLibrary.Data.Models.CourseTopic", "Topic")
+                        .WithMany("Items")
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ExamAssignment");
+
+                    b.Navigation("Quiz");
+
+                    b.Navigation("Resource");
+
+                    b.Navigation("Topic");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseMember", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany("Members")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseTopic", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany("Topics")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.DocumentImage", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "Owner")
@@ -2133,10 +2477,17 @@ namespace SchoolLibrary.Data.Migrations
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.Quiz", b =>
                 {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "Owner")
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Course");
 
                     b.Navigation("Owner");
                 });
@@ -2229,6 +2580,11 @@ namespace SchoolLibrary.Data.Migrations
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.Resource", b =>
                 {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SchoolLibrary.Data.Models.License", "License")
                         .WithMany()
                         .HasForeignKey("LicenseId")
@@ -2238,6 +2594,8 @@ namespace SchoolLibrary.Data.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Course");
 
                     b.Navigation("License");
 
@@ -2315,6 +2673,18 @@ namespace SchoolLibrary.Data.Migrations
             modelBuilder.Entity("SchoolLibrary.Data.Models.AttemptAnswer", b =>
                 {
                     b.Navigation("Choices");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.Course", b =>
+                {
+                    b.Navigation("Members");
+
+                    b.Navigation("Topics");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseTopic", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.ExamAssignment", b =>

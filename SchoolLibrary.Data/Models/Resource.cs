@@ -54,6 +54,13 @@ namespace SchoolLibrary.Data.Models
         public int? LicenseId { get; set; }
         public License? License { get; set; }
 
+        /// <summary>
+        /// The course the resource was made in; null for the catalog. A course's own resource is not listed in the
+        /// catalog and is seen only by those who can see the course.
+        /// </summary>
+        public int? CourseId { get; set; }
+        public Course? Course { get; set; }
+
         // Set only for uploaded resources (Kind == Upload): the file shown and previewed in the platform
         public ResourceFile? File { get; set; }
 

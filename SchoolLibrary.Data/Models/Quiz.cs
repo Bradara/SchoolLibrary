@@ -56,6 +56,10 @@ namespace SchoolLibrary.Data.Models
         public string? OwnerId { get; set; }
         public ApplicationUser? Owner { get; set; }
 
+        /// <summary>The course the quiz was made in; null for the shared quizzes. Seen only by those who can see the course.</summary>
+        public int? CourseId { get; set; }
+        public Course? Course { get; set; }
+
         public ICollection<Question> Questions { get; set; } = new List<Question>();
 
         /// <summary>The quiz's composition: pinned questions and random-from-section draws, ordered.</summary>

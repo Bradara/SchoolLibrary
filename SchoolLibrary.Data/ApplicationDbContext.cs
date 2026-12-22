@@ -678,6 +678,126 @@ namespace SchoolLibrary.Data
             builder.Entity<QuizAttempt>()
                 .HasIndex(a => new { a.ExamAssignmentId, a.StudentNumber })
                 .IsUnique();
+
+            ConfigureCourses(builder);
+        }
+
+        // ---------- Courses ----------
+        private static void ConfigureCourses(ModelBuilder builder)
+        {
+            builder.Entity<Course>(course =>
+            {
+                // Deleting a teacher keeps their courses (an administrator can hand them over)
+                course.HasOne(c => c.Owner)
+                    .WithMany()
+                    .HasForeignKey(c => c.OwnerId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                // A license in use cannot be deleted
+                course.HasOne(c => c.License)
+                    .WithMany()
+                    .HasForeignKey(c => c.LicenseId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                // Subjects and grades, as for bank sections; deleting either side removes only the link
+                course.HasMany(c => c.Categories)
+                    .WithMany()
+                    .UsingEntity("CourseCategories");
+                course.HasMany(c => c.GradeLevels)
+                    .WithMany()
+                    .UsingEntity("CourseGradeLevels");
+
+                // One course per code; NULL (joining with a code turned off) may repeat
+                course.HasIndex(c => c.EnrollCode).IsUnique();
+                course.HasIndex(c => c.OwnerId);
+                course.HasIndex(c => c.Access);
+
+                course.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_Courses_Access", "\"Access\" BETWEEN 0 AND 2");
+                    // Open and public courses share their content, so its license must be known
+                    t.HasCheckConstraint("CK_Courses_License", "\"Access\" = 0 OR \"LicenseId\" IS NOT NULL");
+                });
+            });
+
+            // Leaving the course or deleting the profile removes the membership; a user is in a course once.
+            // Only a student can wait for approval
+            builder.Entity<CourseMember>(member =>
+            {
+                member.HasOne(m => m.Course)
+                    .WithMany(c => c.Members)
+                    .HasForeignKey(m => m.CourseId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                member.HasOne(m => m.User)
+                    .WithMany()
+                    .HasForeignKey(m => m.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                member.HasIndex(m => new { m.CourseId, m.UserId }).IsUnique();
+                member.HasIndex(m => m.UserId);
+                member.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_CourseMembers_Role", "\"Role\" BETWEEN 0 AND 1");
+                    t.HasCheckConstraint("CK_CourseMembers_Status", "\"Status\" BETWEEN 0 AND 1");
+                    t.HasCheckConstraint("CK_CourseMembers_PendingStudent", "\"Status\" = 0 OR \"Role\" = 1");
+                });
+            });
+
+            // A course owns its topics, a topic owns its items
+            builder.Entity<CourseTopic>(topic =>
+            {
+                topic.HasOne(t => t.Course)
+                    .WithMany(c => c.Topics)
+                    .HasForeignKey(t => t.CourseId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                topic.HasIndex(t => new { t.CourseId, t.Order });
+                topic.ToTable(t => t.HasCheckConstraint("CK_CourseTopics_Order", "\"Order\" >= 1"));
+            });
+
+            // Deleting the target removes the item; exactly one target per item, each at most once per topic
+            builder.Entity<CourseItem>(item =>
+            {
+                item.HasOne(i => i.Topic)
+                    .WithMany(t => t.Items)
+                    .HasForeignKey(i => i.TopicId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasOne(i => i.Resource)
+                    .WithMany()
+                    .HasForeignKey(i => i.ResourceId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasOne(i => i.Quiz)
+                    .WithMany()
+                    .HasForeignKey(i => i.QuizId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasOne(i => i.ExamAssignment)
+                    .WithMany()
+                    .HasForeignKey(i => i.ExamAssignmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                item.HasIndex(i => new { i.TopicId, i.Order });
+                item.HasIndex(i => new { i.TopicId, i.ResourceId }).IsUnique();
+                item.HasIndex(i => new { i.TopicId, i.QuizId }).IsUnique();
+                item.HasIndex(i => new { i.TopicId, i.ExamAssignmentId }).IsUnique();
+                item.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_CourseItems_OneTarget",
+                        "(CASE WHEN \"ResourceId\" IS NULL THEN 0 ELSE 1 END"
+                        + " + CASE WHEN \"QuizId\" IS NULL THEN 0 ELSE 1 END"
+                        + " + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
+                    t.HasCheckConstraint("CK_CourseItems_Order", "\"Order\" >= 1");
+                });
+            });
+
+            // A course's own resources and quizzes: the service deletes them (and their files) before the
+            // course, so the database refuses to orphan them by accident
+            builder.Entity<Resource>()
+                .HasOne(r => r.Course)
+                .WithMany()
+                .HasForeignKey(r => r.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<Quiz>()
+                .HasOne(q => q.Course)
+                .WithMany()
+                .HasForeignKey(q => q.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
 
         public DbSet<Resource> Resources { get; set; }
@@ -711,5 +831,9 @@ namespace SchoolLibrary.Data
         public DbSet<AttemptAnswer> AttemptAnswers { get; set; }
         public DbSet<GradeScale> GradeScales { get; set; }
         public DbSet<AttemptAnswerChoice> AttemptAnswerChoices { get; set; }
+        public DbSet<Course> Courses { get; set; }
+        public DbSet<CourseMember> CourseMembers { get; set; }
+        public DbSet<CourseTopic> CourseTopics { get; set; }
+        public DbSet<CourseItem> CourseItems { get; set; }
     }
 }
