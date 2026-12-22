@@ -100,6 +100,18 @@
                             <li>Обложката, заглавието и авторът се вземат от самия файл при качване.</li>
                             <li>Учителят може да смени файла на качен материал, като коментарите и любимите остават.</li>
                         </ul>
+                        <h4 class="h6 mt-3"><i class="bi bi-volume-up"></i> Български глас за четенето</h4>
+                        <p class="small mb-2">Четецът използва гласовете, които са инсталирани в браузъра и в системата. Ако няма български глас, четецът показва съобщение и не чете с глас на друг език. Български глас може да се добави по няколко начина:</p>
+                        <ul class="small mb-0">
+                            <li><strong>Windows:</strong> Настройки → Час и език → Говор → „Добавяне на гласове“ → български. Гласът Microsoft Иван работи без интернет в Chrome и Edge. В Edge има и онлайн гласовете Калина и Борислав.</li>
+                            <li><strong>BGMTTS</strong> (<a href="https://github.com/Bradara/bgmtts-tools" target="_blank" rel="noopener noreferrer">github.com/Bradara/bgmtts-tools</a>): свободен български глас (женски и мъжки), направен на основата на модела <a href="https://huggingface.co/monydochev/bgmtts" target="_blank" rel="noopener noreferrer">bgmtts</a> (лиценз MIT). Работи изцяло на компютъра, без интернет, и текстът не се изпраща никъде. Файловете са в <a href="https://github.com/Bradara/bgmtts-tools/releases" target="_blank" rel="noopener noreferrer">Releases</a>:
+                                <ul>
+                                    <li><em>Chrome и Edge:</em> разширение. Гласовете „BGMTTS Симона“ и „BGMTTS Симеон“ се появяват в избора на глас в четеца. Инсталиране: разархивирайте zip файла, отворете <code>chrome://extensions</code>, включете „Режим за програмисти“ и изберете „Зареждане на разпакетирано“.</li>
+                                    <li><em>Firefox:</em> подписаната добавка (<code>.xpi</code>) се плъзга в прозореца на Firefox. Тя чете маркиран текст и цели страници със собствен плейър, но не се показва като глас в четеца на сайта.</li>
+                                    <li><em>Windows (за всички програми):</em> инсталатор, който добавя гласовете към системата (SAPI 5). Тогава ги виждат Firefox, Word, NVDA и Balabolka, а в Firefox се появяват и в четеца на сайта. Chrome и Edge не виждат тези гласове и при тях се използва разширението.</li>
+                                </ul>
+                            </li>
+                        </ul>
                     </div>
                 </div>
             </div>

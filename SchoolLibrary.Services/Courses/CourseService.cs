@@ -1,0 +1,771 @@
+using Microsoft.EntityFrameworkCore;
+using SchoolLibrary.Data;
+using SchoolLibrary.Data.Common;
+using SchoolLibrary.Data.Enums;
+using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Lessons;
+using SchoolLibrary.Services.Reading;
+using SchoolLibrary.Services.Resources;
+
+namespace SchoolLibrary.Services.Courses;
+
+/// <summary>
+/// Courses, topics and items. A course the viewer may not see is reported as not found, so its existence is
+/// not revealed; one they see but may not change is forbidden; an archived course refuses every change.
+/// </summary>
+public class CourseService : ICourseService
+{
+    public const int MaxTopics = 100;
+
+    private const string CourseNotFound = "Курсът не е намерен.";
+    private const string TopicNotFound = "Темата не е намерена.";
+    private const string ItemNotFound = "Елементът не е намерен.";
+    private const string NoRights = "Нямате право да променяте този курс.";
+    private const string Archived = "Курсът е архивиран и не може да се променя.";
+
+    private readonly ApplicationDbContext _context;
+
+    public CourseService(ApplicationDbContext context)
+    {
+        _context = context;
+    }
+
+    // ---------- Reading ----------
+
+    public async Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer)
+    {
+        var course = await _context.Courses
+            .AsNoTracking()
+            .Include(c => c.Owner)
+            .Include(c => c.License)
+            .Include(c => c.Categories)
+            .Include(c => c.GradeLevels)
+            .FirstOrDefaultAsync(c => c.Id == courseId);
+        if (course == null)
+        {
+            return null;
+        }
+
+        var role = CourseRights.RoleOf(course, viewer, await MembershipAsync(courseId, viewer.UserId));
+        if (!CourseRights.CanSeeCourse(role))
+        {
+            return null;
+        }
+
+        var contentVisible = CourseRights.CanSeeContent(course, role);
+        var topics = contentVisible ? await LoadTopicsAsync(course, viewer, role) : Array.Empty<CourseTopicView>();
+
+        return new CourseView(
+            course.Id,
+            course.Title,
+            course.Description,
+            course.Access,
+            role,
+            course.Owner?.FullName,
+            course.License?.Name,
+            course.Categories.Select(c => c.Name).OrderBy(n => n, StringComparer.Create(BulgarianCulture, false)).ToList(),
+            course.GradeLevels.OrderBy(g => g.Number).Select(g => g.Name).ToList(),
+            course.ArchivedOn != null,
+            course.IsHiddenByAdmin,
+            contentVisible,
+            CourseRights.CanEditContent(course, role),
+            CourseRights.CanEditSettings(course, role),
+            CourseRights.CanManage(role),
+            CourseRights.CanJoinFreely(course, role),
+            topics);
+    }
+
+    private static readonly System.Globalization.CultureInfo BulgarianCulture = new("bg-BG");
+
+    private async Task<IReadOnlyList<CourseTopicView>> LoadTopicsAsync(Course course, ResourceViewer viewer, CourseViewerRole role)
+    {
+        var seesHidden = CourseRights.SeesHidden(role);
+        var topics = await _context.CourseTopics
+            .AsNoTracking()
+            .Where(t => t.CourseId == course.Id && (seesHidden || !t.IsHidden))
+            .Include(t => t.Items).ThenInclude(i => i.Resource).ThenInclude(r => r!.File)
+            .Include(t => t.Items).ThenInclude(i => i.Quiz)
+            .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.Quiz)
+            .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.SchoolClass)
+            .OrderBy(t => t.Order).ThenBy(t => t.Id)
+            .ToListAsync();
+
+        var result = new List<CourseTopicView>(topics.Count);
+        foreach (var topic in topics)
+        {
+            var items = topic.Items
+                .OrderBy(i => i.Order).ThenBy(i => i.Id)
+                .Select(i => ToItem(i, course, viewer, role))
+                .OfType<CourseItemView>()
+                .ToList();
+            result.Add(new CourseTopicView(topic.Id, result.Count + 1, topic.Title, topic.Summary, topic.IsHidden, items));
+        }
+
+        return result;
+    }
+
+    // An item as the viewer sees it, or null when it is not for them. The course's teachers see every item,
+    // with the reason students may miss it.
+    private static CourseItemView? ToItem(CourseItem item, Course course, ResourceViewer viewer, CourseViewerRole role)
+    {
+        var seesHidden = CourseRights.SeesHidden(role);
+        if (item.IsHidden && !seesHidden)
+        {
+            return null;
+        }
+
+        if (item.Resource is { } resource)
+        {
+            var own = resource.CourseId == course.Id;
+            var otherCourse = resource.CourseId != null && !own;
+            if (otherCourse || (!own && !ResourceVisibility.CanView(resource, viewer)))
+            {
+                return seesHidden ? Unavailable(item, CourseItemKind.Resource, resource.Id) : null;
+            }
+
+            var media = ResourceMedia.For(resource);
+            return new CourseItemView(item.Id, CourseItemKind.Resource, resource.Id, resource.Title, media.Icon, media.Label,
+                item.Note, item.IsHidden,
+                NotForStudents: !own && !resource.Audience.HasFlag(ResourceAudience.Students),
+                FromCatalog: !own);
+        }
+
+        if (item.Quiz is { } quiz)
+        {
+            if (quiz.CourseId != null && quiz.CourseId != course.Id)
+            {
+                return seesHidden ? Unavailable(item, CourseItemKind.Quiz, quiz.Id) : null;
+            }
+
+            var visible = quiz.Mode == QuizMode.Practice && quiz.IsPublished;
+            if (!visible && !seesHidden)
+            {
+                return null;
+            }
+
+            return new CourseItemView(item.Id, CourseItemKind.Quiz, quiz.Id, quiz.Title,
+                LessonStepLooks.QuizIcon, LessonStepLooks.QuizLabel, item.Note, item.IsHidden,
+                NotForStudents: !visible, FromCatalog: quiz.CourseId == null);
+        }
+
+        if (item.ExamAssignment is { } exam)
+        {
+            // Exams are for the members: guests and visitors of a public course do not see them
+            if (!seesHidden && role != CourseViewerRole.Student)
+            {
+                return null;
+            }
+
+            return new CourseItemView(item.Id, CourseItemKind.Exam, exam.Id, exam.Quiz.Title,
+                LessonStepLooks.ExamIcon, LessonStepLooks.ExamLabel, item.Note, item.IsHidden,
+                IsClosed: !exam.IsOpen, ClassName: exam.SchoolClass?.Name);
+        }
+
+        return null;
+    }
+
+    private static CourseItemView Unavailable(CourseItem item, CourseItemKind kind, int targetId) =>
+        new(item.Id, kind, targetId, "Недостъпно съдържание", "bi-slash-circle", "Недостъпно", item.Note,
+            item.IsHidden, IsAvailable: false);
+
+    // ---------- The course ----------
+
+    public async Task<ServiceResult<int>> CreateAsync(CourseInput input, ResourceViewer viewer)
+    {
+        if (viewer.UserId == null || !viewer.Audience.HasFlag(ResourceAudience.Teachers))
+        {
+            return ServiceResult<int>.Failure(ServiceError.Forbidden, "Само учители могат да създават курсове.");
+        }
+
+        var course = new Course { OwnerId = viewer.UserId, CreatedOn = DateTime.UtcNow };
+        var error = await ApplyAsync(course, input);
+        if (error != null)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid, error);
+        }
+
+        _context.Courses.Add(course);
+        await _context.SaveChangesAsync();
+        return ServiceResult<int>.Success(course.Id);
+    }
+
+    public async Task<ServiceResult> UpdateAsync(int courseId, CourseInput input, ResourceViewer viewer)
+    {
+        var loaded = await LoadCourseAsync(courseId, viewer, CourseRights.EditsSettings, withTags: true);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var error = await ApplyAsync(loaded.Value!, input);
+        if (error != null)
+        {
+            return ServiceResult.Failure(ServiceError.Invalid, error);
+        }
+
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> SetArchivedAsync(int courseId, bool archived, ResourceViewer viewer)
+    {
+        var loaded = await LoadCourseAsync(courseId, viewer, CourseRights.CanManage, allowArchived: true);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var course = loaded.Value!;
+        if (archived != (course.ArchivedOn != null))
+        {
+            course.ArchivedOn = archived ? DateTime.UtcNow : null;
+            await _context.SaveChangesAsync();
+        }
+
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> SetHiddenByAdminAsync(int courseId, bool hidden, ResourceViewer viewer)
+    {
+        if (!viewer.IsAdministrator)
+        {
+            return ServiceResult.Failure(ServiceError.Forbidden, "Само администратор може да скрива курсове.");
+        }
+
+        var course = await _context.Courses.FirstOrDefaultAsync(c => c.Id == courseId);
+        if (course == null)
+        {
+            return ServiceResult.Failure(ServiceError.NotFound, CourseNotFound);
+        }
+
+        course.IsHiddenByAdmin = hidden;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> DeleteAsync(int courseId, ResourceViewer viewer)
+    {
+        var loaded = await LoadCourseAsync(courseId, viewer, CourseRights.CanManage, allowArchived: true);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        // The course's own content (and its files) is deleted by the services that know how; until then the
+        // course stays (the database refuses as well)
+        var ownContent = await _context.Resources.CountAsync(r => r.CourseId == courseId)
+            + await _context.Quizzes.CountAsync(q => q.CourseId == courseId);
+        if (ownContent > 0)
+        {
+            return ServiceResult.Failure(ServiceError.Conflict,
+                $"Курсът има собствени материали и упражнения ({ownContent}). Изтрийте ги първо или архивирайте курса.");
+        }
+
+        var course = await _context.Courses
+            .Include(c => c.Topics).ThenInclude(t => t.Items)
+            .Include(c => c.Members)
+            .Include(c => c.Categories)
+            .Include(c => c.GradeLevels)
+            .FirstAsync(c => c.Id == courseId);
+        _context.Courses.Remove(course);
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    // Copies the checked input into the course; returns the error to show, or null
+    private async Task<string?> ApplyAsync(Course course, CourseInput input)
+    {
+        var title = ReaderText.OneLine(input.Title, Course.MaxTitleLength + 1);
+        if (title.Length == 0)
+        {
+            return "Въведете име на курса.";
+        }
+
+        if (title.Length > Course.MaxTitleLength)
+        {
+            return $"Името може да е до {Course.MaxTitleLength} знака.";
+        }
+
+        var description = input.Description?.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+        if (description?.Length > Course.MaxDescriptionLength)
+        {
+            return $"Описанието може да е до {Course.MaxDescriptionLength} знака.";
+        }
+
+        if (!Enum.IsDefined(input.Access))
+        {
+            return "Непознат вид достъп.";
+        }
+
+        if (input.LicenseId is { } licenseId)
+        {
+            if (!await _context.Licenses.AnyAsync(l => l.Id == licenseId))
+            {
+                return "Избраният лиценз не е намерен.";
+            }
+        }
+        else if (input.Access != CourseAccess.Private)
+        {
+            return "Отворен и публичен курс споделя съдържанието си — изберете лиценз.";
+        }
+
+        List<Category>? categories = null;
+        if (input.CategoryIds != null)
+        {
+            var ids = input.CategoryIds.Distinct().ToList();
+            categories = await _context.Categories.Where(c => ids.Contains(c.Id)).ToListAsync();
+            if (categories.Count != ids.Count)
+            {
+                return "Избран е непознат предмет.";
+            }
+        }
+
+        List<GradeLevel>? grades = null;
+        if (input.GradeLevelIds != null)
+        {
+            var ids = input.GradeLevelIds.Distinct().ToList();
+            grades = await _context.GradeLevels.Where(g => ids.Contains(g.Id)).ToListAsync();
+            if (grades.Count != ids.Count)
+            {
+                return "Избран е непознат клас.";
+            }
+        }
+
+        course.Title = title;
+        course.Description = string.IsNullOrEmpty(description) ? null : description;
+        course.Access = input.Access;
+        course.LicenseId = input.LicenseId;
+        course.RequireApproval = input.RequireApproval;
+        if (categories != null)
+        {
+            Replace(course.Categories, categories, c => c.Id);
+        }
+
+        if (grades != null)
+        {
+            Replace(course.GradeLevels, grades, g => g.Id);
+        }
+
+        return null;
+    }
+
+    private static void Replace<T>(ICollection<T> current, List<T> wanted, Func<T, int> id)
+    {
+        var wantedIds = wanted.Select(id).ToHashSet();
+        foreach (var item in current.Where(c => !wantedIds.Contains(id(c))).ToList())
+        {
+            current.Remove(item);
+        }
+
+        var currentIds = current.Select(id).ToHashSet();
+        foreach (var item in wanted.Where(w => !currentIds.Contains(id(w))))
+        {
+            current.Add(item);
+        }
+    }
+
+    // ---------- Topics ----------
+
+    public async Task<ServiceResult<int>> AddTopicAsync(int courseId, CourseTopicInput input, ResourceViewer viewer)
+    {
+        var loaded = await LoadCourseAsync(courseId, viewer, CourseRights.EditsContent);
+        if (!loaded.Succeeded)
+        {
+            return ServiceResult<int>.Failure(loaded.Error, loaded.Message!);
+        }
+
+        var (title, summary, error) = CleanTopic(input);
+        if (error != null)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid, error);
+        }
+
+        var orders = await _context.CourseTopics.Where(t => t.CourseId == courseId).Select(t => t.Order).ToListAsync();
+        if (orders.Count >= MaxTopics)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid, $"Курсът може да има до {MaxTopics} теми.");
+        }
+
+        var topic = new CourseTopic
+        {
+            CourseId = courseId,
+            Order = orders.Count == 0 ? 1 : orders.Max() + 1,
+            Title = title,
+            Summary = summary
+        };
+        _context.CourseTopics.Add(topic);
+        await _context.SaveChangesAsync();
+        return ServiceResult<int>.Success(topic.Id);
+    }
+
+    public async Task<ServiceResult> UpdateTopicAsync(int topicId, CourseTopicInput input, ResourceViewer viewer)
+    {
+        var loaded = await LoadTopicAsync(topicId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var (title, summary, error) = CleanTopic(input);
+        if (error != null)
+        {
+            return ServiceResult.Failure(ServiceError.Invalid, error);
+        }
+
+        loaded.Value!.Title = title;
+        loaded.Value.Summary = summary;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> MoveTopicAsync(int topicId, int direction, ResourceViewer viewer)
+    {
+        var loaded = await LoadTopicAsync(topicId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var all = await _context.CourseTopics
+            .Where(t => t.CourseId == loaded.Value!.CourseId)
+            .OrderBy(t => t.Order).ThenBy(t => t.Id)
+            .ToListAsync();
+        if (Swap(all, all.FindIndex(t => t.Id == topicId), direction))
+        {
+            Renumber(all, (t, n) => t.Order = n);
+            await _context.SaveChangesAsync();
+        }
+
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> SetTopicHiddenAsync(int topicId, bool hidden, ResourceViewer viewer)
+    {
+        var loaded = await LoadTopicAsync(topicId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        loaded.Value!.IsHidden = hidden;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> DeleteTopicAsync(int topicId, ResourceViewer viewer)
+    {
+        var loaded = await LoadTopicAsync(topicId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var topic = loaded.Value!;
+        _context.CourseItems.RemoveRange(await _context.CourseItems.Where(i => i.TopicId == topicId).ToListAsync());
+        _context.CourseTopics.Remove(topic);
+        var rest = await _context.CourseTopics
+            .Where(t => t.CourseId == topic.CourseId && t.Id != topicId)
+            .OrderBy(t => t.Order).ThenBy(t => t.Id)
+            .ToListAsync();
+        Renumber(rest, (t, n) => t.Order = n);
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    private static (string Title, string? Summary, string? Error) CleanTopic(CourseTopicInput input)
+    {
+        var title = ReaderText.OneLine(input.Title, CourseTopic.MaxTitleLength + 1);
+        if (title.Length == 0)
+        {
+            return (title, null, "Въведете име на темата.");
+        }
+
+        if (title.Length > CourseTopic.MaxTitleLength)
+        {
+            return (title, null, $"Името на темата може да е до {CourseTopic.MaxTitleLength} знака.");
+        }
+
+        var summary = input.Summary?.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+        if (summary?.Length > CourseTopic.MaxSummaryLength)
+        {
+            return (title, null, $"Описанието на темата може да е до {CourseTopic.MaxSummaryLength} знака.");
+        }
+
+        return (title, string.IsNullOrEmpty(summary) ? null : summary, null);
+    }
+
+    // ---------- Items ----------
+
+    public async Task<ServiceResult<int>> AddItemsAsync(int topicId, IEnumerable<CourseTarget> targets, ResourceViewer viewer)
+    {
+        var loaded = await LoadTopicAsync(topicId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return ServiceResult<int>.Failure(loaded.Error, loaded.Message!);
+        }
+
+        var courseId = loaded.Value!.CourseId;
+        var wanted = (targets ?? Enumerable.Empty<CourseTarget>()).Distinct().ToList();
+        if (wanted.Count == 0)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid, "Изберете какво да добавите.");
+        }
+
+        var existing = await _context.CourseItems.Where(i => i.TopicId == topicId).ToListAsync();
+        var fresh = wanted.Where(t => !existing.Any(i => Points(i, t))).ToList();
+        if (fresh.Count == 0)
+        {
+            return ServiceResult<int>.Success(0);
+        }
+
+        if (existing.Count + fresh.Count > CourseItem.MaxPerTopic)
+        {
+            return ServiceResult<int>.Failure(ServiceError.Invalid,
+                $"Темата може да има до {CourseItem.MaxPerTopic} елемента (сега са {existing.Count}).");
+        }
+
+        var userId = viewer.UserId;
+        var resourceIds = fresh.Where(t => t.Kind == CourseItemKind.Resource).Select(t => t.Id).ToList();
+        var quizIds = fresh.Where(t => t.Kind == CourseItemKind.Quiz).Select(t => t.Id).ToList();
+        var examIds = fresh.Where(t => t.Kind == CourseItemKind.Exam).Select(t => t.Id).ToList();
+
+        // Resources of the catalog the teacher sees, or this course's own; practice quizzes of this course or
+        // the teacher's own; the teacher's own exams. Nothing from another course
+        var allowedResources = await _context.Resources
+            .Where(r => resourceIds.Contains(r.Id) && (r.CourseId == courseId || r.CourseId == null))
+            .VisibleTo(viewer)
+            .CountAsync();
+        var allowedQuizzes = await _context.Quizzes
+            .Where(q => quizIds.Contains(q.Id) && q.Mode == QuizMode.Practice
+                && (q.CourseId == courseId || (q.CourseId == null && userId != null && q.OwnerId == userId)))
+            .CountAsync();
+        var allowedExams = await _context.ExamAssignments
+            .Where(e => examIds.Contains(e.Id) && userId != null && e.SchoolClass.OwnerId == userId)
+            .CountAsync();
+
+        if (allowedResources != resourceIds.Count || allowedQuizzes != quizIds.Count || allowedExams != examIds.Count)
+        {
+            return ServiceResult<int>.Failure(ServiceError.NotFound, "Част от избраното не е намерено или не може да се добави.");
+        }
+
+        var order = existing.Count == 0 ? 0 : existing.Max(i => i.Order);
+        foreach (var target in fresh)
+        {
+            _context.CourseItems.Add(new CourseItem
+            {
+                TopicId = topicId,
+                Order = ++order,
+                ResourceId = target.Kind == CourseItemKind.Resource ? target.Id : null,
+                QuizId = target.Kind == CourseItemKind.Quiz ? target.Id : null,
+                ExamAssignmentId = target.Kind == CourseItemKind.Exam ? target.Id : null
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        return ServiceResult<int>.Success(fresh.Count);
+    }
+
+    public async Task<ServiceResult> RemoveItemAsync(int itemId, ResourceViewer viewer)
+    {
+        var loaded = await LoadItemAsync(itemId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var item = loaded.Value!;
+        _context.CourseItems.Remove(item);
+        var rest = await _context.CourseItems
+            .Where(i => i.TopicId == item.TopicId && i.Id != itemId)
+            .OrderBy(i => i.Order).ThenBy(i => i.Id)
+            .ToListAsync();
+        Renumber(rest, (i, n) => i.Order = n);
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> MoveItemAsync(int itemId, int direction, ResourceViewer viewer)
+    {
+        var loaded = await LoadItemAsync(itemId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var all = await _context.CourseItems
+            .Where(i => i.TopicId == loaded.Value!.TopicId)
+            .OrderBy(i => i.Order).ThenBy(i => i.Id)
+            .ToListAsync();
+        if (Swap(all, all.FindIndex(i => i.Id == itemId), direction))
+        {
+            Renumber(all, (i, n) => i.Order = n);
+            await _context.SaveChangesAsync();
+        }
+
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> MoveItemToTopicAsync(int itemId, int topicId, ResourceViewer viewer)
+    {
+        var loaded = await LoadItemAsync(itemId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var item = loaded.Value!;
+        if (item.TopicId == topicId)
+        {
+            return ServiceResult.Success();
+        }
+
+        var target = await _context.CourseTopics.FirstOrDefaultAsync(t => t.Id == topicId && t.CourseId == item.Topic.CourseId);
+        if (target == null)
+        {
+            return ServiceResult.Failure(ServiceError.NotFound, TopicNotFound);
+        }
+
+        var there = await _context.CourseItems.Where(i => i.TopicId == topicId).ToListAsync();
+        if (there.Any(i => i.ResourceId == item.ResourceId && i.QuizId == item.QuizId && i.ExamAssignmentId == item.ExamAssignmentId))
+        {
+            return ServiceResult.Failure(ServiceError.Conflict, "Това вече е в избраната тема.");
+        }
+
+        if (there.Count >= CourseItem.MaxPerTopic)
+        {
+            return ServiceResult.Failure(ServiceError.Invalid, $"Темата може да има до {CourseItem.MaxPerTopic} елемента.");
+        }
+
+        var oldTopicId = item.TopicId;
+        item.TopicId = topicId;
+        item.Topic = target;
+        item.Order = there.Count == 0 ? 1 : there.Max(i => i.Order) + 1;
+        var rest = await _context.CourseItems
+            .Where(i => i.TopicId == oldTopicId && i.Id != itemId)
+            .OrderBy(i => i.Order).ThenBy(i => i.Id)
+            .ToListAsync();
+        Renumber(rest, (i, n) => i.Order = n);
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> SetItemHiddenAsync(int itemId, bool hidden, ResourceViewer viewer)
+    {
+        var loaded = await LoadItemAsync(itemId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        loaded.Value!.IsHidden = hidden;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> SetItemNoteAsync(int itemId, string? note, ResourceViewer viewer)
+    {
+        var loaded = await LoadItemAsync(itemId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        var clean = ReaderText.OneLine(note, CourseItem.MaxNoteLength + 1);
+        if (clean.Length > CourseItem.MaxNoteLength)
+        {
+            return ServiceResult.Failure(ServiceError.Invalid, $"Указанието може да е до {CourseItem.MaxNoteLength} знака.");
+        }
+
+        loaded.Value!.Note = clean.Length == 0 ? null : clean;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    private static bool Points(CourseItem item, CourseTarget target) => target.Kind switch
+    {
+        CourseItemKind.Resource => item.ResourceId == target.Id,
+        CourseItemKind.Quiz => item.QuizId == target.Id,
+        CourseItemKind.Exam => item.ExamAssignmentId == target.Id,
+        _ => false
+    };
+
+    // ---------- Loading with the rights ----------
+
+    private Task<CourseMember?> MembershipAsync(int courseId, string? userId) =>
+        userId == null
+            ? Task.FromResult<CourseMember?>(null)
+            : _context.CourseMembers.AsNoTracking().FirstOrDefaultAsync(m => m.CourseId == courseId && m.UserId == userId);
+
+    private async Task<ServiceResult<Course>> LoadCourseAsync(
+        int courseId, ResourceViewer viewer, Func<CourseViewerRole, bool> allowed, bool withTags = false, bool allowArchived = false)
+    {
+        var query = _context.Courses.AsQueryable();
+        if (withTags)
+        {
+            query = query.Include(c => c.Categories).Include(c => c.GradeLevels);
+        }
+
+        var course = await query.FirstOrDefaultAsync(c => c.Id == courseId);
+        return course == null
+            ? ServiceResult<Course>.Failure(ServiceError.NotFound, CourseNotFound)
+            : await CheckAsync(course, viewer, allowed, allowArchived, course);
+    }
+
+    private async Task<ServiceResult<CourseTopic>> LoadTopicAsync(int topicId, ResourceViewer viewer)
+    {
+        var topic = await _context.CourseTopics.Include(t => t.Course).FirstOrDefaultAsync(t => t.Id == topicId);
+        return topic == null
+            ? ServiceResult<CourseTopic>.Failure(ServiceError.NotFound, TopicNotFound)
+            : await CheckAsync(topic.Course, viewer, CourseRights.EditsContent, false, topic);
+    }
+
+    private async Task<ServiceResult<CourseItem>> LoadItemAsync(int itemId, ResourceViewer viewer)
+    {
+        var item = await _context.CourseItems.Include(i => i.Topic).ThenInclude(t => t.Course).FirstOrDefaultAsync(i => i.Id == itemId);
+        return item == null
+            ? ServiceResult<CourseItem>.Failure(ServiceError.NotFound, ItemNotFound)
+            : await CheckAsync(item.Topic.Course, viewer, CourseRights.EditsContent, false, item);
+    }
+
+    // Not found when the viewer does not see the course, forbidden when the role may not do it, a conflict
+    // when only the archive is in the way
+    private async Task<ServiceResult<T>> CheckAsync<T>(
+        Course course, ResourceViewer viewer, Func<CourseViewerRole, bool> allowed, bool allowArchived, T value)
+    {
+        var role = CourseRights.RoleOf(course, viewer, await MembershipAsync(course.Id, viewer.UserId));
+        if (!CourseRights.CanSeeCourse(role))
+        {
+            return ServiceResult<T>.Failure(ServiceError.NotFound, CourseNotFound);
+        }
+
+        if (!allowed(role))
+        {
+            return ServiceResult<T>.Failure(ServiceError.Forbidden, NoRights);
+        }
+
+        return !allowArchived && course.ArchivedOn != null
+            ? ServiceResult<T>.Failure(ServiceError.Conflict, Archived)
+            : ServiceResult<T>.Success(value);
+    }
+
+    private static bool Swap<T>(List<T> list, int index, int direction)
+    {
+        var other = index + Math.Sign(direction);
+        if (index < 0 || direction == 0 || other < 0 || other >= list.Count)
+        {
+            return false;
+        }
+
+        (list[index], list[other]) = (list[other], list[index]);
+        return true;
+    }
+
+    private static void Renumber<T>(List<T> list, Action<T, int> set)
+    {
+        for (var n = 0; n < list.Count; n++)
+        {
+            set(list[n], n + 1);
+        }
+    }
+}

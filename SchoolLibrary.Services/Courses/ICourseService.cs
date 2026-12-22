@@ -1,0 +1,53 @@
+using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Resources;
+
+namespace SchoolLibrary.Services.Courses;
+
+/// <summary>Courses, their topics and items. Every call checks the viewer's rights with <see cref="CourseRights"/>.</summary>
+public interface ICourseService
+{
+    /// <summary>The course as the viewer sees it, or null when they may not see it at all (it is not revealed).</summary>
+    Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer);
+
+    /// <summary>Creates a private or shared course owned by the viewer; only teachers create courses.</summary>
+    Task<ServiceResult<int>> CreateAsync(CourseInput input, ResourceViewer viewer);
+
+    /// <summary>Changes the settings; only the owner, while the course is not archived.</summary>
+    Task<ServiceResult> UpdateAsync(int courseId, CourseInput input, ResourceViewer viewer);
+
+    /// <summary>Archives (read-only) or restores the course: the owner or an administrator.</summary>
+    Task<ServiceResult> SetArchivedAsync(int courseId, bool archived, ResourceViewer viewer);
+
+    /// <summary>Hides the course from everyone but its teachers, or shows it again: administrators only.</summary>
+    Task<ServiceResult> SetHiddenByAdminAsync(int courseId, bool hidden, ResourceViewer viewer);
+
+    /// <summary>Deletes a course with its topics, items and members: the owner or an administrator.</summary>
+    Task<ServiceResult> DeleteAsync(int courseId, ResourceViewer viewer);
+
+    Task<ServiceResult<int>> AddTopicAsync(int courseId, CourseTopicInput input, ResourceViewer viewer);
+
+    Task<ServiceResult> UpdateTopicAsync(int topicId, CourseTopicInput input, ResourceViewer viewer);
+
+    /// <summary>Moves a topic one place up (negative) or down (positive).</summary>
+    Task<ServiceResult> MoveTopicAsync(int topicId, int direction, ResourceViewer viewer);
+
+    Task<ServiceResult> SetTopicHiddenAsync(int topicId, bool hidden, ResourceViewer viewer);
+
+    /// <summary>Deletes a topic and its items; the resources and quizzes themselves stay.</summary>
+    Task<ServiceResult> DeleteTopicAsync(int topicId, ResourceViewer viewer);
+
+    /// <summary>Adds items at the end of a topic; already present targets are skipped. Returns how many were added.</summary>
+    Task<ServiceResult<int>> AddItemsAsync(int topicId, IEnumerable<CourseTarget> targets, ResourceViewer viewer);
+
+    Task<ServiceResult> RemoveItemAsync(int itemId, ResourceViewer viewer);
+
+    /// <summary>Moves an item one place up (negative) or down (positive) within its topic.</summary>
+    Task<ServiceResult> MoveItemAsync(int itemId, int direction, ResourceViewer viewer);
+
+    /// <summary>Moves an item to the end of another topic of the same course.</summary>
+    Task<ServiceResult> MoveItemToTopicAsync(int itemId, int topicId, ResourceViewer viewer);
+
+    Task<ServiceResult> SetItemHiddenAsync(int itemId, bool hidden, ResourceViewer viewer);
+
+    Task<ServiceResult> SetItemNoteAsync(int itemId, string? note, ResourceViewer viewer);
+}
