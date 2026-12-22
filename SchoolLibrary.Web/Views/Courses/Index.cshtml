@@ -1,0 +1,164 @@
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@model CourseIndexViewModel
+
+@{
+    ViewData["Title"] = "Курсове";
+    var query = Model.Query;
+    var paged = Model.Courses;
+}
+
+<partial name="_MessagePartial" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="mb-0"><i class="bi bi-easel2" aria-hidden="true"></i> Курсове</h1>
+    @if (Model.CanCreate)
+    {
+        <a asp-action="Create" class="btn btn-primary">+ Нов курс</a>
+    }
+</div>
+
+@* The scope switch keeps the other choices; its numbers already count them *@
+@if (Model.Tabs.Count > 1)
+{
+    <nav class="kind-switch" aria-label="Кои курсове">
+        @foreach (var tab in Model.Tabs)
+        {
+            var active = tab.Scope == Model.Scope;
+            <a asp-action="Index" asp-all-route-data="(query with { Scope = tab.Scope }).ToRouteValues()"
+               class="@(active ? "active" : null)" aria-current="@(active ? "page" : null)">@tab.Label<span class="count">@tab.Count</span></a>
+        }
+    </nav>
+}
+
+<form method="get" asp-action="Index" role="search" class="mb-3">
+    <input type="hidden" name="scope" value="@Model.Scope" />
+    @if (query.CategoryId.HasValue)
+    {
+        <input type="hidden" name="categoryId" value="@query.CategoryId" />
+    }
+    @if (query.GradeLevelId.HasValue)
+    {
+        <input type="hidden" name="gradeLevelId" value="@query.GradeLevelId" />
+    }
+    @if (query.Sort != CourseSort.Newest)
+    {
+        <input type="hidden" name="sort" value="@query.Sort" />
+    }
+    <div class="d-flex flex-wrap gap-2">
+        <div class="search-box">
+            <label class="visually-hidden" for="courseSearch">Търсене на курс</label>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="courseSearch" type="search" name="search" value="@query.Search" class="form-control"
+                   maxlength="@CourseFilter.MaxSearchLength" placeholder="Търсене по име или описание" />
+        </div>
+        <button type="submit" class="btn btn-primary">Търси</button>
+    </div>
+</form>
+
+@* One chip per grade; a grade narrows the courses and the numbers on the tiles *@
+<div class="chip-row" role="group" aria-label="Клас">
+    <span class="label">Клас:</span>
+    <a asp-action="Index" asp-all-route-data="(query with { GradeLevelId = null }).ToRouteValues()"
+       class="chip @(query.GradeLevelId == null ? "active" : null)" aria-current="@(query.GradeLevelId == null ? "true" : null)">Всички</a>
+    @foreach (var grade in Model.GradeLevels)
+    {
+        var active = query.GradeLevelId == grade.Id;
+        <a asp-action="Index" asp-all-route-data="(query with { GradeLevelId = grade.Id }).ToRouteValues()"
+           class="chip @(active ? "active" : null)" aria-current="@(active ? "true" : null)"
+           aria-label="@grade.Name">@((Grades)grade.Number)</a>
+    }
+</div>
+
+@if (Model.ActiveFilters.Count > 0)
+{
+    <div class="active-filters" role="group" aria-label="Избрани филтри">
+        @foreach (var filter in Model.ActiveFilters)
+        {
+            <span class="filter-pill">
+                @filter.Label
+                <a asp-action="Index" asp-all-route-data="filter.Without.ToRouteValues()"
+                   class="remove" aria-label="Премахни: @filter.Label"><i class="bi bi-x" aria-hidden="true"></i></a>
+            </span>
+        }
+        <a asp-action="Index" asp-route-scope="@Model.Scope" class="small">Изчисти всичко</a>
+    </div>
+}
+
+@if (Model.ShowTiles)
+{
+    <h2 class="section-title mt-3">Предмети</h2>
+    <div class="subject-grid mb-4">
+        @foreach (var subject in Model.Subjects)
+        {
+            var (icon, color) = SubjectLook.Of(subject.Icon, subject.Color);
+            <a asp-action="Index" asp-all-route-data="(query with { CategoryId = subject.CategoryId }).ToRouteValues()"
+               class="subject-tile" style="--subj:@color">
+                <span class="icon" aria-hidden="true"><i class="bi @icon"></i></span>
+                <span class="name">@subject.Name</span>
+                <span class="count">@(subject.Count == 1 ? "1 курс" : $"{subject.Count} курса")</span>
+            </a>
+        }
+    </div>
+}
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h2 class="section-title mb-0 me-auto">@(query.HasFilters ? $"Намерени: {paged.TotalCount}" : $"Курсове: {paged.TotalCount}")</h2>
+    @if (paged.TotalCount > 1)
+    {
+        <form method="get" asp-action="Index" class="d-flex align-items-center gap-2">
+            @foreach (var pair in (query with { Sort = CourseSort.Newest }).ToRouteValues())
+            {
+                <input type="hidden" name="@pair.Key" value="@pair.Value" />
+            }
+            <label for="courseSort" class="small text-body-secondary">Подредба</label>
+            <select id="courseSort" name="sort" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                <option value="Newest" selected="@(query.Sort == CourseSort.Newest)">Най-нови</option>
+                <option value="Title" selected="@(query.Sort == CourseSort.Title)">По име</option>
+            </select>
+            <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Подреди</button></noscript>
+        </form>
+    }
+    <partial name="_ViewToggle" />
+</div>
+
+@if (paged.TotalCount == 0)
+{
+    <div class="text-body-secondary py-3">
+        <p>@Model.EmptyText</p>
+        @if (!Model.IsSignedIn && !query.HasFilters)
+        {
+            <p class="mb-0">Частните курсове на вашия клас се виждат след <a asp-area="Identity" asp-page="/Account/Login">вход</a>.</p>
+        }
+    </div>
+}
+else
+{
+    <div class="card-grid mb-4" data-resource-list>
+        @foreach (var item in paged.Items)
+        {
+            <partial name="_CourseCard" model="new CourseCardModel(item)" />
+        }
+    </div>
+}
+
+@if (paged.TotalPages > 1)
+{
+    <nav aria-label="Страници с курсове" class="mt-4">
+        <ul class="pagination justify-content-center flex-wrap">
+            <li class="page-item @(paged.HasPrevious ? "" : "disabled")">
+                <a class="page-link" asp-action="Index" asp-all-route-data="query.ToRouteValues(paged.Page - 1)" aria-label="Предишна"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+            </li>
+            @for (var p = 1; p <= paged.TotalPages; p++)
+            {
+                <li class="page-item @(p == paged.Page ? "active" : "")" aria-current="@(p == paged.Page ? "page" : null)">
+                    <a class="page-link" asp-action="Index" asp-all-route-data="query.ToRouteValues(p)">@p</a>
+                </li>
+            }
+            <li class="page-item @(paged.HasNext ? "" : "disabled")">
+                <a class="page-link" asp-action="Index" asp-all-route-data="query.ToRouteValues(paged.Page + 1)" aria-label="Следваща"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            </li>
+        </ul>
+    </nav>
+}

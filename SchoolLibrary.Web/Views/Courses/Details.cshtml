@@ -1,0 +1,124 @@
+@* The course as the viewer sees it. A first, read-only version: editing the topics and the members comes with the
+   course editor *@
+@model SchoolLibrary.Services.Courses.CourseView
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@using SchoolLibrary.Extensions
+@{
+    ViewData["Title"] = Model.Title;
+    var role = CourseLabels.Role(Model.Role);
+}
+
+<partial name="_MessagePartial" />
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Title</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h1 class="h2 mb-0 me-2">@Model.Title</h1>
+    <span class="badge text-bg-light border"><i class="bi @CourseLabels.AccessIcon(Model.Access)" aria-hidden="true"></i> @CourseLabels.Access(Model.Access)</span>
+    @if (role != null)
+    {
+        <span class="badge text-bg-secondary">@role</span>
+    }
+    @if (Model.IsArchived)
+    {
+        <span class="badge text-bg-warning">Архивиран</span>
+    }
+    @if (Model.IsHiddenByAdmin)
+    {
+        <span class="badge text-bg-danger">Скрит от администратор</span>
+    }
+</div>
+
+<p class="text-body-secondary small mb-3">
+    @(Model.OwnerName ?? "Изтрит профил")
+    @if (Model.Subjects.Count > 0)
+    {
+        @(" · ")@string.Join(", ", Model.Subjects)
+    }
+    @if (Model.Grades.Count > 0)
+    {
+        @(" · ")@string.Join(", ", Model.Grades)
+    }
+    @if (Model.LicenseName != null)
+    {
+        @(" · ")@Model.LicenseName
+    }
+</p>
+
+@Html.MarkdownBlock(Model.Description)
+
+@if (!Model.ContentVisible)
+{
+    <div class="alert alert-info mt-3">
+        @if (Model.Role == CourseViewerRole.Pending)
+        {
+            <text>Заявката ви за записване чака одобрение от учителя.</text>
+        }
+        else
+        {
+            <text>Съдържанието на курса е за записаните участници.</text>
+        }
+    </div>
+}
+else if (Model.Topics.Count == 0)
+{
+    <p class="text-body-secondary mt-4">Курсът все още няма теми.</p>
+}
+else
+{
+    <div class="mt-4">
+        @foreach (var topic in Model.Topics)
+        {
+            <section class="card mb-3" aria-labelledby="topic-@topic.Id">
+                <div class="card-body">
+                    <h2 class="h5 card-title" id="topic-@topic.Id">
+                        @topic.Number. @topic.Title
+                        @if (topic.IsHidden)
+                        {
+                            <span class="badge text-bg-secondary fw-normal ms-1">скрита</span>
+                        }
+                    </h2>
+                    @if (!string.IsNullOrWhiteSpace(topic.Summary))
+                    {
+                        <p class="text-body-secondary small">@topic.Summary</p>
+                    }
+                    @if (topic.Items.Count == 0)
+                    {
+                        <p class="small text-body-secondary mb-0">Няма съдържание.</p>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var item in topic.Items)
+                            {
+                                <li class="py-1">
+                                    <i class="bi @item.Icon" aria-hidden="true"></i>
+                                    <span class="visually-hidden">@item.Label:</span>
+                                    @item.Title
+                                    @if (item.IsHidden)
+                                    {
+                                        <span class="badge text-bg-secondary fw-normal">скрит</span>
+                                    }
+                                    @if (item.NotForStudents)
+                                    {
+                                        <span class="badge text-bg-warning fw-normal">не е видим за учениците</span>
+                                    }
+                                    @if (item.Note != null)
+                                    {
+                                        <div class="small text-body-secondary ms-4">@item.Note</div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}

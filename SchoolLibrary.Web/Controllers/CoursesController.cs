@@ -1,0 +1,153 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SchoolLibrary.Data.Constants;
+using SchoolLibrary.Services.Categories;
+using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.GradeLevels;
+using SchoolLibrary.Services.Licenses;
+using SchoolLibrary.Services.Resources;
+using SchoolLibrary.ViewModels;
+
+namespace SchoolLibrary.Controllers
+{
+    // The course list is open to everyone: a guest sees the public courses, a signed-in user also their own and the
+    // open ones. What each one sees is decided in the services (CourseRights), never here.
+    [Authorize]
+    public class CoursesController : Controller
+    {
+        private readonly ICourseCatalogService _catalog;
+        private readonly ICourseService _courses;
+        private readonly ICategoryService _categories;
+        private readonly IGradeLevelService _gradeLevels;
+
+        public CoursesController(ICourseCatalogService catalog, ICourseService courses,
+            ICategoryService categories, IGradeLevelService gradeLevels)
+        {
+            _catalog = catalog;
+            _courses = courses;
+            _categories = categories;
+            _gradeLevels = gradeLevels;
+        }
+
+        private ResourceViewer Viewer => ResourceViewer.For(User);
+
+        [AllowAnonymous]
+        // GET: Courses?scope=Mine&search=…&categoryId=2&gradeLevelId=5&sort=Title&page=2
+        public async Task<IActionResult> Index(CourseScope? scope = null, string? search = null, int? categoryId = null,
+            int? gradeLevelId = null, CourseSort sort = CourseSort.Newest, int page = 1)
+        {
+            var viewer = Viewer;
+            var signedIn = viewer.UserId != null;
+            var query = new CourseQuery(null,
+                CourseCatalogService.NormalizeSearch(search) == null ? null : search!.Trim(),
+                categoryId, gradeLevelId, Enum.IsDefined(sort) ? sort : CourseSort.Newest);
+            var counts = await _catalog.GetScopeCountsAsync(query.ToFilter(CourseScope.Shared), viewer);
+
+            var shown = ResolveScope(scope, viewer, counts);
+            query = query with { Scope = shown };
+            var filter = query.ToFilter(shown, page);
+
+            var tabs = new List<CourseScopeTab>();
+            if (signedIn)
+            {
+                tabs.Add(new CourseScopeTab(CourseScope.Mine, CourseLabels.Scope(CourseScope.Mine), counts.Mine));
+            }
+
+            tabs.Add(new CourseScopeTab(CourseScope.Shared, CourseLabels.Scope(CourseScope.Shared), counts.Shared));
+            if (viewer.IsAdministrator)
+            {
+                tabs.Add(new CourseScopeTab(CourseScope.All, CourseLabels.Scope(CourseScope.All), counts.All));
+            }
+
+            if (signedIn && (counts.Archive > 0 || shown == CourseScope.Archive))
+            {
+                tabs.Add(new CourseScopeTab(CourseScope.Archive, CourseLabels.Scope(CourseScope.Archive), counts.Archive));
+            }
+
+            return View(new CourseIndexViewModel
+            {
+                Courses = await _catalog.SearchAsync(filter, viewer),
+                Query = query,
+                Tabs = tabs,
+                Subjects = await _catalog.GetSubjectFacetsAsync(filter, viewer),
+                GradeLevels = await _gradeLevels.GetAllAsync(),
+                Categories = await _categories.GetOptionsAsync(),
+                CanCreate = User.IsInRole(Roles.Teacher),
+                IsSignedIn = signedIn
+            });
+        }
+
+        /// <summary>
+        /// The scope to show: the asked one if the viewer may have it; otherwise their own courses when they have
+        /// any, else the open ones. A guest has only the open (public) ones, and only an administrator "All".
+        /// </summary>
+        public static CourseScope ResolveScope(CourseScope? requested, ResourceViewer viewer, CourseScopeCounts counts)
+        {
+            var signedIn = viewer.UserId != null;
+            var allowed = requested switch
+            {
+                CourseScope.Mine or CourseScope.Archive => signedIn,
+                CourseScope.All => viewer.IsAdministrator,
+                CourseScope.Shared => true,
+                _ => false
+            };
+            if (allowed)
+            {
+                return requested!.Value;
+            }
+
+            return signedIn && counts.Mine > 0 ? CourseScope.Mine : CourseScope.Shared;
+        }
+
+        // GET: Courses/Details/5 — the course as the viewer sees it; a course they may not see is "not found"
+        [AllowAnonymous]
+        public async Task<IActionResult> Details(int id)
+        {
+            var course = await _courses.GetAsync(id, Viewer);
+            return course == null ? NotFound() : View(course);
+        }
+
+        // GET: Courses/Create — only teachers create courses (an administrator sees them all but does not create)
+        [Authorize(Roles = Roles.Teacher)]
+        public async Task<IActionResult> Create([FromServices] ILicenseService licenses)
+        {
+            var model = new CourseFormViewModel();
+            await FillChoicesAsync(model, licenses);
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.Teacher)]
+        public async Task<IActionResult> Create([FromServices] ILicenseService licenses, CourseFormViewModel model)
+        {
+            if (ModelState.IsValid)
+            {
+                var result = await _courses.CreateAsync(model.ToInput(), Viewer);
+                if (result.Succeeded)
+                {
+                    TempData["SuccessMessage"] = "Курсът е създаден. Добавете теми и съдържание.";
+                    return RedirectToAction(nameof(Details), new { id = result.Value });
+                }
+
+                if (result.Error == ServiceError.Forbidden)
+                {
+                    return Forbid();
+                }
+
+                ModelState.AddModelError(string.Empty, result.Message!);
+            }
+
+            await FillChoicesAsync(model, licenses);
+            return View(model);
+        }
+
+        private async Task FillChoicesAsync(CourseFormViewModel model, ILicenseService licenses)
+        {
+            model.AllCategories = await _categories.GetOptionsAsync();
+            model.AllGradeLevels = await _gradeLevels.GetAllAsync();
+            model.Licenses = await licenses.GetOptionsAsync();
+        }
+    }
+}

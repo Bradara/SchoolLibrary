@@ -334,7 +334,6 @@ public class CourseService : ICourseService
         course.Description = string.IsNullOrEmpty(description) ? null : description;
         course.Access = input.Access;
         course.LicenseId = input.LicenseId;
-        course.RequireApproval = input.RequireApproval;
         if (categories != null)
         {
             Replace(course.Categories, categories, c => c.Id);

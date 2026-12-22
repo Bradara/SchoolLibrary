@@ -127,7 +127,7 @@ public class CourseServiceTests
     public async Task Create_ByATeacher_MakesThemTheOwner()
     {
         var result = await _service.CreateAsync(
-            new CourseInput("  Програмиране \n 9. клас ", "Ред 1\r\nРед 2  ", CourseAccess.Public, _license.Id, true, new[] { _math.Id }, new[] { _fifth.Id }),
+            new CourseInput("  Програмиране \n 9. клас ", "Ред 1\r\nРед 2  ", CourseAccess.Public, _license.Id, new[] { _math.Id }, new[] { _fifth.Id }),
             OwnerViewer);
 
         Assert.True(result.Succeeded);
@@ -137,7 +137,6 @@ public class CourseServiceTests
         Assert.Equal("Програмиране 9. клас", course.Title);
         Assert.Equal("Ред 1\nРед 2", course.Description);
         Assert.Equal(CourseAccess.Public, course.Access);
-        Assert.True(course.RequireApproval);
         Assert.Equal(_math.Id, Assert.Single(course.Categories).Id);
         Assert.Equal(_fifth.Id, Assert.Single(course.GradeLevels).Id);
     }

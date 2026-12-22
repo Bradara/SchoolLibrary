@@ -1,0 +1,254 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using SchoolLibrary.Data.Common;
+using SchoolLibrary.Data.Enums;
+using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.Quizzes;
+using SchoolLibrary.Services.Resources;
+
+namespace SchoolLibrary.ViewModels;
+
+/// <summary>
+/// The choices on the course list and the addresses with or without each of them, so that the links keep the
+/// other choices. A null scope is the default one (the controller picks it).
+/// </summary>
+public record CourseQuery(
+    CourseScope? Scope = null,
+    string? Search = null,
+    int? CategoryId = null,
+    int? GradeLevelId = null,
+    CourseSort Sort = CourseSort.Newest)
+{
+    public bool HasFilters => !string.IsNullOrWhiteSpace(Search) || CategoryId != null || GradeLevelId != null;
+
+    public CourseFilter ToFilter(CourseScope scope, int page = 1) =>
+        new(scope, Search, CategoryId, GradeLevelId, Sort, page);
+
+    /// <summary>The route values of the list page; empty choices, the default order and page 1 are left out.</summary>
+    public Dictionary<string, string> ToRouteValues(int page = 1)
+    {
+        var values = new Dictionary<string, string>();
+        if (Scope is { } scope)
+        {
+            values["scope"] = scope.ToString();
+        }
+
+        if (!string.IsNullOrWhiteSpace(Search))
+        {
+            values["search"] = Search.Trim();
+        }
+
+        if (CategoryId is { } categoryId)
+        {
+            values["categoryId"] = categoryId.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (GradeLevelId is { } gradeLevelId)
+        {
+            values["gradeLevelId"] = gradeLevelId.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (Sort != CourseSort.Newest)
+        {
+            values["sort"] = Sort.ToString();
+        }
+
+        if (page > 1)
+        {
+            values["page"] = page.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return values;
+    }
+}
+
+/// <summary>A chosen filter shown as a pill, with the query without it (the × link).</summary>
+public record CourseActiveFilter(string Label, CourseQuery Without);
+
+/// <summary>One tab of the scope switch.</summary>
+public record CourseScopeTab(CourseScope Scope, string Label, int Count);
+
+/// <summary>The course list: the scope switch, the search, the grade chips, the subject tiles and the cards.</summary>
+public class CourseIndexViewModel
+{
+    public PagedResult<CourseListItem> Courses { get; set; } = null!;
+
+    /// <summary>The query with the scope actually shown (also when the address had none).</summary>
+    public CourseQuery Query { get; set; } = new();
+
+    public CourseScope Scope => Query.Scope ?? CourseScope.Shared;
+
+    public IReadOnlyList<CourseScopeTab> Tabs { get; set; } = [];
+
+    public IReadOnlyList<SubjectFacet> Subjects { get; set; } = [];
+
+    public IReadOnlyList<GradeLevel> GradeLevels { get; set; } = [];
+
+    /// <summary>All subjects, for the name of a chosen subject (also one without courses).</summary>
+    public IReadOnlyList<Category> Categories { get; set; } = [];
+
+    public bool CanCreate { get; set; }
+
+    public bool IsSignedIn { get; set; }
+
+    /// <summary>The tiles show while no subject is chosen and there is a subject to choose.</summary>
+    public bool ShowTiles => Query.CategoryId == null && Subjects.Count > 0;
+
+    public IReadOnlyList<CourseActiveFilter> ActiveFilters
+    {
+        get
+        {
+            var filters = new List<CourseActiveFilter>();
+            if (!string.IsNullOrWhiteSpace(Query.Search))
+            {
+                filters.Add(new CourseActiveFilter($"„{Query.Search.Trim()}“", Query with { Search = null }));
+            }
+
+            if (Query.CategoryId is { } categoryId)
+            {
+                var name = categoryId == CourseFilter.NoSubject
+                    ? CourseFilter.NoSubjectName
+                    : Categories.FirstOrDefault(c => c.Id == categoryId)?.Name ?? "Предмет";
+                filters.Add(new CourseActiveFilter(name, Query with { CategoryId = null }));
+            }
+
+            if (Query.GradeLevelId is { } gradeLevelId)
+            {
+                var name = GradeLevels.FirstOrDefault(g => g.Id == gradeLevelId)?.Name ?? "Клас";
+                filters.Add(new CourseActiveFilter(name, Query with { GradeLevelId = null }));
+            }
+
+            return filters;
+        }
+    }
+
+    /// <summary>What the empty list says, by scope.</summary>
+    public string EmptyText => Query.HasFilters
+        ? "Няма курсове по избраните критерии."
+        : Scope switch
+        {
+            CourseScope.Mine => CanCreate
+                ? "Все още нямате курсове. Създайте първия или разгледайте отворените курсове."
+                : "Още не сте записани в курс. Учителят ще ви добави или ще ви даде код за записване.",
+            CourseScope.Archive => "Няма архивирани курсове.",
+            _ => "Все още няма отворени курсове."
+        };
+}
+
+/// <summary>Short labels for the access levels and the viewer's place in a course.</summary>
+public static class CourseLabels
+{
+    public static string Access(CourseAccess access) => access switch
+    {
+        CourseAccess.Open => "Отворен",
+        CourseAccess.Public => "Публичен",
+        _ => "Частен"
+    };
+
+    public static string AccessIcon(CourseAccess access) => access switch
+    {
+        CourseAccess.Open => "bi-door-open",
+        CourseAccess.Public => "bi-globe2",
+        _ => "bi-lock"
+    };
+
+    /// <summary>What each level means, for the form.</summary>
+    public static string AccessHint(CourseAccess access) => access switch
+    {
+        CourseAccess.Open => "Вижда се от всички вписани потребители; съдържанието е за записаните, а всеки може да се запише сам.",
+        CourseAccess.Public => "Всеки, и без вход, чете съдържанието и решава упражненията; вписаните могат да се запишат.",
+        _ => "Само участниците, които добавите или които се запишат с кода на курса."
+    };
+
+    /// <summary>The viewer's place, or null when they are not in the course.</summary>
+    public static string? Role(CourseViewerRole role) => role switch
+    {
+        CourseViewerRole.Owner => "Ваш курс",
+        CourseViewerRole.Teacher => "Учител",
+        CourseViewerRole.Student => "Записан",
+        CourseViewerRole.Pending => "Чака одобрение",
+        _ => null
+    };
+
+    public static string Scope(CourseScope scope) => scope switch
+    {
+        CourseScope.Mine => "Моите",
+        CourseScope.All => "Всички",
+        CourseScope.Archive => "Архив",
+        _ => "Отворени"
+    };
+}
+
+/// <summary>A course as a card: the band takes the color and the icon of its first subject (by name).</summary>
+public record CourseCardModel(CourseListItem Item, bool ShowOwner = true)
+{
+    public const int DescriptionLength = 220;
+
+    private static readonly System.Text.RegularExpressions.Regex FormulaRegex = new(
+        @"\$\$.+?\$\$|(?<![\\$])\$(?!\s)[^$\n]+?(?<!\s)\$|\\\(.+?\\\)|\\\[.+?\\\]",
+        System.Text.RegularExpressions.RegexOptions.Singleline, TimeSpan.FromMilliseconds(200));
+
+    public string Color => Item.Subjects.Count > 0 ? SubjectLook.Of(Item.Subjects[0]).Color : SubjectAppearance.DefaultColor;
+
+    public string HeaderIcon => Item.Subjects.Count > 0 ? SubjectLook.Of(Item.Subjects[0]).Icon : "bi-easel2";
+
+    /// <summary>The description as plain text (it is Markdown), cut to a few lines; null when there is none.</summary>
+    public string? PlainDescription
+    {
+        get
+        {
+            // A formula would show as its source ("$\frac{1}{2}$"), so it is named instead
+            var text = Item.Description == null ? null : FormulaRegex.Replace(Item.Description, "[формула]");
+            var plain = QuestionSummary.Of(text, TextFormat.Markdown);
+            return plain.Length == 0 ? null : plain.Length <= DescriptionLength ? plain : plain[..DescriptionLength].TrimEnd() + "…";
+        }
+    }
+
+    /// <summary>"1 тема", "5 теми", "без теми".</summary>
+    public string TopicCountText => Item.TopicCount switch
+    {
+        0 => "без теми",
+        1 => "1 тема",
+        var n => $"{n} теми"
+    };
+}
+
+/// <summary>The settings of a course: name, description, access, license, subjects and grades.</summary>
+public class CourseFormViewModel
+{
+    [Required(ErrorMessage = "Въведете име на курса")]
+    [StringLength(Course.MaxTitleLength, ErrorMessage = "Името е най-много {1} символа")]
+    [Display(Name = "Име на курса")]
+    public string Title { get; set; } = string.Empty;
+
+    [StringLength(Course.MaxDescriptionLength, ErrorMessage = "Описанието е най-много {1} символа")]
+    [Display(Name = "Описание")]
+    public string? Description { get; set; }
+
+    [Display(Name = "Достъп")]
+    public CourseAccess Access { get; set; } = CourseAccess.Private;
+
+    [Display(Name = "Лиценз на съдържанието")]
+    public int? LicenseId { get; set; }
+
+    [Display(Name = "Предмети")]
+    public List<int> SelectedCategoryIds { get; set; } = new();
+
+    [Display(Name = "Класове")]
+    public List<int> SelectedGradeLevelIds { get; set; } = new();
+
+    [BindNever]
+    public IReadOnlyList<Category> AllCategories { get; set; } = new List<Category>();
+
+    [BindNever]
+    public IReadOnlyList<GradeLevel> AllGradeLevels { get; set; } = new List<GradeLevel>();
+
+    [BindNever]
+    public IReadOnlyList<License> Licenses { get; set; } = new List<License>();
+
+    public CourseInput ToInput() =>
+        new(Title, Description, Access, LicenseId, SelectedCategoryIds, SelectedGradeLevelIds);
+}

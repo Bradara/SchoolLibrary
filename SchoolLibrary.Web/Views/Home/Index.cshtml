@@ -36,6 +36,31 @@
     </div>
 </div>
 
+@foreach (var (courses, title, scope, id) in new[]
+{
+    (Model.MyCourses, "Моите курсове", SchoolLibrary.Services.Courses.CourseScope.Mine, "my-courses"),
+    (Model.SharedCourses, "Отворени курсове", SchoolLibrary.Services.Courses.CourseScope.Shared, "shared-courses")
+})
+{
+    if (courses is { TotalCount: > 0 })
+    {
+        <section class="mb-5" aria-labelledby="@id-heading">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <h2 id="@id-heading" class="section-title mb-0 me-auto">@title</h2>
+                <a asp-controller="Courses" asp-action="Index" asp-route-scope="@scope" class="small">
+                    Виж всички (@courses.TotalCount) <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                </a>
+            </div>
+            <div class="card-grid" data-resource-list>
+                @foreach (var course in courses.Items)
+                {
+                    <partial name="~/Views/Courses/_CourseCard.cshtml" model="new CourseCardModel(course)" />
+                }
+            </div>
+        </section>
+    }
+}
+
 @if (Model.Newest.Count > 0)
 {
     <section class="mb-5" aria-labelledby="newest-heading">

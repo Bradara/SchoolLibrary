@@ -6,6 +6,7 @@ using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Favorites;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
@@ -16,6 +17,8 @@ public class HomeControllerTests
 {
     private readonly Mock<IResourceService> _resources = new();
     private readonly Mock<IFavoriteService> _favorites = new();
+    private readonly Mock<ICourseCatalogService> _courses = new();
+    private readonly List<CourseFilter> _courseFilters = new();
     private ResourceFilter? _filter;
 
     public HomeControllerTests()
@@ -24,10 +27,13 @@ public class HomeControllerTests
             .Callback<ResourceFilter>(f => _filter = f)
             .ReturnsAsync(new PagedResult<Resource>(
                 new List<Resource> { new() { Id = 1, Title = "А" }, new() { Id = 2, Title = "Б" } }, 40, 1, HomeIndexViewModel.NewestCount));
+        _courses.Setup(c => c.SearchAsync(It.IsAny<CourseFilter>(), It.IsAny<ResourceViewer>()))
+            .Callback<CourseFilter, ResourceViewer>((f, _) => _courseFilters.Add(f))
+            .ReturnsAsync(new PagedResult<CourseListItem>(new List<CourseListItem>(), 3, 1, HomeIndexViewModel.CourseCount));
     }
 
     private Task<IActionResult> Index(string? userId, params string[] roles) =>
-        new HomeController(NullLogger<HomeController>.Instance).WithUser(userId, roles).Index(_resources.Object, _favorites.Object);
+        new HomeController(NullLogger<HomeController>.Instance).WithUser(userId, roles).Index(_resources.Object, _favorites.Object, _courses.Object);
 
     [Fact]
     public async Task Index_ShowsTheNewestFew_TheVisitorMaySee()
@@ -64,5 +70,26 @@ public class HomeControllerTests
         Assert.Equal(new[] { 2 }, model.FavoriteIds);
         Assert.Equal("u1", _filter!.Viewer.UserId);
         Assert.True(_filter.Viewer.Audience.HasFlag(ResourceAudience.Teachers));
+    }
+
+    [Fact]
+    public async Task Index_GuestSeesOnlyTheOpenCourses()
+    {
+        var model = Assert.IsType<HomeIndexViewModel>(Assert.IsType<ViewResult>(await Index(userId: null)).Model);
+
+        Assert.Null(model.MyCourses);
+        Assert.Equal(3, model.SharedCourses!.TotalCount);
+        var filter = Assert.Single(_courseFilters);
+        Assert.Equal(CourseScope.Shared, filter.Scope);
+        Assert.Equal(HomeIndexViewModel.CourseCount, filter.PageSize);
+    }
+
+    [Fact]
+    public async Task Index_SignedInSeesTheirCoursesFirst()
+    {
+        var model = Assert.IsType<HomeIndexViewModel>(Assert.IsType<ViewResult>(await Index("u1", Roles.Student)).Model);
+
+        Assert.NotNull(model.MyCourses);
+        Assert.Equal(new[] { CourseScope.Mine, CourseScope.Shared }, _courseFilters.Select(f => f.Scope));
     }
 }

@@ -17,6 +17,15 @@ public class HomeIndexViewModel
 
     /// <summary>All resources the visitor may see, for "Виж всички".</summary>
     public int TotalCount { get; set; }
+
+    /// <summary>One row of 4 course cards in each course section.</summary>
+    public const int CourseCount = 4;
+
+    /// <summary>The viewer's newest courses (empty for a guest).</summary>
+    public SchoolLibrary.Services.Common.PagedResult<SchoolLibrary.Services.Courses.CourseListItem>? MyCourses { get; set; }
+
+    /// <summary>The newest open and public courses the viewer sees.</summary>
+    public SchoolLibrary.Services.Common.PagedResult<SchoolLibrary.Services.Courses.CourseListItem>? SharedCourses { get; set; }
 }
 
 public class FavoritesIndexViewModel

@@ -8,7 +8,6 @@ public sealed record CourseInput(
     string? Description,
     CourseAccess Access,
     int? LicenseId,
-    bool RequireApproval = false,
     IReadOnlyCollection<int>? CategoryIds = null,
     IReadOnlyCollection<int>? GradeLevelIds = null);
 

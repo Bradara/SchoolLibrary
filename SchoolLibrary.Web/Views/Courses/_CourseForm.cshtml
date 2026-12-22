@@ -1,0 +1,72 @@
+@* The settings of a course; the service checks them again (a license is needed for an open or public course) *@
+@model SchoolLibrary.ViewModels.CourseFormViewModel
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.ViewModels
+
+<div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
+
+<div class="mb-3">
+    <label asp-for="Title" class="form-label"></label>
+    <input asp-for="Title" class="form-control" />
+    <span asp-validation-for="Title" class="text-danger small"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Description" class="form-label"></label>
+    <textarea asp-for="Description" class="form-control" rows="5"></textarea>
+    <div class="form-text">Какво ще научат участниците. Може с форматиране като в документите (**удебелен**, списъци, формули).</div>
+    <span asp-validation-for="Description" class="text-danger small"></span>
+</div>
+
+<fieldset class="mb-3">
+    <legend class="form-label fs-6">@Html.DisplayNameFor(m => m.Access)</legend>
+    @foreach (var access in new[] { CourseAccess.Private, CourseAccess.Open, CourseAccess.Public })
+    {
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="Access" id="access-@access" value="@access"
+                   checked="@(Model.Access == access)" aria-describedby="access-@access-hint" />
+            <label class="form-check-label" for="access-@access">
+                <i class="bi @CourseLabels.AccessIcon(access)" aria-hidden="true"></i> @CourseLabels.Access(access)
+            </label>
+            <div id="access-@access-hint" class="form-text mt-0">@CourseLabels.AccessHint(access)</div>
+        </div>
+    }
+</fieldset>
+
+<div class="mb-3">
+    <label asp-for="LicenseId" class="form-label"></label>
+    <select asp-for="LicenseId" class="form-select">
+        <option value="">— без лиценз —</option>
+        @foreach (var license in Model.Licenses)
+        {
+            <option value="@license.Id" selected="@(Model.LicenseId == license.Id)">@license.Name</option>
+        }
+    </select>
+    <div class="form-text">Задължителен за отворен и публичен курс: показва на другите как могат да ползват материалите на курса.</div>
+</div>
+
+@* Toggle buttons like the resource form: a hidden checkbox (btn-check) posts the value, the label is the button *@
+<div class="mb-3">
+    <span class="form-label d-block">@Html.DisplayNameFor(m => m.SelectedCategoryIds)</span>
+    <div class="border rounded p-2 d-flex flex-wrap gap-2" style="max-height: 16rem; overflow-y: auto;" role="group" aria-label="Предмети">
+        @foreach (var c in Model.AllCategories)
+        {
+            <input class="btn-check" type="checkbox" name="SelectedCategoryIds" autocomplete="off"
+                   value="@c.Id" id="course-category-@c.Id" checked="@Model.SelectedCategoryIds.Contains(c.Id)" />
+            <label class="btn btn-sm btn-outline-primary" for="course-category-@c.Id">@c.Name</label>
+        }
+    </div>
+</div>
+
+<div class="mb-3">
+    <span class="form-label d-block">@Html.DisplayNameFor(m => m.SelectedGradeLevelIds)</span>
+    <div class="border rounded p-2 d-flex flex-wrap gap-2" role="group" aria-label="Класове">
+        @foreach (var g in Model.AllGradeLevels)
+        {
+            <input class="btn-check" type="checkbox" name="SelectedGradeLevelIds" autocomplete="off"
+                   value="@g.Id" id="course-grade-@g.Id" checked="@Model.SelectedGradeLevelIds.Contains(g.Id)" />
+            <label class="btn btn-sm btn-outline-primary" for="course-grade-@g.Id">@g.Name</label>
+        }
+    </div>
+    <div class="form-text">По предметите и класовете курсът се намира в списъка с курсове.</div>
+</div>

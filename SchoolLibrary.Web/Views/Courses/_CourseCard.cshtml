@@ -1,0 +1,62 @@
+@* A course as a card, with the same parts as a resource card (so the list view works the same): a band in the color
+   of its first subject with the name, then the description, the subjects and grades, and the teacher. The name link
+   covers the whole card *@
+@model SchoolLibrary.ViewModels.CourseCardModel
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.Item;
+    var role = CourseLabels.Role(course.Role);
+}
+<article class="res-card" style="--subj:@Model.Color">
+    <div class="band">
+        <i class="bi @Model.HeaderIcon wm" aria-hidden="true"></i>
+        <div class="top">
+            <span class="media-tag"><i class="bi @CourseLabels.AccessIcon(course.Access)" aria-hidden="true"></i> @CourseLabels.Access(course.Access)</span>
+            <span class="top-end">
+                @if (course.IsHiddenByAdmin)
+                {
+                    <span class="license" data-sl-tip="Скрит от администратор" data-sl-placement="top"><i class="bi bi-eye-slash" aria-hidden="true"></i><span class="visually-hidden">Скрит от администратор</span></span>
+                }
+                @if (role != null)
+                {
+                    <span class="license">@role</span>
+                }
+            </span>
+        </div>
+
+        <a class="title" asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id">@course.Title</a>
+    </div>
+
+    <div class="body">
+        @if (Model.PlainDescription is { } description)
+        {
+            <p class="desc">@description</p>
+        }
+
+        @if (course.Subjects.Count > 0 || course.Grades.Count > 0)
+        {
+            <div class="tags">
+                @foreach (var subject in course.Subjects)
+                {
+                    var (icon, color) = SubjectLook.Of(subject);
+                    <span class="subj-tag" style="--subj:@color"><i class="bi @icon" aria-hidden="true"></i> @subject.Name</span>
+                }
+                @foreach (var grade in course.Grades)
+                {
+                    <span class="grade-tag">@grade.Name</span>
+                }
+            </div>
+        }
+
+        <div class="meta">
+            <span class="by">
+                @if (Model.ShowOwner)
+                {
+                    @(course.OwnerName ?? "Изтрит профил")
+                    @(" · ")
+                }
+                @Model.TopicCountText
+            </span>
+        </div>
+    </div>
+</article>

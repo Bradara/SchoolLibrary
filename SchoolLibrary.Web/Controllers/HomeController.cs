@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Models;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Favorites;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
@@ -20,13 +21,21 @@ namespace SchoolLibrary.Controllers
         // The services come with the action, so the error pages keep their plain constructor
         public async Task<IActionResult> Index(
             [FromServices] IResourceService resources,
-            [FromServices] IFavoriteService favorites)
+            [FromServices] IFavoriteService favorites,
+            [FromServices] ICourseCatalogService courses)
         {
+            var viewer = ResourceViewer.For(User);
             var newest = await resources.SearchAsync(new ResourceFilter
             {
                 PageSize = HomeIndexViewModel.NewestCount,
-                Viewer = ResourceViewer.For(User)
+                Viewer = viewer
             });
+
+            var myCourses = viewer.UserId == null
+                ? null
+                : await courses.SearchAsync(new CourseFilter(CourseScope.Mine, PageSize: HomeIndexViewModel.CourseCount), viewer);
+            var sharedCourses = await courses.SearchAsync(
+                new CourseFilter(CourseScope.Shared, PageSize: HomeIndexViewModel.CourseCount), viewer);
 
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             var favoriteIds = userId != null
@@ -37,7 +46,9 @@ namespace SchoolLibrary.Controllers
             {
                 Newest = newest.Items,
                 FavoriteIds = favoriteIds,
-                TotalCount = newest.TotalCount
+                TotalCount = newest.TotalCount,
+                MyCourses = myCourses,
+                SharedCourses = sharedCourses
             });
         }
 

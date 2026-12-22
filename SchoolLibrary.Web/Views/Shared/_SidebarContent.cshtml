@@ -59,6 +59,13 @@
                 }
             </ul>
         </li>
+        @* Public courses are open to guests too, so the item is for everyone *@
+        <li class="nav-item">
+            <a class="nav-link @Active("Courses")" asp-area="" asp-controller="Courses" asp-action="Index"
+               data-sl-tip="@(compact ? "Курсове" : null)" aria-label="@(compact ? "Курсове" : null)">
+                <i class="bi bi-easel2"></i><span class="nav-label"> Курсове</span>
+            </a>
+        </li>
         @if (authenticated)
         {
             <li class="nav-item">
