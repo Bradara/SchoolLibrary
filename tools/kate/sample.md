@@ -98,3 +98,13 @@ y = z + 1
 xychart-beta
     x-axis [Иван, Мария]
 ```
+
+frac```text
+текст
+```
+
+```java
+System.out.println("Здравей!");
+```
+
+\frac{a}{b}

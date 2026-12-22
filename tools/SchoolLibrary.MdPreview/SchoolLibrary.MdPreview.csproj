@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A local preview of SchoolLibrary Markdown documents: the same renderer as the site, served on
+       127.0.0.1 with the site's styles and scripts, refreshed whenever the file is saved. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>sl-md-preview</AssemblyName>
+    <RootNamespace>SchoolLibrary.MdPreview</RootNamespace>
+    <SiteRoot>..\..\SchoolLibrary.Web\wwwroot\</SiteRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\SchoolLibrary.Services\SchoolLibrary.Services.csproj" />
+  </ItemGroup>
+
+  <!-- The site's own files, copied next to the program (served from "site/") -->
+  <ItemGroup>
+    <None Include="$(SiteRoot)css\site.css;$(SiteRoot)css\themes.css" Link="site\css\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(SiteRoot)lib\bootstrap\dist\css\bootstrap.min.css" Link="site\lib\bootstrap\dist\css\bootstrap.min.css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(SiteRoot)lib\katex\**" Link="site\lib\katex\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(SiteRoot)lib\mermaid\**" Link="site\lib\mermaid\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(SiteRoot)js\sl-markdown-math.js;$(SiteRoot)js\sl-markdown-diagrams.js" Link="site\js\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="site\preview\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

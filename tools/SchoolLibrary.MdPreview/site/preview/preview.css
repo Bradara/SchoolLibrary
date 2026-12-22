@@ -1,0 +1,93 @@
+/* The bar above the document and the list of checks; the document itself uses the site's CSS */
+.pv-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bs-body-bg);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+
+.pv-bar-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    padding-block: .5rem;
+}
+
+.pv-file {
+    overflow-wrap: anywhere;
+}
+
+.pv-status {
+    color: var(--bs-secondary-color);
+    font-size: .875rem;
+}
+
+.pv-status.is-fresh {
+    color: var(--bs-success-text-emphasis);
+}
+
+.pv-status.is-down {
+    color: var(--bs-danger-text-emphasis);
+}
+
+.pv-spacer {
+    flex: 1;
+}
+
+.pv-theme select {
+    width: auto;
+}
+
+.pv-checks {
+    margin-bottom: 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--bs-warning-border-subtle);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-warning-bg-subtle);
+    color: var(--bs-warning-text-emphasis);
+}
+
+.pv-checks ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.pv-checks code {
+    color: inherit;
+    overflow-wrap: anywhere;
+}
+
+/* In the editor's panel: no file name (the editor shows it), the whole width, less padding */
+.pv-embed .pv-file {
+    display: none;
+}
+
+.pv-embed .container {
+    max-width: none;
+    padding-inline: .75rem;
+}
+
+.pv-embed .pv-bar-inner {
+    padding-block: .25rem;
+}
+
+.pv-embed main.py-3 {
+    padding-block: .75rem !important;
+}
+
+.pv-embed #pv-article {
+    border: 0 !important;
+    padding: 0 !important;
+}
+
+.pv-embed .pv-checks {
+    font-size: .875rem;
+    padding: .5rem .75rem;
+}
+
+/* The blocks of the document get room below the sticky bar when the page jumps to them */
+#pv-article > * {
+    scroll-margin-top: 4rem;
+}

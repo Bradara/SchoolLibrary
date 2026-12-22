@@ -1,0 +1,407 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SchoolLibrary snippets for Kate: the same templates as the toolbar and dialogs of the site's
+  Markdown editor. Ctrl+Space lists them; Tab moves to the next field, Esc finishes.
+  The selected text, if any, goes into the first field.
+-->
+<snippets name="SchoolLibrary" filetypes="SchoolLibrary Markdown;Markdown" authors="SchoolLibrary" license="MIT" namespace="">
+ <script><![CDATA[
+// The selected text, or the default when nothing is selected
+function sel(fallback) {
+    var text = view.selectedText();
+    return text.length > 0 ? text : fallback;
+}
+]]></script>
+
+ <!-- ===== Text ===== -->
+ <item>
+  <match>bold</match>
+  <fillin type="template"><![CDATA[**${текст=sel("текст")}**${cursor}]]></fillin>
+  <description>Удебелен текст</description>
+ </item>
+ <item>
+  <match>italic</match>
+  <fillin type="template"><![CDATA[*${текст=sel("текст")}*${cursor}]]></fillin>
+  <description>Курсив</description>
+ </item>
+ <item>
+  <match>link</match>
+  <fillin type="template"><![CDATA[[${текст=sel("текст")}](${адрес="https://"})${cursor}]]></fillin>
+  <description>Връзка</description>
+ </item>
+ <item>
+  <match>image</match>
+  <fillin type="template"><![CDATA[![${описание=sel("описание")}](${адрес="https://"})${cursor}]]></fillin>
+  <description>Картинка (адрес в интернет или качена в SchoolLibrary)</description>
+ </item>
+ <item>
+  <match>table</match>
+  <fillin type="template"><![CDATA[| ${колона1="Колона 1"} | ${колона2="Колона 2"} | ${колона3="Колона 3"} |
+|---|---|---|
+| ${cursor} |  |  |
+|  |  |  |
+]]></fillin>
+  <description>Таблица 3 × 2</description>
+ </item>
+
+ <!-- ===== Formulas: the whole formula ===== -->
+ <item>
+  <match>math</match>
+  <fillin type="template"><![CDATA[$${формула=sel("x")}$${cursor}]]></fillin>
+  <description>Формула в реда: $…$</description>
+ </item>
+ <item>
+  <match>mathblock</match>
+  <fillin type="template"><![CDATA[$$${формула=sel("x")}$$${cursor}]]></fillin>
+  <description>Формула на отделен ред: $$…$$</description>
+ </item>
+
+ <!-- ===== Formulas: parts (inside $…$) ===== -->
+ <item>
+  <match>frac</match>
+  <fillin type="template"><![CDATA[\frac{${числител=sel("a")}}{${знаменател="b"}}${cursor}]]></fillin>
+  <description>Дроб \frac{a}{b}</description>
+ </item>
+ <item>
+  <match>pow</match>
+  <fillin type="template"><![CDATA[^{${степен=sel("2")}}${cursor}]]></fillin>
+  <description>Степен x^{2}</description>
+ </item>
+ <item>
+  <match>sub</match>
+  <fillin type="template"><![CDATA[_{${индекс=sel("1")}}${cursor}]]></fillin>
+  <description>Индекс x_{1}</description>
+ </item>
+ <item>
+  <match>sqrt</match>
+  <fillin type="template"><![CDATA[\sqrt{${подкоренно=sel("x")}}${cursor}]]></fillin>
+  <description>Корен \sqrt{x}</description>
+ </item>
+ <item>
+  <match>root</match>
+  <fillin type="template"><![CDATA[\sqrt[${степен="3"}]{${подкоренно=sel("x")}}${cursor}]]></fillin>
+  <description>Корен n-ти \sqrt[3]{x}</description>
+ </item>
+ <item>
+  <match>paren</match>
+  <fillin type="template"><![CDATA[\left(${израз=sel("x")}\right)${cursor}]]></fillin>
+  <description>Скоби по височината на съдържанието</description>
+ </item>
+ <item>
+  <match>abs</match>
+  <fillin type="template"><![CDATA[\left|${израз=sel("x")}\right|${cursor}]]></fillin>
+  <description>Модул |x|</description>
+ </item>
+ <item>
+  <match>segment</match>
+  <fillin type="template"><![CDATA[\overline{${отсечка=sel("AB")}}${cursor}]]></fillin>
+  <description>Отсечка \overline{AB}</description>
+ </item>
+ <item>
+  <match>vec</match>
+  <fillin type="template"><![CDATA[\vec{${вектор=sel("a")}}${cursor}]]></fillin>
+  <description>Вектор \vec{a}</description>
+ </item>
+ <item>
+  <match>text</match>
+  <fillin type="template"><![CDATA[\text{${текст=sel("текст")}}${cursor}]]></fillin>
+  <description>Текст във формулата</description>
+ </item>
+ <item>
+  <match>log</match>
+  <fillin type="template"><![CDATA[\log_{${основа="2"}} ${аргумент=sel("x")}${cursor}]]></fillin>
+  <description>Логаритъм \log_{2} x</description>
+ </item>
+ <item>
+  <match>sum</match>
+  <fillin type="template"><![CDATA[\sum_{${от="i=1"}}^{${до="n"}} ${cursor}]]></fillin>
+  <description>Сума \sum_{i=1}^{n}</description>
+ </item>
+ <item>
+  <match>int</match>
+  <fillin type="template"><![CDATA[\int_{${от="a"}}^{${до="b"}} ${функция=sel("f(x)")}\,dx${cursor}]]></fillin>
+  <description>Интеграл \int_{a}^{b} f(x)\,dx</description>
+ </item>
+ <item>
+  <match>lim</match>
+  <fillin type="template"><![CDATA[\lim_{${променлива="x"} \to ${към="0"}} ${cursor}]]></fillin>
+  <description>Граница \lim_{x \to 0}</description>
+ </item>
+ <item>
+  <match>cases</match>
+  <fillin type="template"><![CDATA[\begin{cases} ${ред1="x + y = 5"} \\ ${ред2="x - y = 1"} \end{cases}${cursor}]]></fillin>
+  <description>Система уравнения</description>
+ </item>
+ <item>
+  <match>matrix</match>
+  <fillin type="template"><![CDATA[\begin{pmatrix} ${a11="a"} & ${a12="b"} \\ ${a21="c"} & ${a22="d"} \end{pmatrix}${cursor}]]></fillin>
+  <description>Матрица 2 × 2</description>
+ </item>
+
+ <!-- ===== Chemistry (mhchem) ===== -->
+ <item>
+  <match>ce</match>
+  <fillin type="template"><![CDATA[$\ce{${формула=sel("H2SO4")}}$${cursor}]]></fillin>
+  <description>Химична формула $\ce{H2SO4}$</description>
+ </item>
+ <item>
+  <match>reaction</match>
+  <fillin type="template"><![CDATA[$\ce{${изходни="2H2 + O2"} -> ${продукти="2H2O"}}$${cursor}]]></fillin>
+  <description>Химична реакция</description>
+ </item>
+ <item>
+  <match>reversible</match>
+  <fillin type="template"><![CDATA[$\ce{${изходни="N2 + 3H2"} <=> ${продукти="2NH3"}}$${cursor}]]></fillin>
+  <description>Обратима реакция</description>
+ </item>
+ <item>
+  <match>ion</match>
+  <fillin type="template"><![CDATA[$\ce{${йон="Ca"}^{${заряд="2+"}}}$${cursor}]]></fillin>
+  <description>Йон $\ce{Ca^{2+}}$</description>
+ </item>
+
+ <!-- ===== Graph of functions ===== -->
+ <item>
+  <match>graph</match>
+  <fillin type="template"><![CDATA[```graph
+заглавие: ${заглавие="Графика"}
+y = ${функция=sel("x^2 - 4")}
+x: ${от="-5"}..${до="5"}
+```
+${cursor}]]></fillin>
+  <description>Графика на функция (```graph)</description>
+ </item>
+ <item>
+  <match>graph2</match>
+  <fillin type="template"><![CDATA[```graph
+заглавие: ${заглавие="Две функции"}
+f(x) = ${f="x^2"}
+g(x) = ${g="2x + 3"}
+точка: (${px="-1"}; ${py="1"}) ${етикет="A"}
+x: ${от="-5"}..${до="5"}
+```
+${cursor}]]></fillin>
+  <description>Две функции и точка (```graph)</description>
+ </item>
+
+ <!-- ===== Geometry ===== -->
+ <item>
+  <match>geo-triangle</match>
+  <fillin type="template"><![CDATA[```geometry
+заглавие: ${заглавие="Триъгълник ABC"}
+A = (0; 0)
+B = (6; 0)
+C = (2; 4)
+H = (2; 0)
+триъгълник: ABC
+отсечка: CH h
+ъгъл: BAC α
+ъгъл: CHB
+```
+${cursor}]]></fillin>
+  <description>Чертеж: триъгълник с височина</description>
+ </item>
+ <item>
+  <match>geo-circle</match>
+  <fillin type="template"><![CDATA[```geometry
+заглавие: ${заглавие="Вписан триъгълник"}
+O = (0; 0)
+A = (-3; 0)
+B = (3; 0)
+C = (1,8; 2,4)
+окръжност: O A
+триъгълник: ABC
+отсечка: OC r
+ъгъл: ACB
+```
+${cursor}]]></fillin>
+  <description>Чертеж: окръжност и вписан триъгълник</description>
+ </item>
+ <item>
+  <match>geo-quadrilateral</match>
+  <fillin type="template"><![CDATA[```geometry
+заглавие: ${заглавие="Успоредник ABCD"}
+A = (0; 0)
+B = (5; 0)
+C = (7; 3)
+D = (2; 3)
+четириъгълник: ABCD
+отсечка: AC
+отсечка: BD
+ъгъл: DAB α
+```
+${cursor}]]></fillin>
+  <description>Чертеж: успоредник с диагонали</description>
+ </item>
+ <item>
+  <match>geo-axes</match>
+  <fillin type="template"><![CDATA[```geometry
+заглавие: ${заглавие="Права през две точки"}
+A = (1; 1)
+B = (4; 3)
+права: AB
+оси: да
+```
+${cursor}]]></fillin>
+  <description>Чертеж: права в координатна система</description>
+ </item>
+
+ <!-- ===== Diagrams (Mermaid) ===== -->
+ <item>
+  <match>flowchart</match>
+  <fillin type="template"><![CDATA[```mermaid
+flowchart TD
+  A[Начало] --> B{${условие="Условие?"}}
+  B -->|да| C[${действие1="Действие 1"}]
+  B -->|не| D[${действие2="Действие 2"}]
+  C --> E[Край]
+  D --> E
+```
+${cursor}]]></fillin>
+  <description>Блок-схема</description>
+ </item>
+ <item>
+  <match>pie</match>
+  <fillin type="template"><![CDATA[```mermaid
+pie title ${заглавие="Заглавие"}
+  "Първо" : 40
+  "Второ" : 35
+  "Трето" : 25
+```
+${cursor}]]></fillin>
+  <description>Кръгова диаграма</description>
+ </item>
+ <item>
+  <match>bar</match>
+  <fillin type="template"><![CDATA[```mermaid
+xychart-beta
+  title "${заглавие="Заглавие"}"
+  x-axis ["А", "Б", "В", "Г"]
+  y-axis "Стойност" 0 --> 100
+  bar [30, 55, 70, 45]
+```
+${cursor}]]></fillin>
+  <description>Стълбова диаграма (кирилицата по оста x — в кавички)</description>
+ </item>
+ <item>
+  <match>linechart</match>
+  <fillin type="template"><![CDATA[```mermaid
+xychart-beta
+  title "${заглавие="Заглавие"}"
+  x-axis ["Септ", "Окт", "Ноем", "Дек"]
+  y-axis "Стойност" 0 --> 10
+  line [3, 5, 4, 8]
+```
+${cursor}]]></fillin>
+  <description>Линейна диаграма</description>
+ </item>
+ <item>
+  <match>timeline</match>
+  <fillin type="template"><![CDATA[```mermaid
+timeline
+  title ${заглавие="Заглавие"}
+  681 : Създаване на българската държава
+  864 : Покръстване
+  1185 : Въстание на Асен и Петър
+```
+${cursor}]]></fillin>
+  <description>Времева линия</description>
+ </item>
+ <item>
+  <match>mindmap</match>
+  <fillin type="template"><![CDATA[```mermaid
+mindmap
+  root((${тема="Тема"}))
+    Идея 1
+      Подробност
+    Идея 2
+    Идея 3
+```
+${cursor}]]></fillin>
+  <description>Мисловна карта</description>
+ </item>
+ <item>
+  <match>sequence</match>
+  <fillin type="template"><![CDATA[```mermaid
+sequenceDiagram
+  Ученик->>Учител: Въпрос
+  Учител-->>Ученик: Отговор
+```
+${cursor}]]></fillin>
+  <description>Диаграма на последователност</description>
+ </item>
+
+ <!-- ===== Code blocks (colored on the site) ===== -->
+ <item>
+  <match>code-cs</match>
+  <fillin type="template"><![CDATA[```csharp
+${код=sel("Console.WriteLine(\"Здравей!\");")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: C#</description>
+ </item>
+ <item>
+  <match>code-py</match>
+  <fillin type="template"><![CDATA[```python
+${код=sel("print(\"Здравей!\")")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: Python</description>
+ </item>
+ <item>
+  <match>code-java</match>
+  <fillin type="template"><![CDATA[```java
+${код=sel("System.out.println(\"Здравей!\");")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: Java</description>
+ </item>
+ <item>
+  <match>code-js</match>
+  <fillin type="template"><![CDATA[```javascript
+${код=sel("console.log(\"Здравей!\");")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: JavaScript</description>
+ </item>
+ <item>
+  <match>code-cpp</match>
+  <fillin type="template"><![CDATA[```cpp
+${код=sel("std::cout << \"Здравей!\" << std::endl;")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: C++</description>
+ </item>
+ <item>
+  <match>code-sql</match>
+  <fillin type="template"><![CDATA[```sql
+${код=sel("SELECT * FROM Students;")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: SQL</description>
+ </item>
+ <item>
+  <match>code-html</match>
+  <fillin type="template"><![CDATA[```html
+${код=sel("<p>Здравей!</p>")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: HTML</description>
+ </item>
+ <item>
+  <match>code-css</match>
+  <fillin type="template"><![CDATA[```css
+${код=sel("p \u007b color: navy; \u007d")}
+```
+${cursor}]]></fillin>
+  <description>Блок с код: CSS</description>
+ </item>
+ <item>
+  <match>code</match>
+  <fillin type="template"><![CDATA[```text
+${код=sel("текст")}
+```
+${cursor}]]></fillin>
+  <description>Блок без оцветяване</description>
+ </item>
+</snippets>

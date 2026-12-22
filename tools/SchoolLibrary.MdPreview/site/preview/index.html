@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Преглед — SchoolLibrary</title>
+    <link rel="icon" href="data:," />
+    <script>
+        // The saved theme before the CSS loads (as on the site), so there is no flash of the wrong theme
+        (function () {
+            try {
+                var themes = ['light', 'dark', 'sand', 'dracula'];
+                var params = new URLSearchParams(location.search);
+                // In the editor's panel (?embed=1): a compact page; ?theme= is the editor's light or dark look,
+                // used until a theme is chosen in the panel
+                if (params.get('embed') === '1') {
+                    document.documentElement.classList.add('pv-embed');
+                }
+                var t = localStorage.getItem('theme') || params.get('theme');
+                if (themes.indexOf(t) < 0) {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+                document.documentElement.setAttribute('data-bs-theme', (t === 'dark' || t === 'dracula') ? 'dark' : 'light');
+            } catch (e) { }
+        })();
+    </script>
+    <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/css/site.css" />
+    <link rel="stylesheet" href="/css/themes.css" />
+    <link rel="stylesheet" href="/lib/katex/katex.min.css" />
+    <link rel="stylesheet" href="/preview/preview.css" />
+</head>
+<body>
+    <header class="pv-bar">
+        <div class="container pv-bar-inner">
+            <strong class="pv-file" id="pv-file">…</strong>
+            <span class="pv-status" id="pv-status" role="status"></span>
+            <span class="pv-spacer"></span>
+            <label class="pv-theme">
+                <span class="visually-hidden">Тема</span>
+                <select id="pv-theme" class="form-select form-select-sm">
+                    <option value="light">Светла</option>
+                    <option value="dark">Тъмна</option>
+                    <option value="sand">Пясък</option>
+                    <option value="dracula">Dracula</option>
+                </select>
+            </label>
+        </div>
+    </header>
+
+    <main class="container py-3">
+        <div id="pv-checks" class="pv-checks" hidden></div>
+        <article class="sl-viewer-body sl-markdown border rounded p-3 p-md-4" id="pv-article"></article>
+    </main>
+
+    <script src="/lib/katex/katex.min.js"></script>
+    <script src="/lib/katex/contrib/mhchem.min.js"></script>
+    <script src="/js/sl-markdown-math.js"></script>
+    <script type="module" src="/preview/preview.js"></script>
+</body>
+</html>

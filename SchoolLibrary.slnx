@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/tools/">
+    <Project Path="tools/SchoolLibrary.MdPreview/SchoolLibrary.MdPreview.csproj" />
+  </Folder>
   <Project Path="SchoolLibrary.Data/SchoolLibrary.Data.csproj" />
   <Project Path="SchoolLibrary.Services/SchoolLibrary.Services.csproj" />
   <Project Path="SchoolLibrary.Tests/SchoolLibrary.Tests.csproj" />

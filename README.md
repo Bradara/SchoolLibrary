@@ -24,6 +24,7 @@ Built with ASP.NET Core MVC (.NET 10), Entity Framework Core, PostgreSQL and ASP
 - [Tests and coverage](#tests-and-coverage)
 - [Getting started](#getting-started)
 - [Deployment](#deployment)
+- [Writing documents locally](#writing-documents-locally)
 - [Why PostgreSQL](#why-postgresql)
 
 ## Concept
@@ -230,7 +231,7 @@ Practice quizzes are open to any visitor; exams are solved anonymously by code, 
 
 ## Architecture
 
-The solution has four projects (`SchoolLibrary.slnx`):
+The solution has four projects and a tool (`SchoolLibrary.slnx`):
 
 | Project | Contents |
 |---|---|
@@ -238,6 +239,7 @@ The solution has four projects (`SchoolLibrary.slnx`):
 | `SchoolLibrary.Services` | Service interfaces and implementations, `ServiceResult`, `PagedResult`, CSV import, DI registration (`AddApplicationServices`) |
 | `SchoolLibrary.Web` | MVC controllers, `Areas/Admin`, Identity UI, Razor views, view models, middleware, static files |
 | `SchoolLibrary.Tests` | xUnit tests with Moq and EF Core InMemory |
+| `tools/SchoolLibrary.MdPreview` | `sl-md-preview`: a local live preview of Markdown documents with the site's renderer (see [Writing documents locally](#writing-documents-locally)) |
 
 Dependencies point one way: `Web` → `Services` → `Data`. Controllers stay thin: they handle HTTP, validate input and redirect. All business rules live in services, which return a `ServiceResult` (success, or an error kind such as `NotFound`, `Conflict`, `Invalid`, `Forbidden` with a Bulgarian message).
 
@@ -441,6 +443,16 @@ docker compose up -d --build
 ```
 
 `scripts/backup-db.sh` dumps the database and removes old dumps; run it from cron.
+
+## Writing documents locally
+
+Markdown documents can be prepared offline in [Kate](https://kate-editor.org/) and uploaded later.
+`tools/kate/install.sh` installs a syntax definition (formulas, `graph`, `geometry` and `mermaid`
+blocks, with errors marked as you type), snippets that match the site's editor toolbar, and
+**Tools → External Tools → SchoolLibrary → Преглед в SchoolLibrary**: a live preview in the browser,
+rendered by the site's own renderer and refreshed on every save, with a list of what to fix before
+uploading. A Kate plugin (`tools/kate-plugin`) shows the same preview in a side panel and refreshes
+it while you type. See [tools/kate/README.md](tools/kate/README.md).
 
 ## Why PostgreSQL
 

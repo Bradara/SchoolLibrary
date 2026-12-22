@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Description": "Live preview of SchoolLibrary Markdown documents, as the site shows them",
+        "Description[bg]": "Преглед на Markdown документи както в SchoolLibrary, докато пишете",
+        "Icon": "document-preview",
+        "Name": "SchoolLibrary Preview",
+        "Name[bg]": "Преглед в SchoolLibrary"
+    }
+}
