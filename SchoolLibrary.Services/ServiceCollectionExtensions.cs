@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using SchoolLibrary.Services.Assignments;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.CodeRunning;
 using SchoolLibrary.Services.Comments;
@@ -36,6 +37,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILessonService, LessonService>();
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<ICourseAnnouncementService, CourseAnnouncementService>();
+        services.AddScoped<IAssignmentService, AssignmentService>();
+        services.AddScoped<ISubmissionService, SubmissionService>();
         services.AddScoped<ICourseMembershipService, CourseMembershipService>();
         services.AddScoped<ICourseCatalogService, CourseCatalogService>();
         services.AddScoped<IOnlineLibraryService, OnlineLibraryService>();

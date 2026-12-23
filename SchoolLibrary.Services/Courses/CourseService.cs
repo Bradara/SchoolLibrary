@@ -3,6 +3,7 @@ using SchoolLibrary.Data;
 using SchoolLibrary.Data.Common;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Assignments;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Lessons;
@@ -437,6 +438,8 @@ public class CourseService : ICourseService
         var imageKeys = await QuestionImageFiles.RemoveRowsAsync(_context,
             _context.QuestionImages.Where(i => i.Question.Quiz != null && i.Question.Quiz.CourseId == courseId));
 
+        var assignmentKeys = await AssignmentFiles.RemoveAsync(_context, _context.Assignments.Where(a => a.CourseId == courseId));
+
         _context.ExamAssignments.RemoveRange(await _context.ExamAssignments.Where(e => e.CourseId == courseId).ToListAsync());
         _context.Quizzes.RemoveRange(await _context.Quizzes.Where(q => q.CourseId == courseId).ToListAsync());
         _context.Resources.RemoveRange(await _context.Resources.Where(r => r.CourseId == courseId).ToListAsync());
@@ -462,6 +465,7 @@ public class CourseService : ICourseService
             }
 
             await QuestionImageFiles.DeleteUnusedAsync(_context, _storage, imageKeys);
+            await AssignmentFiles.DeleteStoredAsync(_storage, assignmentKeys);
         }
 
         return ServiceResult.Success();
@@ -491,16 +495,19 @@ public class CourseService : ICourseService
         return ServiceResult<CourseOwnContent>.Success(new CourseOwnContent(
             await _context.Resources.CountAsync(r => r.CourseId == courseId),
             await _context.Quizzes.CountAsync(q => q.CourseId == courseId),
-            await HasAttemptsAsync(courseId)));
+            await HasAttemptsAsync(courseId),
+            await _context.Assignments.CountAsync(a => a.CourseId == courseId)));
     }
 
     private const string HasAttemptsMessage =
-        "В курса има изпити с решения на ученици. Курсът може само да се архивира.";
+        "В курса има изпити или задания с решения на ученици. Курсът може само да се архивира.";
 
-    // Exam attempts on the course's own practices (given to a class) or on its exams
-    private Task<bool> HasAttemptsAsync(int courseId) =>
-        _context.QuizAttempts.AnyAsync(a => a.Quiz.CourseId == courseId
-            || (a.ExamAssignment != null && a.ExamAssignment.CourseId == courseId));
+    // Exam attempts on the course's own practices (given to a class) or on its exams, or handed-in assignments
+    private async Task<bool> HasAttemptsAsync(int courseId) =>
+        await _context.QuizAttempts.AnyAsync(a => a.Quiz.CourseId == courseId
+            || (a.ExamAssignment != null && a.ExamAssignment.CourseId == courseId))
+        || await _context.AssignmentSubmissions.AnyAsync(s => s.Assignment.CourseId == courseId
+            && s.Status != SubmissionStatus.Draft);
 
     // Copies the checked input into the course; returns the error to show, or null
     private async Task<string?> ApplyAsync(Course course, CourseInput input)
@@ -702,6 +709,13 @@ public class CourseService : ICourseService
             return ServiceResult.Failure(ServiceError.Conflict, "Темата за обявления е част от курса и не може да се изтрие. Можете да я скриете.");
         }
 
+        // An assignment lives only in its topic, so it is not dropped together with the topic by accident
+        if (await _context.CourseItems.AnyAsync(i => i.TopicId == topicId && i.AssignmentId != null))
+        {
+            return ServiceResult.Failure(ServiceError.Conflict,
+                "В темата има задания. Преместете ги в друга тема или ги изтрийте, после изтрийте темата.");
+        }
+
         _context.CourseItems.RemoveRange(await _context.CourseItems.Where(i => i.TopicId == topicId).ToListAsync());
         _context.CourseTopics.Remove(topic);
         var rest = await _context.CourseTopics
@@ -816,6 +830,12 @@ public class CourseService : ICourseService
         }
 
         var item = loaded.Value!;
+        if (item.AssignmentId != null)
+        {
+            return ServiceResult.Failure(ServiceError.Conflict,
+                "Заданието е само в този курс. Скрийте го или го изтрийте от неговата страница.");
+        }
+
         _context.CourseItems.Remove(item);
         var rest = await _context.CourseItems
             .Where(i => i.TopicId == item.TopicId && i.Id != itemId)
@@ -868,7 +888,8 @@ public class CourseService : ICourseService
         }
 
         var there = await _context.CourseItems.Where(i => i.TopicId == topicId).ToListAsync();
-        if (there.Any(i => i.ResourceId == item.ResourceId && i.QuizId == item.QuizId && i.ExamAssignmentId == item.ExamAssignmentId))
+        if (there.Any(i => i.ResourceId == item.ResourceId && i.QuizId == item.QuizId && i.ExamAssignmentId == item.ExamAssignmentId
+            && i.AssignmentId == item.AssignmentId))
         {
             return ServiceResult.Failure(ServiceError.Conflict, "Това вече е в избраната тема.");
         }

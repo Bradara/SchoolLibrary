@@ -27,13 +27,13 @@ public static class QuestionImageFiles
     }
 
     // Only the name part is kept (no folders), with the extension of the real type
-    public static string CleanFileName(string? fileName, string extension)
+    public static string CleanFileName(string? fileName, string extension, string fallback = "image")
     {
         var name = Path.GetFileNameWithoutExtension(Path.GetFileName((fileName ?? string.Empty).Replace('\\', '/')));
         name = new string(name.Where(c => !char.IsControl(c) && c != '"' && c != '/').ToArray()).Trim();
         if (name.Length == 0)
         {
-            name = "image";
+            name = fallback;
         }
 
         var maxName = QuestionImage.FileNameMaxLength - extension.Length;

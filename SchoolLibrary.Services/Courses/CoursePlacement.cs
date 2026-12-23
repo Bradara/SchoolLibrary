@@ -69,6 +69,13 @@ internal static class CoursePlacement
         context.CourseItems.Add(new CourseItem { Topic = topic, ExamAssignment = exam, Order = await NextOrderAsync(context, topic, cancellationToken) });
     }
 
+    /// <summary>Adds the assignment at the end of the topic (saved by the caller).</summary>
+    public static async Task PlaceAsync(ApplicationDbContext context, CourseTopic topic, Assignment assignment,
+        CancellationToken cancellationToken = default)
+    {
+        context.CourseItems.Add(new CourseItem { Topic = topic, Assignment = assignment, Order = await NextOrderAsync(context, topic, cancellationToken) });
+    }
+
     private static async Task<int> NextOrderAsync(ApplicationDbContext context, CourseTopic topic, CancellationToken cancellationToken) =>
         (await context.CourseItems.Where(i => i.TopicId == topic.Id).MaxAsync(i => (int?)i.Order, cancellationToken) ?? 0) + 1;
 }

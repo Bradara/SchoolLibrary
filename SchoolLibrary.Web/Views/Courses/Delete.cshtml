@@ -11,7 +11,7 @@
 @if (own.HasAttempts)
 {
     <div class="alert alert-warning">
-        <p class="mb-2">Курсът <strong>„@course.Title“</strong> не може да бъде изтрит: упражнения от него са давани като изпит и имат решения на ученици.</p>
+        <p class="mb-2">Курсът <strong>„@course.Title“</strong> не може да бъде изтрит: има изпити или задания с решения на ученици.</p>
         <p class="mb-0">Архивирайте курса — той остава само за четене, а решенията се запазват.</p>
     </div>
     <a asp-action="Details" asp-route-id="@course.Id" class="btn btn-secondary">Обратно към курса</a>
@@ -22,9 +22,9 @@ else
         <p class="mb-2">Сигурни ли сте, че искате да изтриете курса <strong>„@course.Title“</strong>?</p>
         <ul class="mb-2">
             <li>Темите (@course.Topics.Count) и връзките към съдържанието (@items); участниците излизат от курса.</li>
-            @if (own.Resources > 0 || own.Quizzes > 0)
+            @if (own.Resources > 0 || own.Quizzes > 0 || own.Assignments > 0)
             {
-                <li><strong>Създаденото в курса се изтрива завинаги:</strong> материали — @own.Resources, упражнения — @own.Quizzes (с файловете, коментарите и решенията на упражненията).</li>
+                <li><strong>Създаденото в курса се изтрива завинаги:</strong> материали — @own.Resources, упражнения — @own.Quizzes, задания — @own.Assignments (с файловете, коментарите и решенията на упражненията).</li>
             }
         </ul>
         <p class="mb-0">Материалите и упражненията от каталога остават. Ако курсът трябва само да спре, по-добре го архивирайте.</p>

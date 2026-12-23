@@ -31,12 +31,20 @@ public record ExamGrading(GradingMethod Method, decimal Three, decimal Four, dec
             return Default;
         }
 
-        if (exam.GradingMethod != GradingMethod.Thresholds)
+        return From(exam.GradingMethod, exam.GradeScale);
+    }
+
+    /// <summary>The grading of an assignment; null when it gives only points. The scale is loaded with it.</summary>
+    public static ExamGrading? ForAssignment(SchoolLibrary.Data.Models.Assignment assignment)
+        => assignment.HasGrade ? From(assignment.GradingMethod, assignment.GradeScale) : null;
+
+    private static ExamGrading From(GradingMethod method, SchoolLibrary.Data.Models.GradeScale? scale)
+    {
+        if (method != GradingMethod.Thresholds)
         {
-            return Formula(exam.GradingMethod);
+            return Formula(method);
         }
 
-        var scale = exam.GradeScale;
         return scale == null ? Default : new ExamGrading(GradingMethod.Thresholds, scale.Three, scale.Four, scale.Five, scale.Six);
     }
 

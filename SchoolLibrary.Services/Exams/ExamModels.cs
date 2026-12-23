@@ -9,7 +9,29 @@ namespace SchoolLibrary.Services.Exams;
 public record SchoolClassListItem(SchoolClass SchoolClass, int ExamCount);
 
 /// <summary>A teacher's grade scale with the number of exams that use it.</summary>
-public record GradeScaleListItem(GradeScale Scale, int ExamCount);
+public record GradeScaleListItem(GradeScale Scale, int ExamCount, int AssignmentCount = 0)
+{
+    public bool IsUsed => ExamCount + AssignmentCount > 0;
+
+    /// <summary>"2 изпита", "1 изпит и 3 задания", "1 задание".</summary>
+    public string UsageText => Usage(ExamCount, AssignmentCount);
+
+    public static string Usage(int exams, int assignments)
+    {
+        var parts = new List<string>();
+        if (exams > 0 || assignments == 0)
+        {
+            parts.Add(exams == 1 ? "1 изпит" : $"{exams} изпита");
+        }
+
+        if (assignments > 0)
+        {
+            parts.Add(assignments == 1 ? "1 задание" : $"{assignments} задания");
+        }
+
+        return string.Join(" и ", parts);
+    }
+}
 
 /// <summary>What a teacher types for a grade scale: its name and the lowest percentage for a 3, 4, 5 and 6.</summary>
 public record GradeScaleInput(string? Name, decimal Three, decimal Four, decimal Five, decimal Six);

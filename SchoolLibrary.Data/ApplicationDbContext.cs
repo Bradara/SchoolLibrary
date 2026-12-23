@@ -885,6 +885,8 @@ namespace SchoolLibrary.Data
                     .WithMany()
                     .HasForeignKey(s => s.ReviewedById)
                     .OnDelete(DeleteBehavior.SetNull);
+                // Work graded or handed in meanwhile is not overwritten or removed by a request that saw it before
+                submission.Property(s => s.Status).IsConcurrencyToken();
                 submission.Property(s => s.Points).HasPrecision(7, 2);
                 submission.HasIndex(s => new { s.AssignmentId, s.UserId, s.Number }).IsUnique();
                 submission.HasIndex(s => new { s.AssignmentId, s.UserId })

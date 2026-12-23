@@ -85,7 +85,7 @@ public class ExamGradingSettingsTests
         var byAdmin = await s.Exams.CreateAsync(Assign(s, scaleId: foreign.Id), "admin", true);
 
         Assert.Equal(ServiceError.Invalid, result.Error);
-        Assert.Equal("Изберете една от скалите на учителя на изпита.", result.Message);
+        Assert.Equal("Изберете една от скалите на учителя.", result.Message);
         Assert.Equal(ServiceError.Invalid, byAdmin.Error);   // the scale must still be the class teacher's
         Assert.Empty(s.Context.ExamAssignments);
     }

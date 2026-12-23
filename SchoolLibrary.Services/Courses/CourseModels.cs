@@ -103,9 +103,10 @@ public sealed record CourseItemView(
 public record CourseTopicPlacement(int CourseId, string CourseTitle, int TopicId, string TopicTitle, string? CourseOwnerId = null);
 
 /// <summary>
-/// The course's own content that a deletion removes, and whether students' exam attempts stand in the way.
+/// The course's own content that a deletion removes, and whether students' work (exam attempts, handed-in assignments)
+/// stands in the way.
 /// </summary>
-public record CourseOwnContent(int Resources, int Quizzes, bool HasAttempts);
+public record CourseOwnContent(int Resources, int Quizzes, bool HasAttempts, int Assignments = 0);
 
 /// <summary>Where the teacher picks content for a topic: the tabs of the picker.</summary>
 public enum CourseItemSource

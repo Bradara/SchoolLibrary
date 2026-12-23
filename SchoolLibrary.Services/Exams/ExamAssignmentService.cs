@@ -170,7 +170,7 @@ public class ExamAssignmentService : IExamAssignmentService
         }
 
         var validation = Validate(input.TimeLimitMinutes, input.MaxLeaves)
-                         ?? await ValidateGradingAsync(input.GradingMethod, input.GradeScaleId, scaleOwnerId);
+                         ?? await GradingChoice.ValidateAsync(_context, input.GradingMethod, input.GradeScaleId, scaleOwnerId);
         return validation == null ? null : ServiceResult<ExamAssignment>.Failure(ServiceError.Invalid, validation);
     }
 
@@ -178,7 +178,7 @@ public class ExamAssignmentService : IExamAssignmentService
     private async Task<ExamAssignment> NewExamAsync(Quiz quiz, ExamAssignmentInput input) => new()
     {
         GradingMethod = input.GradingMethod,
-        GradeScaleId = ScaleToStore(input.GradingMethod, input.GradeScaleId),
+        GradeScaleId = GradingChoice.ScaleToStore(input.GradingMethod, input.GradeScaleId),
         QuizId = quiz.Id,
         Code = await QuizCode.GenerateUniqueAsync(_context, QuizService.CodeLength),
         TimeLimitMinutes = input.TimeLimitMinutes,
@@ -199,7 +199,7 @@ public class ExamAssignmentService : IExamAssignmentService
         }
 
         var validation = Validate(input.TimeLimitMinutes, input.MaxLeaves)
-                         ?? await ValidateGradingAsync(input.GradingMethod, input.GradeScaleId, exam!.ScaleOwnerId);
+                         ?? await GradingChoice.ValidateAsync(_context, input.GradingMethod, input.GradeScaleId, exam!.ScaleOwnerId);
         if (validation != null)
         {
             return ServiceResult<ExamAssignment>.Failure(ServiceError.Invalid, validation);
@@ -207,7 +207,7 @@ public class ExamAssignmentService : IExamAssignmentService
 
         // The grades are computed when shown, so a new method or scale applies to the attempts already made
         exam!.GradingMethod = input.GradingMethod;
-        exam.GradeScaleId = ScaleToStore(input.GradingMethod, input.GradeScaleId);
+        exam.GradeScaleId = GradingChoice.ScaleToStore(input.GradingMethod, input.GradeScaleId);
         exam.TimeLimitMinutes = input.TimeLimitMinutes;
         exam.MaxLeaves = input.MaxLeaves;
         exam.CodeHints = input.CodeHints;
@@ -349,29 +349,6 @@ public class ExamAssignmentService : IExamAssignmentService
             .ThenBy(a => a.StudentNumber)
             .ThenBy(a => a.StudentName)
             .ThenBy(a => a.Id);
-
-    // A known method, and a scale (when one is picked) of the exam's teacher, so an exam's grades stay theirs
-    private async Task<string?> ValidateGradingAsync(GradingMethod method, int? scaleId, string? scaleOwnerId)
-    {
-        if (!Enum.IsDefined(method))
-        {
-            return "Изберете начин на оценяване.";
-        }
-
-        if (method != GradingMethod.Thresholds || scaleId == null)
-        {
-            return null;
-        }
-
-        var scale = await _context.GradeScales.AsNoTracking().FirstOrDefaultAsync(s => s.Id == scaleId);
-        return scale != null && scale.OwnerId == scaleOwnerId
-            ? null
-            : "Изберете една от скалите на учителя на изпита.";
-    }
-
-    // A formula uses no scale
-    private static int? ScaleToStore(GradingMethod method, int? scaleId)
-        => method == GradingMethod.Thresholds ? scaleId : null;
 
     private async Task<(ExamAssignment? Exam, ServiceResult<ExamAssignment>? Failure)> FindManageableAsync(int id, string userId, bool isAdministrator)
     {

@@ -41,7 +41,7 @@
                 <div>
                     <strong>@scale.Name</strong>
                     <span class="badge text-bg-light border ms-1" title="Изпити с тази скала">
-                        @(item.ExamCount == 1 ? "1 изпит" : $"{item.ExamCount} изпита")
+                        @item.UsageText
                     </span>
                     <div class="small text-body-secondary"><partial name="_GradeScaleThresholds" model="grading" /></div>
                 </div>
@@ -49,7 +49,7 @@
                     <a asp-action="Edit" asp-route-id="@scale.Id" class="btn btn-sm btn-outline-secondary" aria-label="Редактирай @scale.Name">
                         <i class="bi bi-pencil"></i> Редактирай
                     </a>
-                    @if (item.ExamCount == 0)
+                    @if (!item.IsUsed)
                     {
                         <form method="post" asp-action="Delete" asp-route-id="@scale.Id" class="d-inline"
                               onsubmit="return confirm('Да изтрия ли скалата?');">

@@ -30,7 +30,15 @@ public class GradeScaleService : IGradeScaleService
             .Select(g => new { ScaleId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.ScaleId, g => g.Count);
 
-        return scales.Select(s => new GradeScaleListItem(s, counts.GetValueOrDefault(s.Id))).ToList();
+        var assignments = await _context.Assignments
+            .Where(a => a.GradeScaleId != null && ids.Contains(a.GradeScaleId.Value))
+            .GroupBy(a => a.GradeScaleId!.Value)
+            .Select(g => new { ScaleId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.ScaleId, g => g.Count);
+
+        return scales
+            .Select(s => new GradeScaleListItem(s, counts.GetValueOrDefault(s.Id), assignments.GetValueOrDefault(s.Id)))
+            .ToList();
     }
 
     public async Task<ServiceResult<GradeScale>> GetAsync(int id, string userId, bool isAdministrator)
@@ -88,11 +96,11 @@ public class GradeScaleService : IGradeScaleService
         }
 
         var used = await _context.ExamAssignments.CountAsync(e => e.GradeScaleId == id);
-        if (used > 0)
+        var usedByAssignments = await _context.Assignments.CountAsync(a => a.GradeScaleId == id);
+        if (used + usedByAssignments > 0)
         {
-            var exams = used == 1 ? "1 изпит" : $"{used} изпита";
             return ServiceResult<GradeScale>.Failure(ServiceError.Conflict,
-                $"Скалата се използва от {exams}. Изберете друга скала за тях и опитайте отново.");
+                $"Скалата се използва от {GradeScaleListItem.Usage(used, usedByAssignments)}. Изберете друга скала за тях и опитайте отново.");
         }
 
         _context.GradeScales.Remove(scale!);
