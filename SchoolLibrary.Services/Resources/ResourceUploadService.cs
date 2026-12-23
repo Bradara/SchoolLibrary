@@ -5,6 +5,7 @@ using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Storage;
 
 namespace SchoolLibrary.Services.Resources;
@@ -135,6 +136,19 @@ public class ResourceUploadService : IResourceUploadService
         ResourceInput input, UploadedFile file, string? ownerId, UploadedFile? pdfCover = null,
         CancellationToken cancellationToken = default)
     {
+        // Made in a course: the creator must edit the course's content (checked before anything else is said)
+        CourseTopic? topic = null;
+        if (input.CourseTopicId is int topicId)
+        {
+            var found = await CoursePlacement.FindTopicAsync(_context, topicId, ownerId, cancellationToken);
+            if (!found.Succeeded)
+            {
+                return ServiceResult<Resource>.Failure(found.Error, found.Message!);
+            }
+
+            topic = found.Value;
+        }
+
         var (bytes, type, fileError) = await CheckFileAsync(file, cancellationToken);
         if (fileError != null)
         {
@@ -217,6 +231,11 @@ public class ResourceUploadService : IResourceUploadService
             foreach (var grade in grades)
             {
                 resource.GradeLevels.Add(grade);
+            }
+
+            if (topic != null)
+            {
+                await CoursePlacement.PlaceAsync(_context, topic, resource, cancellationToken);
             }
 
             _context.Resources.Add(resource);

@@ -9,9 +9,17 @@
 <div class="row">
     <div class="col-lg-7">
         <form method="post" asp-action="Create">
+            <partial name="_CoursePlacementNotice" model="Model.Placement" />
             <partial name="_QuizForm" model="Model" />
             <button type="submit" class="btn btn-primary">Създай</button>
-            <a asp-action="Index" class="btn btn-link">Отказ</a>
+            @if (Model.Placement is { } placement)
+            {
+                <a asp-controller="Courses" asp-action="Details" asp-route-id="@placement.CourseId" asp-fragment="topic-@placement.TopicId" class="btn btn-link">Отказ</a>
+            }
+            else
+            {
+                <a asp-action="Index" class="btn btn-link">Отказ</a>
+            }
         </form>
     </div>
 </div>

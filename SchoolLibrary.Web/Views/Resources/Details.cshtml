@@ -15,6 +15,12 @@
             <li class="breadcrumb-item"><a asp-action="Index" asp-route-kind="@ResourceKind.Lesson">@ResourceKind.Lesson.SectionTitle()</a></li>
             <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@inLesson.Path.LessonId">@inLesson.Path.LessonTitle</a></li>
         }
+        else if (Model.Resource.Course is { } course)
+        {
+            @* A course's own material: it is not in the catalog, the way back is the course *@
+            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id">@course.Title</a></li>
+        }
         else
         {
             <li class="breadcrumb-item"><a asp-action="Index" asp-route-kind="@Model.Resource.Kind">@Model.Resource.Kind.SectionTitle()</a></li>
@@ -357,7 +363,11 @@ else
     </div>
     <div>Публикувал: <strong>@Model.Resource.PublisherName()</strong></div>
     <div>Дата: @Model.Resource.CreatedOn.ToString("dd.MM.yyyy HH:mm")</div>
-    @if (Model.CanChangeAudience || isAdministrator)
+    @if (Model.Resource.Course is { } ownerCourse)
+    {
+        <div>В курса: <a asp-controller="Courses" asp-action="Details" asp-route-id="@ownerCourse.Id">@ownerCourse.Title</a></div>
+    }
+    else if (Model.CanChangeAudience || isAdministrator)
     {
         <div>
             Видимост:

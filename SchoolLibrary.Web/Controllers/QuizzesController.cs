@@ -6,6 +6,7 @@ using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Extensions;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Resources;
@@ -77,7 +78,7 @@ namespace SchoolLibrary.Controllers
             }
 
             var seed = PracticeSeedCookie.Read(Request, id) ?? Random.Shared.Next();
-            var result = await _quizzes.GetPracticeSetAsync(id, seed);
+            var result = await _quizzes.GetPracticeSetAsync(id, seed, ResourceViewer.For(User));
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
@@ -125,7 +126,7 @@ namespace SchoolLibrary.Controllers
                 return RedirectToAction(nameof(Solve), new { id, lesson });
             }
 
-            var result = await _quizzes.GradePracticeAsync(id, questionIds ?? new List<int>(), submitted, wrongChecks);
+            var result = await _quizzes.GradePracticeAsync(id, questionIds ?? new List<int>(), submitted, wrongChecks, ResourceViewer.For(User));
             if (result.Error == ServiceError.NotFound)
             {
                 return NotFound();
@@ -235,7 +236,7 @@ namespace SchoolLibrary.Controllers
         [EnableRateLimiting(RateLimits.CodeRun)]
         public async Task<IActionResult> CheckCode(int id, int questionId, string? code, [FromServices] ICodeCheckService checks,
             string? language = null)
-            => CheckResponse(await checks.CheckPracticeAsync(id, questionId, code, language));
+            => CheckResponse(await checks.CheckPracticeAsync(id, questionId, code, language, ResourceViewer.For(User)));
 
         // POST: Quizzes/CheckExamCode/{token} — "Провери" during an exam (fetch); the check is stored and counted
         [HttpPost]
@@ -349,12 +350,60 @@ namespace SchoolLibrary.Controllers
             return RedirectToAction(nameof(Take), new { token = result.Value!.Token });
         }
 
+        // GET: Quizzes/CourseExam/5 — a course exam before starting: the student is signed in, so there is no code,
+        // name or number to type. The course's teachers are sent to the exam's page instead
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> CourseExam(int id, [FromServices] ICourseExamService exams)
+        {
+            var result = await exams.GetEntryAsync(id, CurrentUserId!);
+            if (result.Error == ServiceError.NotFound)
+            {
+                return NotFound();
+            }
+
+            if (result.Error == ServiceError.Forbidden)
+            {
+                return result.Message == CourseExamService.ForTeachersMessage
+                    ? RedirectToAction("Details", "Exams", new { id })
+                    : Forbid();
+            }
+
+            return View(result.Value!);
+        }
+
+        // POST: Quizzes/StartCourseExam/5 — start the student's attempt (or go on with it, from any device)
+        [Authorize]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> StartCourseExam(int id, [FromServices] ICourseExamService exams)
+        {
+            var result = await exams.StartAsync(id, CurrentUserId!);
+            if (result.Error == ServiceError.NotFound)
+            {
+                return NotFound();
+            }
+
+            if (result.Error == ServiceError.Forbidden)
+            {
+                return Forbid();
+            }
+
+            if (!result.Succeeded)
+            {
+                TempData["ErrorMessage"] = result.Message;
+                return RedirectToAction(nameof(CourseExam), new { id });
+            }
+
+            return RedirectToAction(nameof(Take), new { token = result.Value!.Token });
+        }
+
         // GET: Quizzes/Take/{token} — answer the exam
         [HttpGet]
         public async Task<IActionResult> Take(Guid token)
         {
             var attempt = await _quizzes.GetExamAttemptAsync(token);
-            if (attempt == null)
+            if (attempt == null || !IsOwnAttempt(attempt))
             {
                 return NotFound();
             }
@@ -445,6 +494,10 @@ namespace SchoolLibrary.Controllers
             }
 
             var attempt = await _quizzes.GetExamAttemptAsync(token);
+            if (attempt != null && !IsOwnAttempt(attempt))
+            {
+                return NotFound();
+            }
 
             // Submitted by force after too many leaves: a notice instead of the answers (the score and
             // grade only once the result is visible)
@@ -453,7 +506,7 @@ namespace SchoolLibrary.Controllers
                 return View("ExamForced", new ExamForcedViewModel
                 {
                     Title = attempt.Quiz.Title,
-                    ClassName = attempt.ExamAssignment?.SchoolClass?.Name,
+                    ClassName = attempt.ExamAssignment?.TargetName,
                     StudentName = attempt.StudentName,
                     SubmittedOn = attempt.SubmittedOn,
                     Result = result.Succeeded ? result.Value : null
@@ -466,7 +519,7 @@ namespace SchoolLibrary.Controllers
                 return View("ExamPending", new ExamPendingViewModel
                 {
                     Title = attempt?.Quiz.Title ?? string.Empty,
-                    ClassName = attempt?.ExamAssignment?.SchoolClass?.Name,
+                    ClassName = attempt?.ExamAssignment?.TargetName,
                     StudentName = attempt?.StudentName ?? string.Empty,
                     SubmittedOn = attempt?.SubmittedOn
                 });
@@ -485,6 +538,9 @@ namespace SchoolLibrary.Controllers
                 SubmittedOn = attempt?.SubmittedOn
             });
         }
+
+        // A course exam's attempt is the signed-in student's own: its link opens nothing for anyone else
+        private bool IsOwnAttempt(QuizAttempt attempt) => attempt.UserId == null || attempt.UserId == CurrentUserId;
 
         // Seconds left for a timed exam; null when the exam has no time limit
         private static int? RemainingSeconds(QuizAttempt attempt)

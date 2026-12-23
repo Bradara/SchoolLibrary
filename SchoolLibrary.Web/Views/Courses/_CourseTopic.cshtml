@@ -171,8 +171,24 @@
 
         @if (edits)
         {
-            <a asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id"
-               class="btn btn-sm btn-outline-primary mt-3"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави в темата</a>
+<div class="d-flex flex-wrap gap-2 mt-3">
+                <a asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id"
+                   class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави в темата</a>
+                @* Made in the course: not in the catalog, seen by those who see the course *@
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-pencil-square" aria-hidden="true"></i> Създай в курса
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" asp-controller="Resources" asp-action="Create" asp-route-kind="Lesson" asp-route-topic="@topic.Id"><i class="bi bi-mortarboard" aria-hidden="true"></i> Урок</a></li>
+                        <li><a class="dropdown-item" asp-controller="Resources" asp-action="Write" asp-route-topic="@topic.Id"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i> Документ</a></li>
+                        <li><a class="dropdown-item" asp-controller="Resources" asp-action="Upload" asp-route-topic="@topic.Id"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> Качен материал</a></li>
+                        <li><a class="dropdown-item" asp-controller="Resources" asp-action="Create" asp-route-kind="External" asp-route-topic="@topic.Id"><i class="bi bi-link-45deg" aria-hidden="true"></i> Връзка към ресурс</a></li>
+                        <li><a class="dropdown-item" asp-controller="QuizManagement" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-card-checklist" aria-hidden="true"></i> Упражнение</a></li>
+                        <li><a class="dropdown-item" asp-controller="Exams" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-mortarboard" aria-hidden="true"></i> Изпит</a></li>
+                    </ul>
+                </div>
+            </div>
         }
     </div>
 </section>

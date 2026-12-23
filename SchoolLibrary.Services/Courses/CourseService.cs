@@ -4,9 +4,12 @@ using SchoolLibrary.Data.Common;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Lessons;
+using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Reading;
 using SchoolLibrary.Services.Resources;
+using SchoolLibrary.Services.Storage;
 
 namespace SchoolLibrary.Services.Courses;
 
@@ -25,9 +28,12 @@ public class CourseService : ICourseService
 
     private readonly ApplicationDbContext _context;
 
-    public CourseService(ApplicationDbContext context)
+    private readonly IFileStorage? _storage;
+
+    public CourseService(ApplicationDbContext context, IFileStorage? storage = null)
     {
         _context = context;
+        _storage = storage;
     }
 
     // ---------- Reading ----------
@@ -179,9 +185,15 @@ public class CourseService : ICourseService
                 return null;
             }
 
+            // Another course's exam is never shown here (it could only have been added before it moved)
+            if (exam.CourseId != null && exam.CourseId != course.Id)
+            {
+                return seesHidden ? Unavailable(item, CourseItemKind.Exam, exam.Id) : null;
+            }
+
             return new CourseItemView(item.Id, CourseItemKind.Exam, exam.Id, exam.Quiz.Title,
                 LessonStepLooks.ExamIcon, LessonStepLooks.ExamLabel, item.Note, item.IsHidden,
-                IsClosed: !exam.IsOpen, ClassName: exam.SchoolClass?.Name);
+                IsClosed: !exam.IsOpen, ClassName: exam.SchoolClass?.Name, IsCourseExam: exam.IsCourseExam);
         }
 
         return null;
@@ -296,22 +308,21 @@ public class CourseService : ICourseService
             case CourseItemSource.Exams:
             {
                 var query = _context.ExamAssignments.AsNoTracking()
-                    .Where(e => userId != null && e.SchoolClass.OwnerId == userId);
+                    .PlaceableBy(userId, courseId);
                 if (term.Length > 0)
                 {
-                    query = query.Where(e => e.Quiz.Title.ToLower().Contains(term) || e.SchoolClass.Name.ToLower().Contains(term));
+                    query = query.Matching(term);
                 }
 
                 total = await query.CountAsync();
                 var exams = await query
                     .Include(e => e.Quiz)
-                    .Include(e => e.SchoolClass)
                     .OrderByDescending(e => e.CreatedOn).ThenByDescending(e => e.Id)
                     .Skip((page - 1) * CandidatePageSize).Take(CandidatePageSize)
                     .ToListAsync();
                 var addedIds = added.Where(a => a.ExamAssignmentId != null).Select(a => a.ExamAssignmentId!.Value).ToHashSet();
                 items = exams.Select(e => new CourseItemCandidate(CourseItemKind.Exam, e.Id, e.Quiz.Title,
-                    $"{e.SchoolClass.Name} · {(e.IsOpen ? "отворен" : "затворен")}",
+                    $"{(e.IsCourseExam ? "Изпит в курса" : e.TargetName)} · {(e.IsOpen ? "отворен" : "затворен")}",
                     LessonStepLooks.ExamIcon, addedIds.Contains(e.Id))).ToList();
                 break;
             }
@@ -408,15 +419,23 @@ public class CourseService : ICourseService
             return loaded;
         }
 
-        // The course's own content (and its files) is deleted by the services that know how; until then the
-        // course stays (the database refuses as well)
-        var ownContent = await _context.Resources.CountAsync(r => r.CourseId == courseId)
-            + await _context.Quizzes.CountAsync(q => q.CourseId == courseId);
-        if (ownContent > 0)
+        // Students' exam answers are records the teacher keeps: such a course is archived instead
+        if (await HasAttemptsAsync(courseId))
         {
-            return ServiceResult.Failure(ServiceError.Conflict,
-                $"Курсът има собствени материали и упражнения ({ownContent}). Изтрийте ги първо или архивирайте курса.");
+            return ServiceResult.Failure(ServiceError.Conflict, HasAttemptsMessage);
         }
+
+        // The stored files go after the rows: an uploaded file and its cover, the pictures of the practices' questions
+        var files = await _context.ResourceFiles
+            .Where(f => f.Resource.CourseId == courseId)
+            .Select(f => new { f.StorageKey, f.CoverKey })
+            .ToListAsync();
+        var imageKeys = await QuestionImageFiles.RemoveRowsAsync(_context,
+            _context.QuestionImages.Where(i => i.Question.Quiz != null && i.Question.Quiz.CourseId == courseId));
+
+        _context.ExamAssignments.RemoveRange(await _context.ExamAssignments.Where(e => e.CourseId == courseId).ToListAsync());
+        _context.Quizzes.RemoveRange(await _context.Quizzes.Where(q => q.CourseId == courseId).ToListAsync());
+        _context.Resources.RemoveRange(await _context.Resources.Where(r => r.CourseId == courseId).ToListAsync());
 
         var course = await _context.Courses
             .Include(c => c.Topics).ThenInclude(t => t.Items)
@@ -426,8 +445,58 @@ public class CourseService : ICourseService
             .FirstAsync(c => c.Id == courseId);
         _context.Courses.Remove(course);
         await _context.SaveChangesAsync();
+
+        if (_storage != null)
+        {
+            foreach (var file in files)
+            {
+                await _storage.DeleteAsync(file.StorageKey);
+                if (file.CoverKey != null)
+                {
+                    await _storage.DeleteAsync(file.CoverKey);
+                }
+            }
+
+            await QuestionImageFiles.DeleteUnusedAsync(_context, _storage, imageKeys);
+        }
+
         return ServiceResult.Success();
     }
+
+    public async Task<ServiceResult<CourseTopicPlacement>> GetPlacementAsync(int topicId, ResourceViewer viewer)
+    {
+        var found = await CoursePlacement.FindTopicAsync(_context, topicId, viewer.UserId);
+        if (!found.Succeeded)
+        {
+            return ServiceResult<CourseTopicPlacement>.Failure(found.Error, found.Message!);
+        }
+
+        var topic = found.Value!;
+        return ServiceResult<CourseTopicPlacement>.Success(
+            new CourseTopicPlacement(topic.CourseId, topic.Course.Title, topic.Id, topic.Title, topic.Course.OwnerId));
+    }
+
+    public async Task<ServiceResult<CourseOwnContent>> GetOwnContentAsync(int courseId, ResourceViewer viewer)
+    {
+        var loaded = await LoadCourseAsync(courseId, viewer, CourseRights.CanManage, allowArchived: true);
+        if (!loaded.Succeeded)
+        {
+            return ServiceResult<CourseOwnContent>.Failure(loaded.Error, loaded.Message!);
+        }
+
+        return ServiceResult<CourseOwnContent>.Success(new CourseOwnContent(
+            await _context.Resources.CountAsync(r => r.CourseId == courseId),
+            await _context.Quizzes.CountAsync(q => q.CourseId == courseId),
+            await HasAttemptsAsync(courseId)));
+    }
+
+    private const string HasAttemptsMessage =
+        "В курса има изпити с решения на ученици. Курсът може само да се архивира.";
+
+    // Exam attempts on the course's own practices (given to a class) or on its exams
+    private Task<bool> HasAttemptsAsync(int courseId) =>
+        _context.QuizAttempts.AnyAsync(a => a.Quiz.CourseId == courseId
+            || (a.ExamAssignment != null && a.ExamAssignment.CourseId == courseId));
 
     // Copies the checked input into the course; returns the error to show, or null
     private async Task<string?> ApplyAsync(Course course, CourseInput input)
@@ -696,7 +765,8 @@ public class CourseService : ICourseService
                 && (q.CourseId == courseId || (q.CourseId == null && userId != null && q.OwnerId == userId)))
             .CountAsync();
         var allowedExams = await _context.ExamAssignments
-            .Where(e => examIds.Contains(e.Id) && userId != null && e.SchoolClass.OwnerId == userId)
+            .Where(e => examIds.Contains(e.Id))
+            .PlaceableBy(userId, courseId)
             .CountAsync();
 
         if (allowedResources != resourceIds.Count || allowedQuizzes != quizIds.Count || allowedExams != examIds.Count)

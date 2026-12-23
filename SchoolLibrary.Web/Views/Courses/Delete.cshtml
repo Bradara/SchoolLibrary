@@ -1,18 +1,37 @@
-@model SchoolLibrary.Services.Courses.CourseView
+@model SchoolLibrary.ViewModels.CourseDeleteViewModel
 @{
     ViewData["Title"] = "Изтриване на курс";
-    var items = Model.Topics.Sum(t => t.Items.Count);
+    var course = Model.Course;
+    var own = Model.Own;
+    var items = course.Topics.Sum(t => t.Items.Count);
 }
 
 <h1 class="h3 mb-3">Изтриване на курс</h1>
 
-<div class="alert alert-danger">
-    <p class="mb-2">Сигурни ли сте, че искате да изтриете курса <strong>„@Model.Title“</strong>?</p>
-    <p class="mb-0">Изтриват се темите (@Model.Topics.Count) и връзките към съдържанието (@items), а участниците излизат от курса.
-        Материалите и упражненията от каталога остават. Ако курсът трябва само да спре, по-добре го архивирайте.</p>
-</div>
+@if (own.HasAttempts)
+{
+    <div class="alert alert-warning">
+        <p class="mb-2">Курсът <strong>„@course.Title“</strong> не може да бъде изтрит: упражнения от него са давани като изпит и имат решения на ученици.</p>
+        <p class="mb-0">Архивирайте курса — той остава само за четене, а решенията се запазват.</p>
+    </div>
+    <a asp-action="Details" asp-route-id="@course.Id" class="btn btn-secondary">Обратно към курса</a>
+}
+else
+{
+    <div class="alert alert-danger">
+        <p class="mb-2">Сигурни ли сте, че искате да изтриете курса <strong>„@course.Title“</strong>?</p>
+        <ul class="mb-2">
+            <li>Темите (@course.Topics.Count) и връзките към съдържанието (@items); участниците излизат от курса.</li>
+            @if (own.Resources > 0 || own.Quizzes > 0)
+            {
+                <li><strong>Създаденото в курса се изтрива завинаги:</strong> материали — @own.Resources, упражнения — @own.Quizzes (с файловете, коментарите и решенията на упражненията).</li>
+            }
+        </ul>
+        <p class="mb-0">Материалите и упражненията от каталога остават. Ако курсът трябва само да спре, по-добре го архивирайте.</p>
+    </div>
 
-<form method="post" asp-action="Delete" asp-route-id="@Model.Id">
-    <button type="submit" class="btn btn-danger">Изтрий курса</button>
-    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-link">Отказ</a>
-</form>
+    <form method="post" asp-action="Delete" asp-route-id="@course.Id">
+        <button type="submit" class="btn btn-danger">Изтрий курса</button>
+        <a asp-action="Details" asp-route-id="@course.Id" class="btn btn-link">Отказ</a>
+    </form>
+}

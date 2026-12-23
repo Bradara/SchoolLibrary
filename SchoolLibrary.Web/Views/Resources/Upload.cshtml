@@ -16,16 +16,17 @@
         <form asp-action="Upload" enctype="multipart/form-data" data-epub-metadata
               data-pdfjs-base="@Url.Content("~/lib/pdfjs/")">
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <partial name="_CoursePlacementNotice" model="Model.Placement" />
 
             @* The same kind list as on the add resource form; a link kind opens that form. It has no name, so it
                is not sent with the upload *@
             <div class="form-group mb-3">
                 <label for="ResourceKindChoice" class="control-label">Вид</label>
                 <select id="ResourceKindChoice" class="form-select" data-navigate-select>
-                    <option data-href="@Url.Action("Create", new { kind = ResourceKind.Lesson })">Урок — авторски материал</option>
-                    <option data-href="@Url.Action("Create", new { kind = ResourceKind.External })">Свободен ресурс — материал от мрежата</option>
+                    <option data-href="@Url.Action("Create", new { kind = ResourceKind.Lesson, topic = Model.CourseTopicId })">Урок — авторски материал</option>
+                    <option data-href="@Url.Action("Create", new { kind = ResourceKind.External, topic = Model.CourseTopicId })">Свободен ресурс — материал от мрежата</option>
                     <option selected>Качен материал — файл (PDF, EPUB, Markdown)</option>
-                    <option data-href="@Url.Action("Write")">Документ — писане в сайта (с формули и графики)</option>
+                    <option data-href="@Url.Action("Write", new { topic = Model.CourseTopicId })">Документ — писане в сайта (с формули и графики)</option>
                 </select>
             </div>
 
@@ -65,7 +66,14 @@
 
             <div class="form-group mt-4">
                 <input type="submit" value="Качи" class="btn btn-primary" />
-                <a asp-action="Index" class="btn btn-secondary">Отказ</a>
+                @if (Model.Placement is { } placement)
+                {
+                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@placement.CourseId" asp-fragment="topic-@placement.TopicId" class="btn btn-secondary">Отказ</a>
+                }
+                else
+                {
+                    <a asp-action="Index" class="btn btn-secondary">Отказ</a>
+                }
             </div>
         </form>
     </div>

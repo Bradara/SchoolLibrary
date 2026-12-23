@@ -249,7 +249,7 @@ namespace SchoolLibrary.Data
             builder.Entity<LessonItem>(item =>
             {
                 item.HasOne(i => i.Lesson)
-                    .WithMany()
+                    .WithMany(r => r.Steps)
                     .HasForeignKey(i => i.LessonId)
                     .OnDelete(DeleteBehavior.Cascade);
                 item.HasOne(i => i.Resource)
@@ -618,6 +618,23 @@ namespace SchoolLibrary.Data
                 .HasForeignKey(e => e.SchoolClassId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // A course exam goes with its course (the service refuses to delete a course whose exams have attempts)
+            builder.Entity<ExamAssignment>()
+                .HasOne(e => e.Course)
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // An exam is for a class or for a course, never both or neither
+            builder.Entity<ExamAssignment>()
+                .ToTable(t => t.HasCheckConstraint("CK_ExamAssignments_Target",
+                    "(CASE WHEN \"SchoolClassId\" IS NULL THEN 0 ELSE 1 END"
+                    + " + CASE WHEN \"CourseId\" IS NULL THEN 0 ELSE 1 END) = 1"));
+
+            // Who an exam is for is always shown with it (its name, and the teacher whose scales it uses)
+            builder.Entity<ExamAssignment>().Navigation(e => e.SchoolClass).AutoInclude();
+            builder.Entity<ExamAssignment>().Navigation(e => e.Course).AutoInclude();
+
             builder.Entity<ExamAssignment>()
                 .HasOne(e => e.Quiz)
                 .WithMany()
@@ -678,6 +695,17 @@ namespace SchoolLibrary.Data
             builder.Entity<QuizAttempt>()
                 .HasIndex(a => new { a.ExamAssignmentId, a.StudentNumber })
                 .IsUnique();
+
+            // One attempt per student in a course exam; the attempts go with the deleted profile
+            builder.Entity<QuizAttempt>()
+                .HasIndex(a => new { a.ExamAssignmentId, a.UserId })
+                .IsUnique();
+
+            builder.Entity<QuizAttempt>()
+                .HasOne(a => a.User)
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             ConfigureCourses(builder);
         }

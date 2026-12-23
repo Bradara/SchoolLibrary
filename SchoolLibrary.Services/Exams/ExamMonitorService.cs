@@ -21,7 +21,6 @@ public class ExamMonitorService : IExamMonitorService
     public async Task<ServiceResult<ExamMonitor>> GetMonitorAsync(int examId, string userId, bool isAdministrator)
     {
         var exam = await _context.ExamAssignments.AsNoTracking()
-            .Include(e => e.SchoolClass)
             .Include(e => e.Quiz)
             .FirstOrDefaultAsync(e => e.Id == examId);
         if (exam == null)
@@ -29,17 +28,14 @@ public class ExamMonitorService : IExamMonitorService
             return ServiceResult<ExamMonitor>.Failure(ServiceError.NotFound, "Изпитът не е намерен.");
         }
 
-        if (!ExamPermissions.CanManage(exam.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, exam, userId, isAdministrator))
         {
             return ServiceResult<ExamMonitor>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
 
         // Only what the list needs: the question texts and options stay in the database
-        var rows = await _context.QuizAttempts.AsNoTracking()
-            .Where(a => a.ExamAssignmentId == examId && a.SubmittedOn == null)
-            .OrderBy(a => a.StudentNumber!.Length)
-            .ThenBy(a => a.StudentNumber)
-            .ThenBy(a => a.Id)
+        var rows = await ExamAssignmentService.ByStudent(_context.QuizAttempts.AsNoTracking()
+            .Where(a => a.ExamAssignmentId == examId && a.SubmittedOn == null))
             .Select(a => new
             {
                 a.Id,
@@ -71,13 +67,12 @@ public class ExamMonitorService : IExamMonitorService
     {
         var attempt = await _context.QuizAttempts.AsNoTracking()
             .Include(a => a.Quiz)
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .Include(a => a.Questions.OrderBy(x => x.Order))
                 .ThenInclude(aq => aq.Question)
                     .ThenInclude(q => q.Options.OrderBy(o => o.Order))
             .FirstOrDefaultAsync(a => a.Id == attemptId);
-        var denied = Check(attempt, userId, isAdministrator);
+        var denied = await CheckAsync(attempt, userId, isAdministrator);
         if (denied != null)
         {
             return ServiceResult<LiveAttemptView>.Failure(denied.Value.Error, denied.Value.Message);
@@ -101,10 +96,9 @@ public class ExamMonitorService : IExamMonitorService
     public async Task<ServiceResult<QuizResult>> SubmitAttemptAsync(int attemptId, string userId, bool isAdministrator)
     {
         var attempt = await _context.QuizAttempts.AsNoTracking()
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .FirstOrDefaultAsync(a => a.Id == attemptId);
-        var denied = Check(attempt, userId, isAdministrator);
+        var denied = await CheckAsync(attempt, userId, isAdministrator);
         if (denied != null)
         {
             return ServiceResult<QuizResult>.Failure(denied.Value.Error, denied.Value.Message);
@@ -116,13 +110,19 @@ public class ExamMonitorService : IExamMonitorService
     public async Task<ServiceResult> AllowResumeAsync(int attemptId, string userId, bool isAdministrator)
     {
         var attempt = await _context.QuizAttempts
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .FirstOrDefaultAsync(a => a.Id == attemptId);
-        var denied = Check(attempt, userId, isAdministrator);
+        var denied = await CheckAsync(attempt, userId, isAdministrator);
         if (denied != null)
         {
             return ServiceResult.Failure(denied.Value.Error, denied.Value.Message);
+        }
+
+        // A course student is signed in and goes on from any device with their profile
+        if (attempt!.ExamAssignment!.IsCourseExam)
+        {
+            return ServiceResult.Failure(ServiceError.Invalid,
+                "В изпит от курс ученикът продължава от всяко устройство, щом влезе в профила си.");
         }
 
         attempt!.ResumeAllowed = true;
@@ -133,14 +133,13 @@ public class ExamMonitorService : IExamMonitorService
     public async Task<ServiceResult<int>> SubmitAllAsync(int examId, string userId, bool isAdministrator)
     {
         var exam = await _context.ExamAssignments.AsNoTracking()
-            .Include(e => e.SchoolClass)
             .FirstOrDefaultAsync(e => e.Id == examId);
         if (exam == null)
         {
             return ServiceResult<int>.Failure(ServiceError.NotFound, "Изпитът не е намерен.");
         }
 
-        if (!ExamPermissions.CanManage(exam.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, exam, userId, isAdministrator))
         {
             return ServiceResult<int>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
@@ -163,14 +162,14 @@ public class ExamMonitorService : IExamMonitorService
     }
 
     // Not found, not the teacher's, or already handed in; null when the teacher may act on the unfinished attempt
-    private static (ServiceError Error, string Message)? Check(QuizAttempt? attempt, string userId, bool isAdministrator)
+    private async Task<(ServiceError Error, string Message)?> CheckAsync(QuizAttempt? attempt, string userId, bool isAdministrator)
     {
         if (attempt?.ExamAssignment == null)
         {
             return (ServiceError.NotFound, "Опитът не е намерен.");
         }
 
-        if (!ExamPermissions.CanManage(attempt.ExamAssignment.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, attempt.ExamAssignment, userId, isAdministrator))
         {
             return (ServiceError.Forbidden, "Нямате права за това действие.");
         }

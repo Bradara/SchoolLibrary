@@ -9,6 +9,13 @@ namespace SchoolLibrary.ViewModels;
 /// <summary>The new/edit quiz form: title, description, mode and (for an exam) the time limit.</summary>
 public class QuizFormViewModel
 {
+    /// <summary>Only when creating: the course topic the practice is made in (checked again by the service).</summary>
+    public int? CourseTopicId { get; set; }
+
+    /// <summary>The course and topic for the notice on the form, filled by the controller (not posted back).</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public SchoolLibrary.Services.Courses.CourseTopicPlacement? Placement { get; set; }
+
     [Required(ErrorMessage = "Въведете заглавие")]
     [StringLength(200, ErrorMessage = "Заглавието е най-много 200 символа")]
     [Display(Name = "Заглавие")]

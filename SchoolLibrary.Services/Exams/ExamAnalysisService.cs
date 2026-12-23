@@ -25,7 +25,6 @@ public class ExamAnalysisService : IExamAnalysisService
     public async Task<ServiceResult<ExamAnalysis>> GetAsync(int examId, string userId, bool isAdministrator)
     {
         var exam = await _context.ExamAssignments.AsNoTracking()
-            .Include(e => e.SchoolClass)
             .Include(e => e.Quiz)
             .FirstOrDefaultAsync(e => e.Id == examId);
         if (exam == null)
@@ -33,17 +32,14 @@ public class ExamAnalysisService : IExamAnalysisService
             return ServiceResult<ExamAnalysis>.Failure(ServiceError.NotFound, "Изпитът не е намерен.");
         }
 
-        if (!ExamPermissions.CanManage(exam.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, exam, userId, isAdministrator))
         {
             return ServiceResult<ExamAnalysis>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
 
         var unfinished = await _context.QuizAttempts.CountAsync(a => a.ExamAssignmentId == examId && a.SubmittedOn == null);
-        var attempts = await _context.QuizAttempts.AsNoTracking()
-            .Where(a => a.ExamAssignmentId == examId && a.SubmittedOn != null)
-            .OrderBy(a => a.StudentNumber!.Length)
-            .ThenBy(a => a.StudentNumber)
-            .ThenBy(a => a.Id)
+        var attempts = await ExamAssignmentService.ByStudent(_context.QuizAttempts.AsNoTracking()
+            .Where(a => a.ExamAssignmentId == examId && a.SubmittedOn != null))
             .Select(a => new { a.Id, a.StudentName, a.StudentNumber })
             .ToListAsync();
 

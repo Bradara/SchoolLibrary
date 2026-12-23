@@ -115,9 +115,9 @@ public class QuizManagementControllerTests
     // ---------- Create ----------
 
     [Fact]
-    public void Create_Get_ShowsAnEmptyForm()
+    public async Task Create_Get_ShowsAnEmptyForm()
     {
-        Assert.IsType<QuizFormViewModel>(Assert.IsType<ViewResult>(Controller("t1", Roles.Teacher).Create()).Model);
+        Assert.IsType<QuizFormViewModel>(Assert.IsType<ViewResult>(await Controller("t1", Roles.Teacher).Create()).Model);
     }
 
     [Fact]

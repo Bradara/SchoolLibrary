@@ -5,6 +5,8 @@ using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.Resources;
 using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.ViewModels;
 
@@ -147,13 +149,25 @@ namespace SchoolLibrary.Controllers
         }
 
         // GET: QuizManagement/Create
-        public IActionResult Create() => View(new QuizFormViewModel());
+        public async Task<IActionResult> Create(int? topic = null, [FromServices] ICourseService? courses = null)
+        {
+            var (placement, refusal) = await PlacementAsync(courses, topic);
+            return refusal ?? View(new QuizFormViewModel { CourseTopicId = placement?.TopicId, Placement = placement });
+        }
 
         // POST: QuizManagement/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(QuizFormViewModel vm)
+        public async Task<IActionResult> Create(QuizFormViewModel vm, [FromServices] ICourseService? courses = null)
         {
+            var (placement, refusal) = await PlacementAsync(courses, vm.CourseTopicId);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            vm.Placement = placement;
+
             // New quizzes are practice quizzes; exams are class assignments (ExamsController)
             vm.Mode = QuizMode.Practice;
             if (!ModelState.IsValid)
@@ -378,7 +392,41 @@ namespace SchoolLibrary.Controllers
 
         private static QuizInput ToInput(QuizFormViewModel vm) =>
             new(vm.Title, vm.Description, vm.Mode, vm.TimeLimitMinutes, vm.MaxLeaves,
-                vm.ShuffleQuestions, vm.ShuffleOptions, vm.OneQuestionPerPage);
+                vm.ShuffleQuestions, vm.ShuffleOptions, vm.OneQuestionPerPage)
+            {
+                CourseTopicId = vm.Placement?.TopicId
+            };
+
+        // The course topic the form was opened from (?topic=), when the user may add to it (as on the resource forms)
+        private async Task<(CourseTopicPlacement? Placement, IActionResult? Refusal)> PlacementAsync(ICourseService? courses, int? topicId)
+        {
+            if (topicId is not int id)
+            {
+                return (null, null);
+            }
+
+            // Never fall back to the catalog when a course was asked for
+            ArgumentNullException.ThrowIfNull(courses);
+
+            var result = await courses.GetPlacementAsync(id, ResourceViewer.For(User));
+            if (result.Succeeded)
+            {
+                return (result.Value, null);
+            }
+
+            if (result.Error == ServiceError.NotFound)
+            {
+                return (null, NotFound());
+            }
+
+            if (result.Error == ServiceError.Forbidden)
+            {
+                return (null, Forbid());
+            }
+
+            TempData["ErrorMessage"] = result.Message;
+            return (null, RedirectToAction("Index", "Courses"));
+        }
 
         // Shared handling for adding/deleting a question: map the outcome to a response
         private IActionResult AfterQuestionChange(int quizId, ServiceResult result, string successMessage)

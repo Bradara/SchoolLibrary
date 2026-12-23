@@ -5,6 +5,7 @@ using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Comments;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Favorites;
 using SchoolLibrary.Services.GradeLevels;
@@ -188,7 +189,9 @@ namespace SchoolLibrary.Controllers
                 CommentDraft = TempData["CommentDraft"] as string,
                 ReadingPosition = readingPosition,
                 LessonPath = await LessonPathAsync(resource, lesson, lessons),
-                CanChangeAudience = IsSignedIn && ResourcePermissions.CanEdit(resource, CurrentUserId, IsAdministrator)
+                // A course's own material: the course decides who sees it
+                CanChangeAudience = IsSignedIn && resource.CourseId == null
+                    && ResourcePermissions.CanEdit(resource, CurrentUserId, IsAdministrator)
             });
         }
 
@@ -376,9 +379,15 @@ namespace SchoolLibrary.Controllers
 
         // GET: Resources/Create
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
-        public async Task<IActionResult> Create(ResourceKind kind = ResourceKind.Lesson)
+        public async Task<IActionResult> Create(ResourceKind kind = ResourceKind.Lesson, int? topic = null, [FromServices] ICourseService? courses = null)
         {
-            var vm = new ResourceFormViewModel { Kind = kind };
+            var (placement, refusal) = await PlacementAsync(courses, topic);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            var vm = new ResourceFormViewModel { Kind = kind, CourseTopicId = placement?.TopicId, Placement = placement };
             await LoadOptionsAsync(vm);
             return View(vm);
         }
@@ -387,8 +396,15 @@ namespace SchoolLibrary.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
-        public async Task<IActionResult> Create(ResourceFormViewModel vm)
+        public async Task<IActionResult> Create(ResourceFormViewModel vm, [FromServices] ICourseService? courses = null)
         {
+            var (placement, refusal) = await PlacementAsync(courses, vm.CourseTopicId);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            vm.Placement = placement;
             ValidateSelections(vm);
 
             if (ModelState.IsValid)
@@ -397,7 +413,7 @@ namespace SchoolLibrary.Controllers
                 if (result.Succeeded)
                 {
                     TempData["SuccessMessage"] = $"Ресурсът {result.Value!.Title} е създаден успешно.";
-                    return RedirectToAction(nameof(Index));
+                    return placement != null ? BackToCourse(placement) : RedirectToAction(nameof(Index));
                 }
 
                 await AddFailureAsync(vm, result);
@@ -409,9 +425,15 @@ namespace SchoolLibrary.Controllers
 
         // GET: Resources/Write
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
-        public async Task<IActionResult> Write()
+        public async Task<IActionResult> Write(int? topic = null, [FromServices] ICourseService? courses = null)
         {
-            var vm = new ResourceWriteViewModel();
+            var (placement, refusal) = await PlacementAsync(courses, topic);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            var vm = new ResourceWriteViewModel { CourseTopicId = placement?.TopicId, Placement = placement };
             await LoadUploadOptionsAsync(vm);
             return View(vm);
         }
@@ -421,8 +443,15 @@ namespace SchoolLibrary.Controllers
         [ValidateAntiForgeryToken]
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
         [RequestSizeLimit(MaxDocumentRequestBytes)]
-        public async Task<IActionResult> Write(ResourceWriteViewModel vm)
+        public async Task<IActionResult> Write(ResourceWriteViewModel vm, [FromServices] ICourseService? courses = null)
         {
+            var (placement, refusal) = await PlacementAsync(courses, vm.CourseTopicId);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            vm.Placement = placement;
             ValidateChoices(vm.SelectedCategoryIds, vm.SelectedGradeLevelIds);
 
             if (ModelState.IsValid)
@@ -569,9 +598,15 @@ namespace SchoolLibrary.Controllers
 
         // GET: Resources/Upload
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
-        public async Task<IActionResult> Upload()
+        public async Task<IActionResult> Upload(int? topic = null, [FromServices] ICourseService? courses = null)
         {
-            var vm = new ResourceUploadViewModel();
+            var (placement, refusal) = await PlacementAsync(courses, topic);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            var vm = new ResourceUploadViewModel { CourseTopicId = placement?.TopicId, Placement = placement };
             await LoadUploadOptionsAsync(vm);
             return View(vm);
         }
@@ -581,8 +616,15 @@ namespace SchoolLibrary.Controllers
         [ValidateAntiForgeryToken]
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
         [RequestSizeLimit(MaxUploadRequestBytes)]
-        public async Task<IActionResult> Upload(ResourceUploadViewModel vm)
+        public async Task<IActionResult> Upload(ResourceUploadViewModel vm, [FromServices] ICourseService? courses = null)
         {
+            var (placement, refusal) = await PlacementAsync(courses, vm.CourseTopicId);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            vm.Placement = placement;
             ValidateUploadSelections(vm);
 
             if (ModelState.IsValid)
@@ -598,7 +640,7 @@ namespace SchoolLibrary.Controllers
                 if (result.Succeeded)
                 {
                     TempData["SuccessMessage"] = $"Материалът {result.Value!.Title} е качен успешно.";
-                    return RedirectToAction(nameof(Index), new { kind = ResourceKind.Upload });
+                    return placement != null ? BackToCourse(placement) : RedirectToAction(nameof(Index), new { kind = ResourceKind.Upload });
                 }
 
                 ModelState.AddModelError(string.Empty, result.Message!);
@@ -638,7 +680,8 @@ namespace SchoolLibrary.Controllers
                 SelectedCategoryIds = resource.Categories.Select(c => c.Id).ToList(),
                 SelectedGradeLevelIds = resource.GradeLevels.Select(g => g.Id).ToList(),
                 FileName = resource.File?.FileName,
-                FileSizeBytes = resource.File?.SizeBytes ?? 0
+                FileSizeBytes = resource.File?.SizeBytes ?? 0,
+                InCourse = resource.CourseId != null
             };
             await LoadOptionsAsync(vm);
             return View(vm);
@@ -847,8 +890,44 @@ namespace SchoolLibrary.Controllers
             Audience = ResourceVisibility.Combine(vm.Audience),
             LicenseId = vm.LicenseId,
             CategoryIds = vm.SelectedCategoryIds,
-            GradeLevelIds = vm.SelectedGradeLevelIds
+            GradeLevelIds = vm.SelectedGradeLevelIds,
+            CourseTopicId = vm.Id == 0 ? vm.Placement?.TopicId : null
         };
+
+        // The course topic a creation form was opened from (?topic=), when the user may add to it. A topic that is
+        // not seen is a 404, one the user may not change a 403; an archived course or a full topic goes back to the course
+        private async Task<(CourseTopicPlacement? Placement, IActionResult? Refusal)> PlacementAsync(ICourseService? courses, int? topicId)
+        {
+            if (topicId is not int id)
+            {
+                return (null, null);
+            }
+
+            // Never fall back to the catalog when a course was asked for
+            ArgumentNullException.ThrowIfNull(courses);
+
+            var result = await courses.GetPlacementAsync(id, Viewer);
+            if (result.Succeeded)
+            {
+                return (result.Value, null);
+            }
+
+            if (result.Error == ServiceError.NotFound)
+            {
+                return (null, NotFound());
+            }
+
+            if (result.Error == ServiceError.Forbidden)
+            {
+                return (null, Forbid());
+            }
+
+            TempData["ErrorMessage"] = result.Message;
+            return (null, RedirectToAction("Index", "Courses"));
+        }
+
+        private IActionResult BackToCourse(CourseTopicPlacement placement) =>
+            RedirectToAction("Details", "Courses", new { id = placement.CourseId }, $"topic-{placement.TopicId}");
 
         private async Task LoadOptionsAsync(ResourceFormViewModel vm)
         {
@@ -895,7 +974,8 @@ namespace SchoolLibrary.Controllers
             Audience = ResourceVisibility.Combine(vm.Audience),
             LicenseId = vm.LicenseId,
             CategoryIds = vm.SelectedCategoryIds,
-            GradeLevelIds = vm.SelectedGradeLevelIds
+            GradeLevelIds = vm.SelectedGradeLevelIds,
+            CourseTopicId = vm.Placement?.TopicId
         };
 
         // Keeps the errors next to the file input and the checkbox groups; the service validates again

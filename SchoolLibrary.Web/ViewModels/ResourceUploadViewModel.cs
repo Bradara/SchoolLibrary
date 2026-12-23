@@ -52,6 +52,13 @@ public class ResourceUploadViewModel
     [Display(Name = "Класове")]
     public List<int> SelectedGradeLevelIds { get; set; } = new();
 
+    /// <summary>Only when creating: the course topic the resource is made in (checked again by the service).</summary>
+    public int? CourseTopicId { get; set; }
+
+    /// <summary>The course and topic for the notice on the form, filled by the controller (not posted back).</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public SchoolLibrary.Services.Courses.CourseTopicPlacement? Placement { get; set; }
+
     // All available options, filled by the controller (not posted back)
     public List<Category> AllCategories { get; set; } = new();
     public List<GradeLevel> AllGradeLevels { get; set; } = new();

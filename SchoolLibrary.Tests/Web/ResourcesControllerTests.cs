@@ -7,6 +7,7 @@ using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Comments;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Favorites;
 using SchoolLibrary.Services.GradeLevels;
 using SchoolLibrary.Services.Lessons;
@@ -743,6 +744,71 @@ public class ResourcesControllerTests
         Assert.Single(model.AllLicenses);
     }
 
+    // ---------- Creating in a course ----------
+
+    private static readonly CourseTopicPlacement Placement = new(3, "Курс", 7, "Тема");
+
+    private static Mock<ICourseService> CoursesAllowing()
+    {
+        var courses = new Mock<ICourseService>();
+        courses.Setup(c => c.GetPlacementAsync(7, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseTopicPlacement>.Success(Placement));
+        return courses;
+    }
+
+    [Fact]
+    public async Task Create_Get_FromACourseTopic_ShowsWhereItGoes()
+    {
+        var result = await Controller().Create(ResourceKind.Lesson, 7, CoursesAllowing().Object);
+
+        var model = Assert.IsType<ResourceFormViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(Placement, model.Placement);
+        Assert.Equal(7, model.CourseTopicId);
+    }
+
+    [Theory]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundResult))]
+    [InlineData(ServiceError.Forbidden, typeof(ForbidResult))]
+    [InlineData(ServiceError.Conflict, typeof(RedirectToActionResult))]
+    public async Task Create_Get_FromATopicTheUserMayNotChange_IsRefused(ServiceError error, Type expected)
+    {
+        var courses = new Mock<ICourseService>();
+        courses.Setup(c => c.GetPlacementAsync(7, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseTopicPlacement>.Failure(error, "Не."));
+
+        Assert.IsType(expected, await Controller().Create(ResourceKind.Lesson, 7, courses.Object));
+        Assert.IsType(expected, await Controller().Upload(7, courses.Object));
+        Assert.IsType(expected, await Controller().Write(7, courses.Object));
+    }
+
+    [Fact]
+    public async Task Create_Post_InACourse_SendsTheTopic_AndGoesBackToTheCourse()
+    {
+        _resources.Setup(r => r.CreateAsync(It.Is<ResourceInput>(i => i.CourseTopicId == 7), "u1"))
+            .ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 9, Title = "Дроби" }));
+        var form = ValidForm();
+        form.CourseTopicId = 7;
+
+        var result = await Controller().Create(form, CoursesAllowing().Object);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal("Courses", redirect.ControllerName);
+        Assert.Equal("Details", redirect.ActionName);
+        Assert.Equal(3, redirect.RouteValues!["id"]);
+        Assert.Equal("topic-7", redirect.Fragment);
+    }
+
+    [Fact]
+    public async Task Create_Post_WithoutATopic_StaysInTheCatalog()
+    {
+        _resources.Setup(r => r.CreateAsync(It.Is<ResourceInput>(i => i.CourseTopicId == null), "u1"))
+            .ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 9, Title = "Дроби" }));
+
+        var result = await Controller().Create(ValidForm());
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(result).ActionName);
+    }
+
     [Fact]
     public async Task Create_Post_WithoutSubjectsAndGrades_ShowsTheErrorsNextToTheChoices_AndSavesNothing()
     {
@@ -1154,7 +1220,7 @@ public class ResourcesControllerTests
     }
 
     [Theory]
-    [InlineData(nameof(ResourcesController.Write), new[] { typeof(ResourceWriteViewModel) })]
+    [InlineData(nameof(ResourcesController.Write), new[] { typeof(ResourceWriteViewModel), typeof(SchoolLibrary.Services.Courses.ICourseService) })]
     [InlineData(nameof(ResourcesController.EditText), new[] { typeof(int), typeof(ResourceEditTextViewModel) })]
     [InlineData(nameof(ResourcesController.PreviewMarkdown), new[] { typeof(string) })]
     public void WriteAndPreview_AreOnlyForTeachersAndAdministrators(string action, Type[] parameters)

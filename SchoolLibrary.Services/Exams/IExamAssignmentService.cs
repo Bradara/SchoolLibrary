@@ -10,13 +10,16 @@ namespace SchoolLibrary.Services.Exams;
 public interface IExamAssignmentService
 {
     /// <summary>
-    /// The class exams, newest first, with their attempt counts. A null owner returns every exam
-    /// (administrator); a class id narrows the list to that class.
+    /// The exams the user manages (of their classes and of the courses they teach), newest first, with their
+    /// attempt counts. A null owner returns every exam (administrator); a class or course id narrows the list.
     /// </summary>
-    Task<IReadOnlyList<ExamAssignmentListItem>> GetForOwnerAsync(string? ownerId, int? schoolClassId = null);
+    Task<IReadOnlyList<ExamAssignmentListItem>> GetForOwnerAsync(string? ownerId, int? schoolClassId = null, int? courseId = null);
 
-    /// <summary>The practice quizzes the owner can assign (with at least one question), by title. Null owner returns all.</summary>
-    Task<IReadOnlyList<Quiz>> GetAssignableQuizzesAsync(string? ownerId);
+    /// <summary>
+    /// The practice quizzes the owner can assign (with at least one question), by title. Null owner returns all.
+    /// For a course: the owner's quizzes of the catalog and the course's own.
+    /// </summary>
+    Task<IReadOnlyList<Quiz>> GetAssignableQuizzesAsync(string? ownerId, int? courseId = null);
 
     /// <summary>A class exam with its quiz and class, or null when it does not exist.</summary>
     Task<ExamAssignment?> GetByIdAsync(int id);
@@ -25,6 +28,9 @@ public interface IExamAssignmentService
     /// Gives a practice quiz to a class as an exam with a new unique code. It starts open, with the
     /// results hidden from the students. Fails when the quiz or class is missing or not allowed, the
     /// quiz is not a practice quiz or has no questions, or the settings are out of range.
+    /// With <see cref="ExamAssignmentInput.CourseTopicId"/> the exam is for the topic's course and becomes an item at
+    /// the end of the topic: only the course's teachers may (an archived course or a full topic is refused); the quiz
+    /// is the course's own or the teacher's own from the catalog.
     /// </summary>
     Task<ServiceResult<ExamAssignment>> CreateAsync(ExamAssignmentInput input, string userId, bool isAdministrator);
 

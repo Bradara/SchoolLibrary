@@ -899,6 +899,9 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<bool>("CodeHints")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("CourseId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -923,7 +926,7 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<bool>("ResultsReleased")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("SchoolClassId")
+                    b.Property<int?>("SchoolClassId")
                         .HasColumnType("integer");
 
                     b.Property<int?>("TimeLimitMinutes")
@@ -934,6 +937,8 @@ namespace SchoolLibrary.Data.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
+                    b.HasIndex("CourseId");
+
                     b.HasIndex("GradeScaleId");
 
                     b.HasIndex("QuizId");
@@ -943,6 +948,8 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("ExamAssignments", t =>
                         {
                             t.HasCheckConstraint("CK_ExamAssignments_GradingMethod", "\"GradingMethod\" BETWEEN 0 AND 2");
+
+                            t.HasCheckConstraint("CK_ExamAssignments_Target", "(CASE WHEN \"SchoolClassId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"CourseId\" IS NULL THEN 0 ELSE 1 END) = 1");
                         });
                 });
 
@@ -1582,12 +1589,20 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<Guid>("Token")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Token")
                         .IsUnique();
 
+                    b.HasIndex("UserId");
+
                     b.HasIndex("ExamAssignmentId", "StudentNumber")
+                        .IsUnique();
+
+                    b.HasIndex("ExamAssignmentId", "UserId")
                         .IsUnique();
 
                     b.HasIndex("QuizId", "SubmittedOn");
@@ -2305,6 +2320,11 @@ namespace SchoolLibrary.Data.Migrations
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.ExamAssignment", b =>
                 {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("SchoolLibrary.Data.Models.GradeScale", "GradeScale")
                         .WithMany("Exams")
                         .HasForeignKey("GradeScaleId")
@@ -2319,8 +2339,9 @@ namespace SchoolLibrary.Data.Migrations
                     b.HasOne("SchoolLibrary.Data.Models.SchoolClass", "SchoolClass")
                         .WithMany("Exams")
                         .HasForeignKey("SchoolClassId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Course");
 
                     b.Navigation("GradeScale");
 
@@ -2385,7 +2406,7 @@ namespace SchoolLibrary.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("SchoolLibrary.Data.Models.Resource", "Lesson")
-                        .WithMany()
+                        .WithMany("Steps")
                         .HasForeignKey("LessonId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -2505,9 +2526,16 @@ namespace SchoolLibrary.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.Navigation("ExamAssignment");
 
                     b.Navigation("Quiz");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.QuizItem", b =>
@@ -2730,6 +2758,8 @@ namespace SchoolLibrary.Data.Migrations
             modelBuilder.Entity("SchoolLibrary.Data.Models.Resource", b =>
                 {
                     b.Navigation("File");
+
+                    b.Navigation("Steps");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.SchoolClass", b =>

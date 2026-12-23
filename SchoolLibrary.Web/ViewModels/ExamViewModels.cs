@@ -53,16 +53,33 @@ public class ExamSettingsViewModel
     public IReadOnlyList<GradeScaleListItem> Scales { get; set; } = new List<GradeScaleListItem>();
 }
 
-/// <summary>The "give a practice quiz to a class as an exam" form, with the pickers' choices.</summary>
-public class ExamAssignFormViewModel : ExamSettingsViewModel
+/// <summary>
+/// The "give a practice quiz as an exam" form, with the pickers' choices: to a class, or (opened from a course topic) to
+/// the course, where the class is not asked for.
+/// </summary>
+public class ExamAssignFormViewModel : ExamSettingsViewModel, IValidatableObject
 {
     [Range(1, int.MaxValue, ErrorMessage = "Изберете тест")]
     [Display(Name = "Тест")]
     public int QuizId { get; set; }
 
-    [Range(1, int.MaxValue, ErrorMessage = "Изберете клас")]
     [Display(Name = "Клас")]
     public int SchoolClassId { get; set; }
+
+    /// <summary>The course topic the exam is made in; null for a class exam.</summary>
+    public int? CourseTopicId { get; set; }
+
+    /// <summary>Where a course exam goes (loaded by the controller, never bound).</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public SchoolLibrary.Services.Courses.CourseTopicPlacement? Placement { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (CourseTopicId == null && SchoolClassId < 1)
+        {
+            yield return new ValidationResult("Изберете клас", new[] { nameof(SchoolClassId) });
+        }
+    }
 
     public IReadOnlyList<SchoolClassListItem> Classes { get; set; } = new List<SchoolClassListItem>();
 

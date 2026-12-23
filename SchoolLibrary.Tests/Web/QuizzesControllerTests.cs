@@ -1,4 +1,5 @@
-﻿using SchoolLibrary.Extensions;
+using SchoolLibrary.Services.Resources;
+using SchoolLibrary.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using SchoolLibrary.Controllers;
@@ -39,7 +40,7 @@ public class QuizzesControllerTests
     public async Task Solve_Get_ReturnsThePracticeSet()
     {
         var set = new PracticeSet(new Quiz { Id = 5, Title = "Дроби" }, new List<Question>());
-        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>())).ReturnsAsync(ServiceResult<PracticeSet>.Success(set));
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>(), It.IsAny<ResourceViewer?>())).ReturnsAsync(ServiceResult<PracticeSet>.Success(set));
 
         var result = await Controller().Solve(5);
 
@@ -49,7 +50,7 @@ public class QuizzesControllerTests
     [Fact]
     public async Task Solve_Get_Missing_ReturnsNotFound()
     {
-        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>()))
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>(), It.IsAny<ResourceViewer?>()))
             .ReturnsAsync(ServiceResult<PracticeSet>.Failure(ServiceError.NotFound, "Упражнението не е намерено."));
 
         Assert.IsType<NotFoundResult>(await Controller().Solve(5));
@@ -59,8 +60,8 @@ public class QuizzesControllerTests
     public async Task Solve_Get_FirstVisit_RemembersTheDraw()
     {
         int? used = null;
-        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>()))
-            .Callback((int _, int? seed) => used = seed)
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>(), It.IsAny<ResourceViewer?>()))
+            .Callback((int _, int? seed, ResourceViewer? _) => used = seed)
             .ReturnsAsync(ServiceResult<PracticeSet>.Success(new PracticeSet(new Quiz { Id = 5 }, new List<Question>())));
         var controller = Controller();
 
@@ -73,14 +74,14 @@ public class QuizzesControllerTests
     [Fact]
     public async Task Solve_Get_ComingBack_UsesTheSameDraw()
     {
-        _service.Setup(s => s.GetPracticeSetAsync(5, 42))
+        _service.Setup(s => s.GetPracticeSetAsync(5, 42, It.IsAny<ResourceViewer?>()))
             .ReturnsAsync(ServiceResult<PracticeSet>.Success(new PracticeSet(new Quiz { Id = 5 }, new List<Question>())));
         var controller = Controller();
         controller.Request.Headers.Cookie = $"{PracticeSeedCookie.Name}=5-42";
 
         Assert.IsType<ViewResult>(await controller.Solve(5));
 
-        _service.Verify(s => s.GetPracticeSetAsync(5, 42), Times.Once);
+        _service.Verify(s => s.GetPracticeSetAsync(5, 42, It.IsAny<ResourceViewer?>()), Times.Once);
         Assert.StartsWith($"{PracticeSeedCookie.Name}=5-42;", controller.Response.Headers.SetCookie.ToString()); // renewed
     }
 
@@ -138,7 +139,7 @@ public class QuizzesControllerTests
     [Fact]
     public async Task Solve_Get_Visitor_DoesNotTouchTheProfiles()
     {
-        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>()))
+        _service.Setup(s => s.GetPracticeSetAsync(5, It.IsAny<int?>(), It.IsAny<ResourceViewer?>()))
             .ReturnsAsync(ServiceResult<PracticeSet>.Success(new PracticeSet(new Quiz { Id = 5 }, new List<Question>())));
 
         Assert.IsType<ViewResult>(await Controller().Solve(5, practice: _practice.Object));
@@ -198,7 +199,7 @@ public class QuizzesControllerTests
     public async Task Solve_Post_GradesTheShownQuestionsAndShowsTheResult()
     {
         var graded = new QuizResult(new Quiz { Id = 5, Title = "Дроби" }, 1, 2, new List<QuestionResult>());
-        _service.Setup(s => s.GradePracticeAsync(5, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
+        _service.Setup(s => s.GradePracticeAsync(5, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>(), null, It.IsAny<ResourceViewer?>()))
             .ReturnsAsync(ServiceResult<QuizResult>.Success(graded));
 
         var result = await Controller().Solve(5, new List<int> { 1 }, new Dictionary<int, int?> { [1] = 2 });
@@ -212,7 +213,7 @@ public class QuizzesControllerTests
     public async Task Solve_Post_WithNoAnswers_GradesWithEmptySets()
     {
         var graded = new QuizResult(new Quiz { Id = 5 }, 0, 2, new List<QuestionResult>());
-        _service.Setup(s => s.GradePracticeAsync(5, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
+        _service.Setup(s => s.GradePracticeAsync(5, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>(), null, It.IsAny<ResourceViewer?>()))
             .ReturnsAsync(ServiceResult<QuizResult>.Success(graded));
 
         var result = await Controller().Solve(5, questionIds: null, answers: null);
@@ -220,13 +221,13 @@ public class QuizzesControllerTests
         Assert.IsType<ViewResult>(result);
         _service.Verify(s => s.GradePracticeAsync(5,
             It.Is<IReadOnlyCollection<int>>(ids => ids.Count == 0),
-            It.Is<IReadOnlyDictionary<int, SubmittedAnswer>>(d => d.Count == 0)), Times.Once);
+            It.Is<IReadOnlyDictionary<int, SubmittedAnswer>>(d => d.Count == 0), null, It.IsAny<ResourceViewer?>()), Times.Once);
     }
 
     [Fact]
     public async Task Solve_Post_Missing_ReturnsNotFound()
     {
-        _service.Setup(s => s.GradePracticeAsync(5, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>()))
+        _service.Setup(s => s.GradePracticeAsync(5, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyDictionary<int, SubmittedAnswer>>(), null, It.IsAny<ResourceViewer?>()))
             .ReturnsAsync(ServiceResult<QuizResult>.Failure(ServiceError.NotFound, "Упражнението не е намерено."));
 
         Assert.IsType<NotFoundResult>(await Controller().Solve(5, new List<int>(), new Dictionary<int, int?>()));

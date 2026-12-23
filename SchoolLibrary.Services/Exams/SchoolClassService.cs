@@ -26,8 +26,8 @@ public class SchoolClassService : ISchoolClassService
 
         var ids = classes.Select(c => c.Id).ToList();
         var counts = await _context.ExamAssignments
-            .Where(e => ids.Contains(e.SchoolClassId))
-            .GroupBy(e => e.SchoolClassId)
+            .Where(e => e.SchoolClassId != null && ids.Contains(e.SchoolClassId.Value))
+            .GroupBy(e => e.SchoolClassId!.Value)
             .Select(g => new { ClassId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.ClassId, g => g.Count);
 

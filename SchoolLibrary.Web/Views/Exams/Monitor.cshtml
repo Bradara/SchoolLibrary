@@ -8,7 +8,7 @@
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
-        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@exam.Quiz.Title — @exam.SchoolClass.Name</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@exam.Quiz.Title — @exam.TargetName</a></li>
         <li class="breadcrumb-item active">Наблюдение</li>
     </ol>
 </nav>
@@ -19,7 +19,7 @@
     <div>
         <h1 class="h3 mb-1"><i class="bi bi-eye"></i> Наблюдение на изпита</h1>
         <div class="text-body-secondary">
-            @exam.Quiz.Title · клас <strong>@exam.SchoolClass.Name</strong> · код <code>@exam.Code</code>
+            @exam.Quiz.Title · @(exam.IsCourseExam ? "курс" : "клас") <strong>@exam.TargetName</strong> · код <code>@exam.Code</code>
             · @(exam.TimeLimitMinutes.HasValue ? exam.TimeLimitMinutes + " мин." : "без ограничение във времето")
         </div>
     </div>

@@ -65,8 +65,19 @@ public class ResourceFormViewModel
 
     public bool IsUpload => Kind == ResourceKind.Upload;
 
+    /// <summary>Editing a course's own resource: the course decides who sees it, so there is no audience picker.</summary>
+    [BindNever]
+    public bool InCourse { get; set; }
+
     // Set by the controller when the link is already in the library, to offer a link to that resource
     public int? DuplicateOfId { get; set; }
+
+    /// <summary>Only when creating: the course topic the resource is made in (checked again by the service).</summary>
+    public int? CourseTopicId { get; set; }
+
+    /// <summary>The course and topic for the notice on the form, filled by the controller (not posted back).</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public SchoolLibrary.Services.Courses.CourseTopicPlacement? Placement { get; set; }
 
     // All available options, filled by the controller (not posted back)
     public List<Category> AllCategories { get; set; } = new();

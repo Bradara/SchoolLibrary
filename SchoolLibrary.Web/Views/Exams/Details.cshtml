@@ -6,13 +6,13 @@
     var attempts = Model.Results.Attempts;
     var proctored = exam.MaxLeaves.HasValue;
     var grading = ExamGrading.For(exam);
-    ViewData["Title"] = exam.Quiz.Title + " — " + exam.SchoolClass.Name;
+    ViewData["Title"] = exam.Quiz.Title + " — " + exam.TargetName;
 }
 
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
-        <li class="breadcrumb-item"><a asp-action="Index" asp-route-classId="@exam.SchoolClassId">@exam.SchoolClass.Name</a></li>
+        <partial name="_ExamTargetCrumb" model="exam" />
         <li class="breadcrumb-item active">@exam.Quiz.Title</li>
     </ol>
 </nav>
@@ -28,7 +28,7 @@
     <div>
         <h1 class="h3 mb-1">@exam.Quiz.Title</h1>
         <div class="text-body-secondary">
-            Клас <strong>@exam.SchoolClass.Name</strong>
+            @(exam.IsCourseExam ? "Курс" : "Клас") <strong>@exam.TargetName</strong>
             · @(exam.TimeLimitMinutes.HasValue ? exam.TimeLimitMinutes + " мин." : "без ограничение във времето")
             · @(proctored ? "надзор: до " + exam.MaxLeaves + " напускания" : "без надзор")
             · @(exam.OneQuestionPerPage ? "по един въпрос на екран" : "всички въпроси на една страница")
@@ -41,10 +41,19 @@
                 : exam.GradeScale != null ? "скала „" + exam.GradeScale.Name + "“" : "системна скала")
         </div>
     </div>
-    <div class="text-lg-end">
-        <div class="small text-body-secondary">Код за учениците</div>
-        <div class="display-6"><code class="user-select-all">@exam.Code</code></div>
-    </div>
+    @if (exam.IsCourseExam)
+    {
+        <div class="text-lg-end small text-body-secondary" style="max-width: 18rem;">
+            <i class="bi bi-easel2" aria-hidden="true"></i> Без код: учениците на курса започват изпита от курса, с профила си.
+        </div>
+    }
+    else
+    {
+        <div class="text-lg-end">
+            <div class="small text-body-secondary">Код за учениците</div>
+            <div class="display-6"><code class="user-select-all">@exam.Code</code></div>
+        </div>
+    }
 </div>
 
 <div class="card mb-4">
@@ -107,7 +116,10 @@ else
         <table class="table table-hover align-middle">
             <thead>
                 <tr>
-                    <th class="text-center">№</th>
+                    @if (!exam.IsCourseExam)
+                    {
+                        <th class="text-center">№</th>
+                    }
                     <th>Име</th>
                     <th class="text-center">Точки</th>
                     <th class="text-center">Оценка</th>
@@ -124,7 +136,10 @@ else
                 {
                     var submitted = attempt.SubmittedOn.HasValue;
                     <tr>
-                        <td class="text-center">@attempt.StudentNumber</td>
+                        @if (!exam.IsCourseExam)
+                        {
+                            <td class="text-center">@attempt.StudentNumber</td>
+                        }
                         <td>@attempt.StudentName</td>
                         @if (submitted)
                         {
@@ -167,20 +182,23 @@ else
                             {
                                 <a asp-action="Live" asp-route-id="@attempt.Id" class="btn btn-sm btn-outline-secondary"
                                    title="Отговорите, запазени до момента"><i class="bi bi-eye"></i> Отговори</a>
-                                @* Started in another browser: the student cannot go on elsewhere until the teacher allows it once *@
-                                @if (attempt.ResumeAllowed)
+                                @* A class exam started in another browser: the student cannot go on elsewhere until the teacher allows it once *@
+                                @if (!exam.IsCourseExam)
                                 {
-                                    <span class="badge text-bg-info" title="Ученикът може да въведе кода, името и номера си на друго устройство">може да продължи другаде</span>
-                                }
-                                else
-                                {
-                                    <form method="post" asp-action="AllowResume" asp-route-id="@attempt.Id" class="d-inline">
-                                        <input type="hidden" name="examId" value="@exam.Id" />
-                                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Ученикът да продължи от друго устройство или браузър"
-                                                aria-label="Разреши на @attempt.StudentName да продължи от друго устройство">
-                                            <i class="bi bi-unlock" aria-hidden="true"></i> Друго устройство
-                                        </button>
-                                    </form>
+                                    if (attempt.ResumeAllowed)
+                                    {
+                                        <span class="badge text-bg-info" title="Ученикът може да въведе кода, името и номера си на друго устройство">може да продължи другаде</span>
+                                    }
+                                    else
+                                    {
+                                        <form method="post" asp-action="AllowResume" asp-route-id="@attempt.Id" class="d-inline">
+                                            <input type="hidden" name="examId" value="@exam.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Ученикът да продължи от друго устройство или браузър"
+                                                    aria-label="Разреши на @attempt.StudentName да продължи от друго устройство">
+                                                <i class="bi bi-unlock" aria-hidden="true"></i> Друго устройство
+                                            </button>
+                                        </form>
+                                    }
                                 }
                                 <form method="post" asp-action="SubmitAttempt" asp-route-id="@attempt.Id" class="d-inline"
                                       onsubmit="return confirm('Да предам ли опита със запазените до момента отговори?');">

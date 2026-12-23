@@ -11,14 +11,14 @@
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
-        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@attempt.Quiz.Title — @exam.SchoolClass.Name</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@attempt.Quiz.Title — @exam.TargetName</a></li>
         <li class="breadcrumb-item active">@attempt.StudentName</li>
     </ol>
 </nav>
 
 <partial name="_MessagePartial" />
 
-<h1 class="h3 mb-1">@attempt.StudentName <small class="text-body-secondary">№ @attempt.StudentNumber, @exam.SchoolClass.Name</small></h1>
+<h1 class="h3 mb-1">@attempt.StudentName <small class="text-body-secondary">@(exam.IsCourseExam ? "" : "№ " + attempt.StudentNumber + ", ")@exam.TargetName</small></h1>
 <div class="text-body-secondary small mb-3">
     Предаден: @attempt.SubmittedOn?.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
     <partial name="_LateBadge" model="attempt.LateBySeconds" />

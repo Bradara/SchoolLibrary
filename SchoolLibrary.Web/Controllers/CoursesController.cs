@@ -224,7 +224,18 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
-            return course.CanManage ? View(course) : Forbid();
+            if (!course.CanManage)
+            {
+                return Forbid();
+            }
+
+            var own = await _courses.GetOwnContentAsync(id, Viewer);
+            if (!own.Succeeded)
+            {
+                return Refused(own, id);
+            }
+
+            return View(new CourseDeleteViewModel(course, own.Value!));
         }
 
         [HttpPost, ActionName(nameof(Delete))]

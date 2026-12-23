@@ -158,4 +158,23 @@ public class SecurityTests
         // Image serves a picture inside a written document by the random guid of its file (like question pictures)
         Assert.Equal(new[] { "Cover", "Details", "Download", "Image", "Index" }, anonymous);
     }
+
+    [Fact]
+    public void PracticeQuizzes_AreOpenedOnlyThroughPracticeAccess()
+    {
+        // A course's own practice is open only to those who see the course. A new query that opens a practice by
+        // "published practice" alone would skip that, so it must go through PracticeAccess.PractisableBy. The
+        // catalog list (only quizzes without a course) and the course page (judged by the course role) are the
+        // known exceptions.
+        var pattern = new System.Text.RegularExpressions.Regex(@"Mode\s*==\s*QuizMode\.Practice\s*&&\s*\w+\.IsPublished");
+        var offenders = Directory.EnumerateFiles(TestFiles.ServicesSource(), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(f => Path.GetFileName(f) is not ("PracticeAccess.cs" or "CourseService.cs"))
+            .SelectMany(f => File.ReadLines(f).Select(line => (File: Path.GetFileName(f), Line: line)))
+            .Where(x => pattern.IsMatch(x.Line) && !x.Line.Contains("CourseId == null"))
+            .Select(x => $"{x.File}: {x.Line.Trim()}")
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
 }

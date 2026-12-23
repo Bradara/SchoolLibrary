@@ -1,0 +1,78 @@
+@model SchoolLibrary.Services.Exams.CourseExamEntry
+@* A course exam before starting: the student is signed in, so there is nothing to type *@
+
+@{
+    ViewData["Title"] = Model.Title;
+    var started = Model.Token != null;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.CourseId">@Model.CourseTitle</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Title</li>
+    </ol>
+</nav>
+
+<partial name="_MessagePartial" />
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-1"><i class="bi bi-stopwatch" aria-hidden="true"></i> @Model.Title</h1>
+        <div class="text-body-secondary mb-3">
+            <span class="me-2"><i class="bi bi-easel2" aria-hidden="true"></i> Курс: <strong>@Model.CourseTitle</strong></span>
+            <span>
+                <i class="bi bi-clock" aria-hidden="true"></i>
+                @(Model.TimeLimitMinutes.HasValue ? Model.TimeLimitMinutes + " мин." : "без ограничение във времето")
+            </span>
+        </div>
+
+        @if (Model.Submitted)
+        {
+            <div class="alert alert-success">
+                Вече си предал изпита.
+                @if (!Model.ResultsReleased)
+                {
+                    <div class="small">Учителят още не е активирал резултатите.</div>
+                }
+            </div>
+            <a asp-action="ExamResult" asp-route-token="@Model.Token" class="btn btn-primary">
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i> @(Model.ResultsReleased ? "Виж резултата" : "Към изпита")
+            </a>
+        }
+        else if (started)
+        {
+            <div class="alert alert-info">Изпитът е започнат. Можеш да продължиш от всяко устройство, щом влезеш в профила си.</div>
+            <form method="post" asp-action="StartCourseExam" asp-route-id="@Model.ExamId">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> Продължи изпита</button>
+            </form>
+        }
+        else if (Model.IsArchived)
+        {
+            <div class="alert alert-secondary">Курсът е архивиран и изпитът не може да започне.</div>
+        }
+        else if (!Model.IsOpen)
+        {
+            <div class="alert alert-warning">Изпитът е затворен.</div>
+        }
+        else
+        {
+            <ul class="small text-body-secondary">
+                <li>Решаваш с профила си — името на опита е името от профила.</li>
+                <li>Имаш един опит. Отговорите се запазват, докато решаваш.</li>
+                @if (Model.TimeLimitMinutes.HasValue)
+                {
+                    <li>Времето тече от натискането на „Започни“ и не спира, ако затвориш страницата.</li>
+                }
+                @if (Model.MaxLeaves.HasValue)
+                {
+                    <li>Изпитът е с надзор: не излизай от страницата. Позволени напускания: @Model.MaxLeaves.</li>
+                }
+            </ul>
+            <form method="post" asp-action="StartCourseExam" asp-route-id="@Model.ExamId">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> Започни</button>
+                <a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.CourseId" class="btn btn-link">Назад към курса</a>
+            </form>
+        }
+    </div>
+</div>

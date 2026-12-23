@@ -6,7 +6,14 @@ namespace SchoolLibrary.Services.Quizzes;
 
 /// <summary>What a teacher types in the quiz form. The exam code is generated, not entered.</summary>
 public record QuizInput(string Title, string? Description, QuizMode Mode, int? TimeLimitMinutes, int? MaxLeaves = null,
-    bool ShuffleQuestions = true, bool ShuffleOptions = true, bool OneQuestionPerPage = true);
+    bool ShuffleQuestions = true, bool ShuffleOptions = true, bool OneQuestionPerPage = true)
+{
+    /// <summary>
+    /// Only when creating a practice: make it in this topic of a course (the course's own content, an item at the
+    /// end of the topic). The creator must edit the course's content.
+    /// </summary>
+    public int? CourseTopicId { get; init; }
+}
 
 /// <summary>
 /// A question with its options, which one is correct (by index in <paramref name="Options"/>), how many

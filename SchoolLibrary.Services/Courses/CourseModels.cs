@@ -81,7 +81,19 @@ public sealed record CourseItemView(
     bool NotForStudents = false,
     bool FromCatalog = false,
     bool IsClosed = false,
-    string? ClassName = null);
+    string? ClassName = null,
+    bool IsCourseExam = false);
+
+/// <summary>
+/// Where a resource, practice or exam made "in the course" goes: shown on the creation form. The owner's id picks the
+/// grade scales a course exam may use.
+/// </summary>
+public record CourseTopicPlacement(int CourseId, string CourseTitle, int TopicId, string TopicTitle, string? CourseOwnerId = null);
+
+/// <summary>
+/// The course's own content that a deletion removes, and whether students' exam attempts stand in the way.
+/// </summary>
+public record CourseOwnContent(int Resources, int Quizzes, bool HasAttempts);
 
 /// <summary>Where the teacher picks content for a topic: the tabs of the picker.</summary>
 public enum CourseItemSource

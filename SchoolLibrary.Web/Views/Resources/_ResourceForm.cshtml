@@ -2,6 +2,10 @@
 @model SchoolLibrary.ViewModels.ResourceFormViewModel
 
 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+@if (Model.Id == 0)
+{
+    <partial name="_CoursePlacementNotice" model="Model.Placement" />
+}
 @if (Model.DuplicateOfId.HasValue)
 {
     <p><a asp-action="Details" asp-route-id="@Model.DuplicateOfId" target="_blank">Виж съществуващия материал →</a></p>
@@ -32,9 +36,10 @@ else
             <option value="@ResourceKind.External">Свободен ресурс — материал от мрежата</option>
             @if (Model.Id == 0)
             {
-                @* Uploading has its own form; choosing it opens that page (a link resource cannot become an upload) *@
-                <option value="" data-href="@Url.Action("Upload")">Качен материал — файл (PDF, EPUB, Markdown)</option>
-                <option value="" data-href="@Url.Action("Write")">Документ — писане в сайта (с формули и графики)</option>
+                @* Uploading has its own form; choosing it opens that page (a link resource cannot become an upload).
+                   The course topic goes along, so the material is still made in the course *@
+                <option value="" data-href="@Url.Action("Upload", new { topic = Model.CourseTopicId })">Качен материал — файл (PDF, EPUB, Markdown)</option>
+                <option value="" data-href="@Url.Action("Write", new { topic = Model.CourseTopicId })">Документ — писане в сайта (с формули и графики)</option>
             }
         </select>
         <span asp-validation-for="Kind" class="text-danger"></span>
@@ -85,7 +90,10 @@ else
 
 <div class="form-group mb-3">
     <label class="control-label">@Html.DisplayNameFor(m => m.Audience)</label>
-    <partial name="_AudiencePicker" model="Model.Audience" />
+    @if (Model.Placement == null && !Model.InCourse)
+    {
+        <partial name="_AudiencePicker" model="Model.Audience" />
+    }
 </div>
 
 @* Toggle buttons: a hidden checkbox (btn-check) posts the value, the label is the visible button *@

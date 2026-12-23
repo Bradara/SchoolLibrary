@@ -1,3 +1,4 @@
+using SchoolLibrary.Services.Resources;
 using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
@@ -18,10 +19,12 @@ public class CodeCheckService : ICodeCheckService
         _grader = grader;
     }
 
-    public async Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code, string? language = null)
+    public async Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code, string? language = null,
+        ResourceViewer? viewer = null)
     {
         var quiz = await _context.Quizzes.AsNoTracking()
-            .FirstOrDefaultAsync(q => q.Id == quizId && q.Mode == QuizMode.Practice && q.IsPublished);
+            .PractisableBy(viewer)
+            .FirstOrDefaultAsync(q => q.Id == quizId);
         var question = await LoadCodeQuestionAsync(questionId);
         if (quiz == null || question == null || !await IsInQuizAsync(quizId, question))
         {

@@ -47,7 +47,8 @@ public sealed record LessonStep(
     bool IsAvailable = true,
     bool HiddenFromStudents = false,
     bool IsClosed = false,
-    string? ClassName = null);
+    string? ClassName = null,
+    bool IsCourseExam = false);
 
 /// <summary>A lesson with its steps, filtered for the viewer.</summary>
 public sealed record LessonPath(int LessonId, string LessonTitle, string LessonIcon, bool CanEdit, IReadOnlyList<LessonStep> Steps)

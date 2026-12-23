@@ -26,7 +26,11 @@
 
 <div class="form-group mb-3">
     <label class="control-label">@Html.DisplayNameFor(m => m.Audience)</label>
-    <partial name="_AudiencePicker" model="Model.Audience" />
+    @* In a course the course decides who sees the material *@
+    @if (Model.Placement == null)
+    {
+        <partial name="_AudiencePicker" model="Model.Audience" />
+    }
 </div>
 
 @* Toggle buttons: a hidden checkbox (btn-check) posts the value, the label is the visible button *@

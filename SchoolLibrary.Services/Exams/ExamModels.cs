@@ -14,10 +14,16 @@ public record GradeScaleListItem(GradeScale Scale, int ExamCount);
 /// <summary>What a teacher types for a grade scale: its name and the lowest percentage for a 3, 4, 5 and 6.</summary>
 public record GradeScaleInput(string? Name, decimal Three, decimal Four, decimal Five, decimal Six);
 
-/// <summary>What a teacher types when giving a quiz to a class as an exam. The code is generated.</summary>
-/// <param name="GradeScaleId">The teacher's scale for <see cref="GradingMethod.Thresholds"/>; null is the system scale.</param>
-public record ExamAssignmentInput(int QuizId, int SchoolClassId, int? TimeLimitMinutes, int? MaxLeaves, bool CodeHints = true,
-    bool OneQuestionPerPage = true, GradingMethod GradingMethod = GradingMethod.Thresholds, int? GradeScaleId = null);
+/// <summary>
+/// What a teacher types when giving a quiz as an exam to a class, or to a course (made in one of its topics, where it
+/// becomes an item). The code is generated.
+/// </summary>
+/// <param name="SchoolClassId">The class; ignored for a course exam.</param>
+/// <param name="GradeScaleId">The scale of the exam's teacher for <see cref="GradingMethod.Thresholds"/>; null is the system scale.</param>
+/// <param name="CourseTopicId">Set for a course exam: the topic it is made in.</param>
+public record ExamAssignmentInput(int QuizId, int? SchoolClassId, int? TimeLimitMinutes, int? MaxLeaves, bool CodeHints = true,
+    bool OneQuestionPerPage = true, GradingMethod GradingMethod = GradingMethod.Thresholds, int? GradeScaleId = null,
+    int? CourseTopicId = null);
 
 /// <summary>The exam settings a teacher can change after assigning (the quiz and the class stay).</summary>
 public record ExamSettingsInput(int? TimeLimitMinutes, int? MaxLeaves, bool CodeHints = true, bool OneQuestionPerPage = true,
@@ -45,3 +51,14 @@ public record ExamMonitor(ExamAssignment Exam, IReadOnlyList<LiveAttempt> Attemp
 
 /// <summary>An unfinished attempt with its saved answers graded as they stand, for the teacher to look at.</summary>
 public record LiveAttemptView(QuizAttempt Attempt, LiveAttempt Progress, QuizResult Draft);
+
+/// <summary>
+/// A course exam as its student sees it before starting: the settings that matter to them, and their attempt
+/// (<paramref name="Token"/> is null before they start).
+/// </summary>
+public record CourseExamEntry(int ExamId, string Title, int CourseId, string CourseTitle, int? TimeLimitMinutes,
+    int? MaxLeaves, bool IsOpen, bool IsArchived, Guid? Token, bool Submitted, bool ResultsReleased)
+{
+    /// <summary>Whether the student can start the exam now (no attempt yet, open, course not archived).</summary>
+    public bool CanStart => Token == null && IsOpen && !IsArchived;
+}

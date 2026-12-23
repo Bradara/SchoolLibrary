@@ -30,7 +30,7 @@ public class PracticeService : IPracticeService
 
     public async Task<ServiceResult<PracticeRun>> GetOrStartAsync(int quizId, string userId)
     {
-        var quiz = await FindQuizAsync(quizId);
+        var quiz = await FindQuizAsync(quizId, userId);
         if (quiz == null)
         {
             return ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
@@ -131,7 +131,7 @@ public class PracticeService : IPracticeService
 
     public async Task<ServiceResult<PracticeRun>> RestartAsync(int quizId, string userId, PracticeKind kind = PracticeKind.Full)
     {
-        var quiz = await FindQuizAsync(quizId);
+        var quiz = await FindQuizAsync(quizId, userId);
         if (quiz == null)
         {
             return ServiceResult<PracticeRun>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
@@ -180,6 +180,12 @@ public class PracticeService : IPracticeService
             .Select(q => q.QuizId)
             .ToListAsync();
 
+        // Open again only while the viewer may still practise it (published, and its course lets them in)
+        var practisable = await _context.Quizzes.PractisableBy(PracticeAccess.ForUser(userId))
+            .Where(q => ids.Contains(q.Id))
+            .Select(q => q.Id)
+            .ToListAsync();
+
         var rows = await own
             .Where(s => ids.Contains(s.QuizId))
             .OrderByDescending(s => s.StartedOn)
@@ -188,7 +194,7 @@ public class PracticeService : IPracticeService
             {
                 Session = s,
                 s.Quiz.Title,
-                IsOpen = s.Quiz.IsPublished && s.Quiz.Mode == QuizMode.Practice,
+                IsOpen = practisable.Contains(s.QuizId),
                 Questions = s.Questions.Count(q => q.Question.Type != QuestionType.Description),
                 Answered = s.Questions.Count(q => q.IsAnswered)
             })
@@ -229,9 +235,10 @@ public class PracticeService : IPracticeService
         return ServiceResult<PracticeRun>.Success(run);
     }
 
-    private Task<Quiz?> FindQuizAsync(int quizId)
+    private Task<Quiz?> FindQuizAsync(int quizId, string userId)
         => _context.Quizzes.AsNoTracking()
-            .FirstOrDefaultAsync(q => q.Id == quizId && q.Mode == QuizMode.Practice && q.IsPublished);
+            .PractisableBy(PracticeAccess.ForUser(userId))
+            .FirstOrDefaultAsync(q => q.Id == quizId);
 
     private Task<PracticeSession?> CurrentAsync(int quizId, string userId)
         => _context.PracticeSessions
@@ -244,7 +251,7 @@ public class PracticeService : IPracticeService
             .Include(s => s.Quiz)
             .Include(s => s.Questions)
             .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId
-                && s.Quiz.Mode == QuizMode.Practice && s.Quiz.IsPublished);
+                && _context.Quizzes.PractisableBy(PracticeAccess.ForUser(userId)).Any(q => q.Id == s.QuizId));
 
     // A new run with the questions drawn now; a quiz without questions is not stored
     private async Task<PracticeSession> StartAsync(Quiz quiz, string userId, PracticeKind kind = PracticeKind.Full)

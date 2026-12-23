@@ -31,7 +31,19 @@ public interface ICourseService
     /// <summary>Hides the course from everyone but its teachers, or shows it again: administrators only.</summary>
     Task<ServiceResult> SetHiddenByAdminAsync(int courseId, bool hidden, ResourceViewer viewer);
 
-    /// <summary>Deletes a course with its topics, items and members: the owner or an administrator.</summary>
+    /// <summary>
+    /// The course and topic a new resource or practice would be made in, when the viewer may edit the course's
+    /// content now (NotFound when the course is not seen, Forbidden, Conflict when archived, Invalid when full).
+    /// </summary>
+    Task<ServiceResult<CourseTopicPlacement>> GetPlacementAsync(int topicId, ResourceViewer viewer);
+
+    /// <summary>What deleting the course would take with it (its own content), for the confirmation: the owner or an administrator.</summary>
+    Task<ServiceResult<CourseOwnContent>> GetOwnContentAsync(int courseId, ResourceViewer viewer);
+
+    /// <summary>
+    /// Deletes a course with its topics, items, members and its own resources and practices (with their stored
+    /// files): the owner or an administrator. A course whose practices were taken as exams is only archived (Conflict).
+    /// </summary>
     Task<ServiceResult> DeleteAsync(int courseId, ResourceViewer viewer);
 
     Task<ServiceResult<int>> AddTopicAsync(int courseId, CourseTopicInput input, ResourceViewer viewer);

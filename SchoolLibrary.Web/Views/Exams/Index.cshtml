@@ -67,7 +67,7 @@
                     <thead>
                         <tr>
                             <th>Тест</th>
-                            <th>Клас</th>
+                            <th>Клас / курс</th>
                             <th>Код</th>
                             <th>Състояние</th>
                             <th class="text-center" title="Предадени / в процес">Решения</th>
@@ -79,8 +79,23 @@
                             var exam = item.Exam;
                             <tr>
                                 <td><a asp-action="Details" asp-route-id="@exam.Id">@exam.Quiz.Title</a></td>
-                                <td>@exam.SchoolClass.Name</td>
-                                <td><code class="user-select-all">@exam.Code</code></td>
+                                <td>
+                                    @if (exam.IsCourseExam)
+                                    {
+                                        <i class="bi bi-easel2" aria-hidden="true" title="Курс"></i>
+                                    }
+                                    @exam.TargetName
+                                </td>
+                                <td>
+                                    @if (exam.IsCourseExam)
+                                    {
+                                        <span class="text-body-secondary small">от курса</span>
+                                    }
+                                    else
+                                    {
+                                        <code class="user-select-all">@exam.Code</code>
+                                    }
+                                </td>
                                 <td>
                                     @if (exam.IsOpen)
                                     {

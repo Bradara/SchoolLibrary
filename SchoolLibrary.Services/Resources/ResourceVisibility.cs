@@ -48,12 +48,21 @@ public static class ResourceVisibility
     public static ResourceAudience Combine(IEnumerable<ResourceAudience>? groups) =>
         Clean((groups ?? Enumerable.Empty<ResourceAudience>()).Aggregate(ResourceAudience.None, (all, g) => all | g));
 
+    /// <summary>
+    /// The rule in memory, for resources of the catalog. A course's own resource needs the course's members,
+    /// topics and items, so here only an administrator and its owner see it: ask <see cref="VisibleTo"/> instead.
+    /// </summary>
     public static bool CanView(Resource resource, ResourceViewer viewer) =>
         viewer.IsAdministrator
         || (viewer.UserId != null && resource.OwnerId == viewer.UserId)
-        || (resource.Audience & viewer.Audience) != ResourceAudience.None;
+        || (resource.CourseId == null && (resource.Audience & viewer.Audience) != ResourceAudience.None);
 
-    /// <summary>The same rule as <see cref="CanView"/>, translated to SQL.</summary>
+    /// <summary>
+    /// Who sees a resource, in SQL. A catalog resource: the owner, an administrator or a chosen group.
+    /// A course's own resource (the audience does not apply): the owner, an administrator, the course's teachers,
+    /// and those who read the course (its active members, or everyone at a public course) while the resource is
+    /// in a visible item of a visible topic, or is a step of a lesson that is.
+    /// </summary>
     public static IQueryable<Resource> VisibleTo(this IQueryable<Resource> query, ResourceViewer viewer)
     {
         if (viewer.IsAdministrator)
@@ -63,10 +72,28 @@ public static class ResourceVisibility
 
         var audience = viewer.Audience;
         var userId = viewer.UserId;
-        return userId == null
-            ? query.Where(r => (r.Audience & audience) != ResourceAudience.None)
-            : query.Where(r => (r.Audience & audience) != ResourceAudience.None || r.OwnerId == userId);
+        if (userId == null)
+        {
+            return query.Where(r => r.CourseId == null
+                ? (r.Audience & audience) != ResourceAudience.None
+                : !r.Course!.IsHiddenByAdmin && r.Course.Access == CourseAccess.Public
+                    && r.Course.Topics.Any(t => !t.IsHidden && t.Items.Any(i => !i.IsHidden
+                        && (i.ResourceId == r.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.ResourceId == r.Id))))));
+        }
+
+        return query.Where(r => r.OwnerId == userId || (r.CourseId == null
+            ? (r.Audience & audience) != ResourceAudience.None
+            : r.Course!.OwnerId == userId
+                || r.Course.Members.Any(m => m.UserId == userId && m.Role == CourseRole.Teacher)
+                || (!r.Course.IsHiddenByAdmin
+                    && (r.Course.Access == CourseAccess.Public
+                        || r.Course.Members.Any(m => m.UserId == userId && m.Status == CourseMemberStatus.Active))
+                    && r.Course.Topics.Any(t => !t.IsHidden && t.Items.Any(i => !i.IsHidden
+                        && (i.ResourceId == r.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.ResourceId == r.Id))))))));
     }
+
+    /// <summary>Only catalog resources: a course's own content is reached through the course.</summary>
+    public static IQueryable<Resource> InCatalog(this IQueryable<Resource> query) => query.Where(r => r.CourseId == null);
 
     /// <summary>The groups (in display order) with their Bulgarian names.</summary>
     public static IReadOnlyList<(ResourceAudience Group, string Name)> Groups { get; } = new[]

@@ -6,6 +6,10 @@ internal static class TestFiles
     public static string BootstrapIconsCss() =>
         Find(Path.Combine("SchoolLibrary.Web", "wwwroot", "lib", "bootstrap-icons", "bootstrap-icons.min.css"));
 
+    /// <summary>The folder with the source of the services project.</summary>
+    public static string ServicesSource() =>
+        Path.GetDirectoryName(Find(Path.Combine("SchoolLibrary.Services", "SchoolLibrary.Services.csproj")))!;
+
     private static string Find(string relative)
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)

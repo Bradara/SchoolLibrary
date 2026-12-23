@@ -255,6 +255,9 @@ public class CourseFormViewModel
 }
 
 /// <summary>The code a student got from the teacher.</summary>
+/// <summary>The confirmation before deleting a course: what goes with it.</summary>
+public record CourseDeleteViewModel(CourseView Course, CourseOwnContent Own);
+
 public class CourseEnrollViewModel
 {
     [Required(ErrorMessage = "Въведете кода на курса")]
@@ -297,7 +300,8 @@ public static class CourseTargetValue
 public static class CourseLinks
 {
     /// <summary>
-    /// The page of an item. A teacher goes to an exam's management page, a student to the exam entry; a resource and
+    /// The page of an item. A teacher goes to an exam's management page, a student to the exam entry (a course exam's own
+    /// page, with no code; a class exam's code form); a resource and
     /// a practice quiz open as everywhere else. Null for an unavailable item.
     /// </summary>
     public static string? Item(IUrlHelper url, CourseView course, CourseItemView item) =>
@@ -306,7 +310,9 @@ public static class CourseLinks
             CourseItemKind.Quiz => url.Action("Solve", "Quizzes", new { id = item.TargetId }),
             CourseItemKind.Exam => course.SeesHidden
                 ? url.Action("Details", "Exams", new { id = item.TargetId })
-                : url.Action("Exam", "Quizzes"),
+                : item.IsCourseExam
+                    ? url.Action("CourseExam", "Quizzes", new { id = item.TargetId })
+                    : url.Action("Exam", "Quizzes"),
             _ => url.Action("Details", "Resources", new { id = item.TargetId })
         };
 }

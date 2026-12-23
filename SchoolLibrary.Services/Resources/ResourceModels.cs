@@ -93,6 +93,12 @@ public class ResourceInput
     public List<int> CategoryIds { get; set; } = new();
 
     public List<int> GradeLevelIds { get; set; } = new();
+
+    /// <summary>
+    /// Only when creating: make the resource in this topic of a course. It becomes the course's own content (not
+    /// listed in the catalog) and an item at the end of the topic; the creator must edit the course's content.
+    /// </summary>
+    public int? CourseTopicId { get; set; }
 }
 
 /// <summary>A user who published at least one resource, for the "published by" filter.</summary>

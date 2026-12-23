@@ -61,6 +61,9 @@ namespace SchoolLibrary.Data.Models
         public int? CourseId { get; set; }
         public Course? Course { get; set; }
 
+        /// <summary>The steps of a lesson (only lessons have them); used to find what a lesson shows.</summary>
+        public ICollection<LessonItem> Steps { get; set; } = new List<LessonItem>();
+
         // Set only for uploaded resources (Kind == Upload): the file shown and previewed in the platform
         public ResourceFile? File { get; set; }
 

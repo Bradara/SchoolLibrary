@@ -1,0 +1,15 @@
+@model SchoolLibrary.Services.Courses.CourseTopicPlacement?
+
+@* On a creation form opened from a course topic: says where the new material goes and carries the topic back *@
+@if (Model != null)
+{
+    <input type="hidden" name="CourseTopicId" value="@Model.TopicId" />
+    <div class="alert alert-info d-flex gap-2 align-items-start">
+        <i class="bi bi-easel mt-1" aria-hidden="true"></i>
+        <div>
+            Създавате в курса <a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.CourseId"
+                                 asp-fragment="topic-@Model.TopicId">„@Model.CourseTitle“</a>, тема „@Model.TopicTitle“.
+            <div class="small">Няма да се показва в каталога. Кой го вижда, решава курсът: участниците, а при публичен курс — всички, докато елементът не е скрит.</div>
+        </div>
+    </div>
+}

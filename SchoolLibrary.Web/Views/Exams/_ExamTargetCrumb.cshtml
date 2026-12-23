@@ -1,0 +1,10 @@
+@model SchoolLibrary.Data.Models.ExamAssignment
+@* The breadcrumb step for who the exam is for: the class's exams, or the course page *@
+@if (Model.IsCourseExam)
+{
+    <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.CourseId">@Model.TargetName</a></li>
+}
+else
+{
+    <li class="breadcrumb-item"><a asp-controller="Exams" asp-action="Index" asp-route-classId="@Model.SchoolClassId">@Model.TargetName</a></li>
+}

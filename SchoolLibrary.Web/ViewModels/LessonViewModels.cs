@@ -104,7 +104,9 @@ namespace SchoolLibrary.ViewModels
             LessonStepKind.Quiz => url.Action("Solve", "Quizzes", new { id = step.TargetId, lesson = path.LessonId }),
             LessonStepKind.Exam => path.CanEdit
                 ? url.Action("Details", "Exams", new { id = step.TargetId, lesson = path.LessonId })
-                : url.Action("Exam", "Quizzes", new { lesson = path.LessonId, exam = step.TargetId }),
+                : step.IsCourseExam
+                    ? url.Action("CourseExam", "Quizzes", new { id = step.TargetId })
+                    : url.Action("Exam", "Quizzes", new { lesson = path.LessonId, exam = step.TargetId }),
             _ => url.Action("Details", "Resources", new { id = step.TargetId, lesson = path.LessonId })
         };
 

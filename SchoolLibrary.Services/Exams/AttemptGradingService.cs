@@ -20,8 +20,7 @@ public class AttemptGradingService : IAttemptGradingService
         string userId, bool isAdministrator)
     {
         var attempt = await _context.QuizAttempts
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .Include(a => a.Quiz)
                 .ThenInclude(q => q.Questions)
                     .ThenInclude(q => q.Options)
@@ -39,7 +38,7 @@ public class AttemptGradingService : IAttemptGradingService
 
         // A class exam belongs to the teacher of the class, an older exam to the teacher of the quiz
         var canManage = attempt.ExamAssignment != null
-            ? ExamPermissions.CanManage(attempt.ExamAssignment.SchoolClass, userId, isAdministrator)
+            ? await ExamPermissions.CanManageAsync(_context, attempt.ExamAssignment, userId, isAdministrator)
             : QuizPermissions.CanManage(attempt.Quiz, userId, isAdministrator);
         if (!canManage)
         {

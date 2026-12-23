@@ -3,6 +3,7 @@ using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Quizzes;
 
 namespace SchoolLibrary.Services.Exams;
@@ -18,15 +19,19 @@ public class ExamAssignmentService : IExamAssignmentService
         _context = context;
     }
 
-    public async Task<IReadOnlyList<ExamAssignmentListItem>> GetForOwnerAsync(string? ownerId, int? schoolClassId = null)
+    public async Task<IReadOnlyList<ExamAssignmentListItem>> GetForOwnerAsync(string? ownerId, int? schoolClassId = null, int? courseId = null)
     {
         var query = _context.ExamAssignments.AsNoTracking()
             .Include(e => e.Quiz)
-            .Include(e => e.SchoolClass)
-            .Where(e => ownerId == null || e.SchoolClass.OwnerId == ownerId);
+            .ManagedBy(ownerId, ownerId == null);
         if (schoolClassId != null)
         {
             query = query.Where(e => e.SchoolClassId == schoolClassId);
+        }
+
+        if (courseId != null)
+        {
+            query = query.Where(e => e.CourseId == courseId);
         }
 
         var exams = await query
@@ -50,9 +55,13 @@ public class ExamAssignmentService : IExamAssignmentService
             .ToList();
     }
 
-    public async Task<IReadOnlyList<Quiz>> GetAssignableQuizzesAsync(string? ownerId)
+    public async Task<IReadOnlyList<Quiz>> GetAssignableQuizzesAsync(string? ownerId, int? courseId = null)
         => await _context.Quizzes.AsNoTracking()
-            .Where(q => q.Mode == QuizMode.Practice && (ownerId == null || q.OwnerId == ownerId))
+            .Where(q => q.Mode == QuizMode.Practice)
+            // For a course: the teacher's own quizzes of the catalog and the course's own; never another course's
+            .Where(q => courseId == null
+                ? ownerId == null || q.OwnerId == ownerId
+                : q.CourseId == courseId || (q.CourseId == null && (ownerId == null || q.OwnerId == ownerId)))
             .Where(q => q.Questions.Any() || q.Items.Any())
             .OrderBy(q => q.Title)
             .ThenBy(q => q.Id)
@@ -61,11 +70,15 @@ public class ExamAssignmentService : IExamAssignmentService
     public async Task<ExamAssignment?> GetByIdAsync(int id)
         => await _context.ExamAssignments.AsNoTracking()
             .Include(e => e.Quiz)
-            .Include(e => e.SchoolClass)
             .FirstOrDefaultAsync(e => e.Id == id);
 
     public async Task<ServiceResult<ExamAssignment>> CreateAsync(ExamAssignmentInput input, string userId, bool isAdministrator)
     {
+        if (input.CourseTopicId is int topicId)
+        {
+            return await CreateForCourseAsync(input, topicId, userId);
+        }
+
         var schoolClass = await _context.SchoolClasses.FirstOrDefaultAsync(c => c.Id == input.SchoolClassId);
         if (schoolClass == null)
         {
@@ -84,6 +97,65 @@ public class ExamAssignmentService : IExamAssignmentService
             return ServiceResult<ExamAssignment>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
 
+        var invalid = await CheckQuizAndSettingsAsync(quiz, input, schoolClass.OwnerId);
+        if (invalid != null)
+        {
+            return invalid;
+        }
+
+        var exam = await NewExamAsync(quiz, input);
+        exam.SchoolClassId = schoolClass.Id;
+        _context.ExamAssignments.Add(exam);
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<ExamAssignment>.Success(exam);
+    }
+
+    // A course exam is made in a topic of the course (by its teachers) and becomes an item at the end of the topic
+    private async Task<ServiceResult<ExamAssignment>> CreateForCourseAsync(ExamAssignmentInput input, int topicId, string userId)
+    {
+        var placement = await CoursePlacement.FindTopicAsync(_context, topicId, userId);
+        if (!placement.Succeeded)
+        {
+            return ServiceResult<ExamAssignment>.Failure(placement.Error, placement.Message!);
+        }
+
+        var topic = placement.Value!;
+        var quiz = await _context.Quizzes.FirstOrDefaultAsync(q => q.Id == input.QuizId);
+        if (quiz == null)
+        {
+            return ServiceResult<ExamAssignment>.Failure(ServiceError.NotFound, "Тестът не е намерен.");
+        }
+
+        // The course's own quiz, or the teacher's own quiz of the catalog; never another course's
+        if (quiz.CourseId != null && quiz.CourseId != topic.CourseId)
+        {
+            return ServiceResult<ExamAssignment>.Failure(ServiceError.Invalid, "Тестът е от друг курс.");
+        }
+
+        if (quiz.CourseId == null && !QuizPermissions.CanManage(quiz, userId, false))
+        {
+            return ServiceResult<ExamAssignment>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
+        }
+
+        var invalid = await CheckQuizAndSettingsAsync(quiz, input, topic.Course.OwnerId);
+        if (invalid != null)
+        {
+            return invalid;
+        }
+
+        var exam = await NewExamAsync(quiz, input);
+        exam.CourseId = topic.CourseId;
+        await CoursePlacement.PlaceAsync(_context, topic, exam);
+        _context.ExamAssignments.Add(exam);
+        await _context.SaveChangesAsync();
+
+        return ServiceResult<ExamAssignment>.Success(exam);
+    }
+
+    // A practice quiz with questions, and settings in range, graded on the scales of the exam's teacher
+    private async Task<ServiceResult<ExamAssignment>?> CheckQuizAndSettingsAsync(Quiz quiz, ExamAssignmentInput input, string? scaleOwnerId)
+    {
         if (quiz.Mode != QuizMode.Practice)
         {
             return ServiceResult<ExamAssignment>.Failure(ServiceError.Invalid,
@@ -98,33 +170,25 @@ public class ExamAssignmentService : IExamAssignmentService
         }
 
         var validation = Validate(input.TimeLimitMinutes, input.MaxLeaves)
-                         ?? await ValidateGradingAsync(input.GradingMethod, input.GradeScaleId, schoolClass);
-        if (validation != null)
-        {
-            return ServiceResult<ExamAssignment>.Failure(ServiceError.Invalid, validation);
-        }
-
-        var exam = new ExamAssignment
-        {
-            GradingMethod = input.GradingMethod,
-            GradeScaleId = ScaleToStore(input.GradingMethod, input.GradeScaleId),
-            QuizId = quiz.Id,
-            SchoolClassId = schoolClass.Id,
-            Code = await QuizCode.GenerateUniqueAsync(_context, QuizService.CodeLength),
-            TimeLimitMinutes = input.TimeLimitMinutes,
-            MaxLeaves = input.MaxLeaves,
-            CodeHints = input.CodeHints,
-            OneQuestionPerPage = input.OneQuestionPerPage,
-            IsOpen = true,
-            ResultsReleased = false,
-            CreatedOn = DateTime.UtcNow
-        };
-
-        _context.ExamAssignments.Add(exam);
-        await _context.SaveChangesAsync();
-
-        return ServiceResult<ExamAssignment>.Success(exam);
+                         ?? await ValidateGradingAsync(input.GradingMethod, input.GradeScaleId, scaleOwnerId);
+        return validation == null ? null : ServiceResult<ExamAssignment>.Failure(ServiceError.Invalid, validation);
     }
+
+    // The exam with the settings and a new unique code; open, with the results hidden from the students
+    private async Task<ExamAssignment> NewExamAsync(Quiz quiz, ExamAssignmentInput input) => new()
+    {
+        GradingMethod = input.GradingMethod,
+        GradeScaleId = ScaleToStore(input.GradingMethod, input.GradeScaleId),
+        QuizId = quiz.Id,
+        Code = await QuizCode.GenerateUniqueAsync(_context, QuizService.CodeLength),
+        TimeLimitMinutes = input.TimeLimitMinutes,
+        MaxLeaves = input.MaxLeaves,
+        CodeHints = input.CodeHints,
+        OneQuestionPerPage = input.OneQuestionPerPage,
+        IsOpen = true,
+        ResultsReleased = false,
+        CreatedOn = DateTime.UtcNow
+    };
 
     public async Task<ServiceResult<ExamAssignment>> UpdateSettingsAsync(int id, ExamSettingsInput input, string userId, bool isAdministrator)
     {
@@ -135,14 +199,14 @@ public class ExamAssignmentService : IExamAssignmentService
         }
 
         var validation = Validate(input.TimeLimitMinutes, input.MaxLeaves)
-                         ?? await ValidateGradingAsync(input.GradingMethod, input.GradeScaleId, exam!.SchoolClass);
+                         ?? await ValidateGradingAsync(input.GradingMethod, input.GradeScaleId, exam!.ScaleOwnerId);
         if (validation != null)
         {
             return ServiceResult<ExamAssignment>.Failure(ServiceError.Invalid, validation);
         }
 
         // The grades are computed when shown, so a new method or scale applies to the attempts already made
-        exam.GradingMethod = input.GradingMethod;
+        exam!.GradingMethod = input.GradingMethod;
         exam.GradeScaleId = ScaleToStore(input.GradingMethod, input.GradeScaleId);
         exam.TimeLimitMinutes = input.TimeLimitMinutes;
         exam.MaxLeaves = input.MaxLeaves;
@@ -201,7 +265,7 @@ public class ExamAssignmentService : IExamAssignmentService
             return ServiceResult<ExamResults>.Failure(ServiceError.NotFound, "Изпитът не е намерен.");
         }
 
-        if (!ExamPermissions.CanManage(exam.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, exam, userId, isAdministrator))
         {
             return ServiceResult<ExamResults>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
@@ -213,11 +277,7 @@ public class ExamAssignmentService : IExamAssignmentService
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
         page = Math.Clamp(page, 1, Math.Max(totalPages, 1));
 
-        // Numbers are stored without leading zeros, so ordering by length then text is numeric order
-        var attempts = await query
-            .OrderBy(a => a.StudentNumber!.Length)
-            .ThenBy(a => a.StudentNumber)
-            .ThenBy(a => a.Id)
+        var attempts = await ByStudent(query)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -230,8 +290,7 @@ public class ExamAssignmentService : IExamAssignmentService
     {
         var attempt = await _context.QuizAttempts.AsNoTracking()
             .Include(a => a.Quiz)
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .Include(a => a.Questions.OrderBy(x => x.Order))
                 .ThenInclude(aq => aq.Question)
                     .ThenInclude(q => q.Options.OrderBy(o => o.Order))
@@ -242,7 +301,7 @@ public class ExamAssignmentService : IExamAssignmentService
             return ServiceResult<ExamAttemptReview>.Failure(ServiceError.NotFound, "Опитът не е намерен.");
         }
 
-        if (!ExamPermissions.CanManage(attempt.ExamAssignment.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, attempt.ExamAssignment, userId, isAdministrator))
         {
             return ServiceResult<ExamAttemptReview>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
@@ -259,8 +318,7 @@ public class ExamAssignmentService : IExamAssignmentService
     public async Task<ServiceResult<QuizAttempt>> DeleteAttemptAsync(int attemptId, string userId, bool isAdministrator)
     {
         var attempt = await _context.QuizAttempts
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .Include(a => a.Questions)
             .Include(a => a.Answers).ThenInclude(answer => answer.Choices)
             .FirstOrDefaultAsync(a => a.Id == attemptId);
@@ -269,7 +327,7 @@ public class ExamAssignmentService : IExamAssignmentService
             return ServiceResult<QuizAttempt>.Failure(ServiceError.NotFound, "Опитът не е намерен.");
         }
 
-        if (!ExamPermissions.CanManage(attempt.ExamAssignment.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, attempt.ExamAssignment, userId, isAdministrator))
         {
             return ServiceResult<QuizAttempt>.Failure(ServiceError.Forbidden, "Нямате права за това действие.");
         }
@@ -281,8 +339,19 @@ public class ExamAssignmentService : IExamAssignmentService
         return ServiceResult<QuizAttempt>.Success(attempt);
     }
 
-    // A known method, and a scale (when one is picked) of the class's teacher, so an exam's grades stay theirs
-    private async Task<string?> ValidateGradingAsync(GradingMethod method, int? scaleId, SchoolClass schoolClass)
+    /// <summary>
+    /// Attempts in the order of the class list: numbers are stored without leading zeros, so ordering by length then
+    /// text is numeric order; attempts without a number (course exams) go by name.
+    /// </summary>
+    public static IOrderedQueryable<QuizAttempt> ByStudent(IQueryable<QuizAttempt> query)
+        => query
+            .OrderBy(a => a.StudentNumber == null ? 0 : a.StudentNumber.Length)
+            .ThenBy(a => a.StudentNumber)
+            .ThenBy(a => a.StudentName)
+            .ThenBy(a => a.Id);
+
+    // A known method, and a scale (when one is picked) of the exam's teacher, so an exam's grades stay theirs
+    private async Task<string?> ValidateGradingAsync(GradingMethod method, int? scaleId, string? scaleOwnerId)
     {
         if (!Enum.IsDefined(method))
         {
@@ -295,9 +364,9 @@ public class ExamAssignmentService : IExamAssignmentService
         }
 
         var scale = await _context.GradeScales.AsNoTracking().FirstOrDefaultAsync(s => s.Id == scaleId);
-        return scale != null && scale.OwnerId == schoolClass.OwnerId
+        return scale != null && scale.OwnerId == scaleOwnerId
             ? null
-            : "Изберете една от скалите на учителя на класа.";
+            : "Изберете една от скалите на учителя на изпита.";
     }
 
     // A formula uses no scale
@@ -306,15 +375,13 @@ public class ExamAssignmentService : IExamAssignmentService
 
     private async Task<(ExamAssignment? Exam, ServiceResult<ExamAssignment>? Failure)> FindManageableAsync(int id, string userId, bool isAdministrator)
     {
-        var exam = await _context.ExamAssignments
-            .Include(e => e.SchoolClass)
-            .FirstOrDefaultAsync(e => e.Id == id);
+        var exam = await _context.ExamAssignments.FirstOrDefaultAsync(e => e.Id == id);
         if (exam == null)
         {
             return (null, ServiceResult<ExamAssignment>.Failure(ServiceError.NotFound, "Изпитът не е намерен."));
         }
 
-        if (!ExamPermissions.CanManage(exam.SchoolClass, userId, isAdministrator))
+        if (!await ExamPermissions.CanManageAsync(_context, exam, userId, isAdministrator))
         {
             return (null, ServiceResult<ExamAssignment>.Failure(ServiceError.Forbidden, "Нямате права за това действие."));
         }

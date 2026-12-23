@@ -12,7 +12,7 @@
         ("Слаби теми", Model.Topics.Count(t => t.Result.IsWeak) + " от " + Model.Topics.Count),
         ("Ученици под " + weak + "%", Model.Students.Count(s => s.Result.IsWeak) + " от " + Model.Students.Count)
     };
-    ViewData["Title"] = "Анализ — " + exam.Quiz.Title + " — " + exam.SchoolClass.Name;
+    ViewData["Title"] = "Анализ — " + exam.Quiz.Title + " — " + exam.TargetName;
 
     string Cell(PointShare result) => result.IsWeak ? "bg-danger-subtle text-danger-emphasis fw-semibold" : "";
 }
@@ -20,14 +20,14 @@
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
-        <li class="breadcrumb-item"><a asp-action="Index" asp-route-classId="@exam.SchoolClassId">@exam.SchoolClass.Name</a></li>
+        <partial name="_ExamTargetCrumb" model="exam" />
         <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@exam.Id">@exam.Quiz.Title</a></li>
         <li class="breadcrumb-item active" aria-current="page">Анализ</li>
     </ol>
 </nav>
 
 <h1 class="h3 mb-1">Анализ: @exam.Quiz.Title</h1>
-<p class="text-body-secondary">Клас <strong>@exam.SchoolClass.Name</strong> · слаб резултат е под @weak% от точките</p>
+<p class="text-body-secondary">@(exam.IsCourseExam ? "Курс" : "Клас") <strong>@exam.TargetName</strong> · слаб резултат е под @weak% от точките</p>
 
 @if (Model.UnfinishedCount > 0)
 {

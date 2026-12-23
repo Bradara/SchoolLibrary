@@ -60,6 +60,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuizCompositionService, QuizCompositionService>();
         services.AddScoped<ISchoolClassService, SchoolClassService>();
         services.AddScoped<IExamAssignmentService, ExamAssignmentService>();
+        services.AddScoped<ICourseExamService, CourseExamService>();
         services.AddScoped<IAttemptGradingService, AttemptGradingService>();
         services.AddScoped<IExamMonitorService, ExamMonitorService>();
         services.AddScoped<IExamAnalysisService, ExamAnalysisService>();

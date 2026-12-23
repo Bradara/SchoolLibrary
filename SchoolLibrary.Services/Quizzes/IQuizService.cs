@@ -1,4 +1,5 @@
 ﻿using SchoolLibrary.Data.Enums;
+using SchoolLibrary.Services.Resources;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 
@@ -40,18 +41,18 @@ public interface IQuizService
     /// <summary>Removes a question. Fails when it is missing, not allowed, or the quiz already has attempts.</summary>
     Task<ServiceResult<Question>> DeleteQuestionAsync(int questionId, string userId, bool isAdministrator);
 
-    /// <summary>One page of published practice quizzes to browse, each with its question count.</summary>
+    /// <summary>One page of published practice quizzes to browse, each with its question count (not a course's own).</summary>
     Task<PagedResult<QuizListItem>> GetPublishedPracticeAsync(int page, int pageSize = 10);
 
     /// <summary>
     /// A published practice quiz with its questions resolved for this run (random draws fixed). Fails
-    /// when the quiz is missing, an exam, or unpublished.
+    /// when the quiz is missing, an exam, unpublished, or a course's practice the viewer may not open.
     /// </summary>
     /// <param name="seed">
     /// The same seed gives the same questions in the same order while the quiz is not edited, so a student can
     /// come back to a practice; null draws anew.
     /// </param>
-    Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id, int? seed = null);
+    Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id, int? seed = null, ResourceViewer? viewer = null);
 
     /// <summary>
     /// Grades answers to a published practice quiz against the questions the student was shown (carried
@@ -59,7 +60,8 @@ public interface IQuizService
     /// </summary>
     /// <param name="wrongChecks">Question id → wrong checks made while practising (sent back by the page).</param>
     Task<ServiceResult<QuizResult>> GradePracticeAsync(int quizId, IReadOnlyCollection<int> questionIds,
-        IReadOnlyDictionary<int, SubmittedAnswer> answers, IReadOnlyDictionary<int, int>? wrongChecks = null);
+        IReadOnlyDictionary<int, SubmittedAnswer> answers, IReadOnlyDictionary<int, int>? wrongChecks = null,
+        ResourceViewer? viewer = null);
 
     /// <summary>
     /// The exam behind a code (a class exam, open or closed, or a published exam-mode quiz), for the

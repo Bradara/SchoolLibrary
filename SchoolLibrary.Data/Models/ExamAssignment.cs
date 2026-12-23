@@ -1,12 +1,15 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using SchoolLibrary.Data.Enums;
 
 namespace SchoolLibrary.Data.Models
 {
     /// <summary>
-    /// A practice quiz given to a class as an exam. The assignment carries what makes it an exam: the
-    /// entry code, the time limit, proctoring, whether it accepts new attempts, and whether students
-    /// may see their results (off until the teacher releases them).
+    /// A practice quiz given as an exam to a class (entered by its code, with a name and class number) or to a
+    /// course (started from the course by its signed-in students; the code is not used). Exactly one of
+    /// <see cref="SchoolClassId"/> and <see cref="CourseId"/> is set. The assignment carries what makes it an
+    /// exam: the time limit, proctoring, whether it accepts new attempts, and whether students may see their
+    /// results (off until the teacher releases them).
     /// </summary>
     public class ExamAssignment
     {
@@ -15,10 +18,15 @@ namespace SchoolLibrary.Data.Models
         public int QuizId { get; set; }
         public Quiz Quiz { get; set; } = null!;
 
-        public int SchoolClassId { get; set; }
-        public SchoolClass SchoolClass { get; set; } = null!;
+        /// <summary>The class the exam is for; null for a course exam.</summary>
+        public int? SchoolClassId { get; set; }
+        public SchoolClass? SchoolClass { get; set; }
 
-        /// <summary>The code students type to enter the exam; unique across exams.</summary>
+        /// <summary>The course the exam is for; null for a class exam.</summary>
+        public int? CourseId { get; set; }
+        public Course? Course { get; set; }
+
+        /// <summary>The code students type to enter a class exam; unique across exams (generated, unused for a course exam).</summary>
         [Required]
         [MaxLength(12)]
         public string Code { get; set; } = string.Empty;
@@ -51,5 +59,17 @@ namespace SchoolLibrary.Data.Models
         public DateTime CreatedOn { get; set; }
 
         public ICollection<QuizAttempt> Attempts { get; set; } = new List<QuizAttempt>();
+
+        /// <summary>Whether the exam is for a course (its students are signed in) rather than a class.</summary>
+        [NotMapped]
+        public bool IsCourseExam => CourseId != null;
+
+        /// <summary>Who the exam is for: the class name or the course title.</summary>
+        [NotMapped]
+        public string TargetName => SchoolClass?.Name ?? Course?.Title ?? string.Empty;
+
+        /// <summary>The teacher whose grade scales the exam uses: the class's teacher or the course's owner.</summary>
+        [NotMapped]
+        public string? ScaleOwnerId => SchoolClass?.OwnerId ?? Course?.OwnerId;
     }
 }

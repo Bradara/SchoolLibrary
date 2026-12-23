@@ -1,3 +1,4 @@
+using SchoolLibrary.Services.Resources;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -383,7 +384,7 @@ public class CodeCheckTests
     public async Task Controller_Check_ReturnsTheResultAsJson()
     {
         var checks = new Mock<ICodeCheckService>();
-        checks.Setup(c => c.CheckPracticeAsync(5, 7, "x", "java")).ReturnsAsync(ServiceResult<CodeCheckResult>.Success(
+        checks.Setup(c => c.CheckPracticeAsync(5, 7, "x", "java", It.IsAny<ResourceViewer?>())).ReturnsAsync(ServiceResult<CodeCheckResult>.Success(
             new CodeCheckResult(CodeGradeStatus.Graded, null, false, true,
                 new[] { new CodeCheckTest(false, true, null, null, null, null, false) }, 10, 0.4m)));
         var controller = new QuizzesController(new Mock<IQuizService>().Object).WithUser(null);

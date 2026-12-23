@@ -282,18 +282,6 @@ public class CourseServiceTests
     }
 
     [Fact]
-    public async Task Delete_WithOwnContent_IsRefusedForNow()
-    {
-        var course = AddCourse();
-        AddQuiz("Свое", courseId: course.Id);
-
-        var result = await _service.DeleteAsync(course.Id, OwnerViewer);
-
-        Assert.Equal(ServiceError.Conflict, result.Error);
-        Assert.Single(_context.Courses);
-    }
-
-    [Fact]
     public async Task Delete_ByACoTeacher_IsForbidden()
     {
         var course = AddCourse();

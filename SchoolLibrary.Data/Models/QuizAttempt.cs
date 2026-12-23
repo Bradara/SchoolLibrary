@@ -5,8 +5,10 @@ using SchoolLibrary.Data.Enums;
 namespace SchoolLibrary.Data.Models
 {
     /// <summary>
-    /// One run of a quiz by a student. Students are not registered: they identify themselves by a
-    /// self-reported name and class number. The single-attempt rule for exams is enforced by the service.
+    /// One run of a quiz by a student. In a class exam students are not signed in: they identify themselves by a
+    /// self-reported name and class number. In a course exam the student is the signed-in member
+    /// (<see cref="UserId"/>) and the name comes from the profile. The single-attempt rule is enforced by the service
+    /// (and by unique indexes for class and course exams).
     /// </summary>
     public class QuizAttempt
     {
@@ -21,6 +23,10 @@ namespace SchoolLibrary.Data.Models
         /// <summary>The class exam this attempt belongs to; null for an exam-mode quiz entered by its own code.</summary>
         public int? ExamAssignmentId { get; set; }
         public ExamAssignment? ExamAssignment { get; set; }
+
+        /// <summary>The signed-in student of a course exam; null for the anonymous attempts of class exams and quizzes.</summary>
+        public string? UserId { get; set; }
+        public ApplicationUser? User { get; set; }
 
         [Required(ErrorMessage = "Въведете име")]
         [MaxLength(100, ErrorMessage = "Името не може да бъде по-дълго от 100 символа")]

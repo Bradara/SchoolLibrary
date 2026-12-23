@@ -4,16 +4,28 @@
     ViewData["Title"] = "Назначи изпит";
 }
 
+@{
+    var placement = Model.Placement;
+}
+
 <nav aria-label="breadcrumb">
     <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
+        @if (placement != null)
+        {
+            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@placement.CourseId">@placement.CourseTitle</a></li>
+        }
+        else
+        {
+            <li class="breadcrumb-item"><a asp-action="Index">Изпити</a></li>
+        }
         <li class="breadcrumb-item active">Назначи изпит</li>
     </ol>
 </nav>
 
 <h1 class="h3 mb-3">Назначи изпит</h1>
 
-@if (Model.Classes.Count == 0)
+@if (placement == null && Model.Classes.Count == 0)
 {
     <div class="alert alert-info">
         Първо създай клас. <a asp-action="CreateClass">Нов клас</a>
@@ -22,7 +34,7 @@
 else if (Model.Quizzes.Count == 0)
 {
     <div class="alert alert-info">
-        Нямаш тест за упражнение с въпроси. <a asp-controller="QuizManagement" asp-action="Create">Създай тест</a>
+        Нямаш тест за упражнение с въпроси. <a asp-controller="QuizManagement" asp-action="Create" asp-route-topic="@placement?.TopicId">Създай тест</a>
     </div>
 }
 else
@@ -32,6 +44,20 @@ else
             <form method="post" asp-action="Create">
                 <div asp-validation-summary="ModelOnly" class="text-danger small mb-2"></div>
 
+                @if (placement != null)
+                {
+                    <input type="hidden" name="CourseTopicId" value="@placement.TopicId" />
+                    <div class="alert alert-info d-flex gap-2 align-items-start">
+                        <i class="bi bi-easel2 mt-1" aria-hidden="true"></i>
+                        <div>
+                            Изпитът е за курса <a asp-controller="Courses" asp-action="Details" asp-route-id="@placement.CourseId"
+                                                 asp-fragment="topic-@placement.TopicId">„@placement.CourseTitle“</a>, тема „@placement.TopicTitle“.
+                            <div class="small">Без код: записаните ученици го започват от темата и решават с профила си — името идва от профила, номер не се иска. Не се вижда в каталога.</div>
+                        </div>
+                    </div>
+                }
+                else
+                {
                 <div class="mb-3">
                     <label asp-for="SchoolClassId" class="form-label"></label>
                     <select asp-for="SchoolClassId" class="form-select">
@@ -43,6 +69,7 @@ else
                     </select>
                     <span asp-validation-for="SchoolClassId" class="text-danger small"></span>
                 </div>
+                }
 
                 <div class="mb-3">
                     <label asp-for="QuizId" class="form-label"></label>
@@ -63,7 +90,14 @@ else
                 <partial name="_ExamSettingsFields" model="Model" />
 
                 <button type="submit" class="btn btn-primary">Назначи</button>
-                <a asp-action="Index" class="btn btn-link">Отказ</a>
+                @if (placement != null)
+                {
+                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@placement.CourseId" asp-fragment="topic-@placement.TopicId" class="btn btn-link">Отказ</a>
+                }
+                else
+                {
+                    <a asp-action="Index" class="btn btn-link">Отказ</a>
+                }
             </form>
         </div>
     </div>

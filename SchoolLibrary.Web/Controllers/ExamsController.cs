@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Quizzes;
@@ -142,27 +143,46 @@ namespace SchoolLibrary.Controllers
 
         // ---------- Exams ----------
 
-        // GET: Exams/Create?classId=1&quizId=2 — give a practice quiz to a class
+        // GET: Exams/Create?classId=1&quizId=2 — give a practice quiz to a class; ?topic=7 — to that topic's course
         [HttpGet]
-        public async Task<IActionResult> Create(int? classId, int? quizId)
+        public async Task<IActionResult> Create(int? classId, int? quizId, int? topic = null, [FromServices] ICourseService? courses = null)
         {
-            var vm = new ExamAssignFormViewModel { SchoolClassId = classId ?? 0, QuizId = quizId ?? 0 };
+            var (placement, refusal) = await PlacementAsync(courses, topic);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            var vm = new ExamAssignFormViewModel
+            {
+                SchoolClassId = classId ?? 0,
+                QuizId = quizId ?? 0,
+                CourseTopicId = placement?.TopicId,
+                Placement = placement
+            };
             return View(await FillChoicesAsync(vm));
         }
 
         // POST: Exams/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(ExamAssignFormViewModel vm)
+        public async Task<IActionResult> Create(ExamAssignFormViewModel vm, [FromServices] ICourseService? courses = null)
         {
+            var (placement, refusal) = await PlacementAsync(courses, vm.CourseTopicId);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+
+            vm.Placement = placement;
             if (!ModelState.IsValid)
             {
                 return View(await FillChoicesAsync(vm));
             }
 
             var result = await _exams.CreateAsync(
-                new ExamAssignmentInput(vm.QuizId, vm.SchoolClassId, vm.TimeLimitMinutes, vm.MaxLeaves, vm.CodeHints, vm.OneQuestionPerPage,
-                    vm.GradingMethod, vm.GradeScaleId),
+                new ExamAssignmentInput(vm.QuizId, placement == null ? vm.SchoolClassId : null, vm.TimeLimitMinutes, vm.MaxLeaves,
+                    vm.CodeHints, vm.OneQuestionPerPage, vm.GradingMethod, vm.GradeScaleId, placement?.TopicId),
                 CurrentUserId, IsAdministrator);
 
             if (result.Error == ServiceError.Forbidden)
@@ -174,6 +194,12 @@ namespace SchoolLibrary.Controllers
             {
                 ModelState.AddModelError(string.Empty, result.Message!);
                 return View(await FillChoicesAsync(vm));
+            }
+
+            if (placement != null)
+            {
+                TempData["SuccessMessage"] = "Изпитът е добавен в курса. Учениците го започват от темата — без код.";
+                return RedirectToAction("Details", "Courses", new { id = placement.CourseId }, $"topic-{placement.TopicId}");
             }
 
             TempData["SuccessMessage"] = $"Изпитът е назначен. Код за учениците: {result.Value!.Code}";
@@ -210,10 +236,10 @@ namespace SchoolLibrary.Controllers
                     OneQuestionPerPage = exam.OneQuestionPerPage,
                     GradingMethod = exam.GradingMethod,
                     GradeScaleId = exam.GradeScaleId,
-                    // The scales of the class's teacher (also when an administrator opens the exam)
-                    Scales = exam.SchoolClass.OwnerId == null
+                    // The scales of the exam's teacher (the class's, or the course owner's), also for an administrator
+                    Scales = exam.ScaleOwnerId == null
                         ? new List<GradeScaleListItem>()
-                        : await _scales.GetForOwnerAsync(exam.SchoolClass.OwnerId)
+                        : await _scales.GetForOwnerAsync(exam.ScaleOwnerId)
                 }
             });
         }
@@ -383,10 +409,51 @@ namespace SchoolLibrary.Controllers
 
         private async Task<ExamAssignFormViewModel> FillChoicesAsync(ExamAssignFormViewModel vm)
         {
+            if (vm.Placement is { } placement)
+            {
+                // A course exam: the teacher's quizzes and the course's own, graded on the course owner's scales
+                vm.Quizzes = await _exams.GetAssignableQuizzesAsync(CurrentUserId, placement.CourseId);
+                vm.Scales = placement.CourseOwnerId == null
+                    ? new List<GradeScaleListItem>()
+                    : await _scales.GetForOwnerAsync(placement.CourseOwnerId);
+                return vm;
+            }
+
             vm.Classes = await _classes.GetForOwnerAsync(OwnerScope);
             vm.Quizzes = await _exams.GetAssignableQuizzesAsync(OwnerScope);
             vm.Scales = await _scales.GetForOwnerAsync(OwnerScope);
             return vm;
+        }
+
+        // The course topic a course exam is made in; a refusal when the course is not seen or not the teacher's to edit
+        private async Task<(CourseTopicPlacement? Placement, IActionResult? Refusal)> PlacementAsync(ICourseService? courses, int? topicId)
+        {
+            if (topicId is not int id)
+            {
+                return (null, null);
+            }
+
+            // Never fall back to a class exam when a course was asked for
+            ArgumentNullException.ThrowIfNull(courses);
+
+            var result = await courses.GetPlacementAsync(id, ResourceViewer.For(User));
+            if (result.Succeeded)
+            {
+                return (result.Value, null);
+            }
+
+            if (result.Error == ServiceError.NotFound)
+            {
+                return (null, NotFound());
+            }
+
+            if (result.Error == ServiceError.Forbidden)
+            {
+                return (null, Forbid());
+            }
+
+            TempData["ErrorMessage"] = result.Message;
+            return (null, RedirectToAction("Index", "Courses"));
         }
 
         // GET: Exams/Monitor/5 — the students who are still solving, refreshed by the page every few seconds

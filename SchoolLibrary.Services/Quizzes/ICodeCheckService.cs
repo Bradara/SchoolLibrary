@@ -1,3 +1,4 @@
+using SchoolLibrary.Services.Resources;
 using SchoolLibrary.Services.Common;
 
 namespace SchoolLibrary.Services.Quizzes;
@@ -9,7 +10,8 @@ namespace SchoolLibrary.Services.Quizzes;
 public interface ICodeCheckService
 {
     /// <summary>Checks a program while practising. Nothing is stored: the page keeps the count of wrong checks.</summary>
-    Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code, string? language = null);
+    Task<ServiceResult<CodeCheckResult>> CheckPracticeAsync(int quizId, int questionId, string? code, string? language = null,
+        ResourceViewer? viewer = null);
 
     /// <summary>Checks a program during the exam attempt with <paramref name="token"/> and stores the check.</summary>
     Task<ServiceResult<CodeCheckResult>> CheckExamAsync(Guid token, int questionId, string? code, string? language = null);

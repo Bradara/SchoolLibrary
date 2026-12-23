@@ -4,7 +4,9 @@ using SchoolLibrary.Data.Common;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Reading;
+using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Resources;
 
 namespace SchoolLibrary.Services.Lessons;
@@ -45,14 +47,21 @@ public class LessonService : ILessonService
             .Include(i => i.Resource).ThenInclude(r => r!.File)
             .Include(i => i.Quiz)
             .Include(i => i.ExamAssignment).ThenInclude(e => e!.Quiz)
-            .Include(i => i.ExamAssignment).ThenInclude(e => e!.SchoolClass)
-            .OrderBy(i => i.Order).ThenBy(i => i.Id)
+                        .OrderBy(i => i.Order).ThenBy(i => i.Id)
             .ToListAsync();
+
+        // Decided in SQL: a course's own resource or practice follows its course (members, hidden items)
+        var resourceIds = items.Where(i => i.ResourceId != null).Select(i => i.ResourceId!.Value).ToList();
+        var visibleResources = (await _context.Resources.VisibleTo(viewer)
+            .Where(r => resourceIds.Contains(r.Id)).Select(r => r.Id).ToListAsync()).ToHashSet();
+        var quizIds = items.Where(i => i.QuizId != null).Select(i => i.QuizId!.Value).ToList();
+        var practisable = (await _context.Quizzes.PractisableBy(viewer)
+            .Where(q => quizIds.Contains(q.Id)).Select(q => q.Id).ToListAsync()).ToHashSet();
 
         var steps = new List<LessonStep>();
         foreach (var item in items)
         {
-            var step = ToStep(item, steps.Count + 2, viewer, canEdit);
+            var step = ToStep(item, steps.Count + 2, canEdit, visibleResources, practisable);
             if (step != null)
             {
                 steps.Add(step);
@@ -64,11 +73,12 @@ public class LessonService : ILessonService
     }
 
     // A step as the viewer sees it, or null when it is hidden from them. The teacher sees every step.
-    private static LessonStep? ToStep(LessonItem item, int number, ResourceViewer viewer, bool canEdit)
+    private static LessonStep? ToStep(LessonItem item, int number, bool canEdit,
+        IReadOnlySet<int> visibleResources, IReadOnlySet<int> practisable)
     {
         if (item.Resource is { } resource)
         {
-            if (!ResourceVisibility.CanView(resource, viewer))
+            if (!visibleResources.Contains(resource.Id))
             {
                 return canEdit
                     ? new LessonStep(item.Id, number, LessonStepKind.Resource, resource.Id, "Недостъпен ресурс",
@@ -79,12 +89,13 @@ public class LessonService : ILessonService
             var media = ResourceMedia.For(resource);
             return new LessonStep(item.Id, number, LessonStepKind.Resource, resource.Id, resource.Title,
                 media.Icon, media.Label, item.Note,
-                HiddenFromStudents: !resource.Audience.HasFlag(ResourceAudience.Students));
+                // A course's own resource is shown to the course's students whatever its audience
+                HiddenFromStudents: resource.CourseId == null && !resource.Audience.HasFlag(ResourceAudience.Students));
         }
 
         if (item.Quiz is { } quiz)
         {
-            var visible = quiz.Mode == QuizMode.Practice && quiz.IsPublished;
+            var visible = practisable.Contains(quiz.Id);
             if (!visible && !canEdit)
             {
                 return null;
@@ -96,10 +107,10 @@ public class LessonService : ILessonService
 
         if (item.ExamAssignment is { } exam)
         {
-            // The code is never part of the step: students enter it on the exam page
+            // The code is never part of the step: students enter it on the exam page (a course exam has none)
             return new LessonStep(item.Id, number, LessonStepKind.Exam, exam.Id, exam.Quiz.Title,
                 LessonStepLooks.ExamIcon, LessonStepLooks.ExamLabel, item.Note,
-                IsClosed: !exam.IsOpen, ClassName: exam.SchoolClass.Name);
+                IsClosed: !exam.IsOpen, ClassName: exam.SchoolClass?.Name, IsCourseExam: exam.IsCourseExam);
         }
 
         return null;
@@ -134,7 +145,10 @@ public class LessonService : ILessonService
             case LessonCandidateSource.Uploads:
             {
                 var kind = source == LessonCandidateSource.Free ? ResourceKind.External : ResourceKind.Upload;
-                var query = _context.Resources.AsNoTracking().VisibleTo(viewer).Where(r => r.Kind == kind);
+                // The catalog, and a lesson made in a course also that course's own content (never another course's)
+                var courseId = lesson.Value!.CourseId;
+                var query = _context.Resources.AsNoTracking().VisibleTo(viewer)
+                    .Where(r => r.Kind == kind && (r.CourseId == null || r.CourseId == courseId));
                 var subjectIds = lesson.Value!.Categories.Select(c => c.Id).ToList();
                 if (sameSubject && subjectIds.Count > 0)
                 {
@@ -164,8 +178,10 @@ public class LessonService : ILessonService
 
             case LessonCandidateSource.Quizzes:
             {
+                var courseId = lesson.Value!.CourseId;
                 var query = _context.Quizzes.AsNoTracking()
-                    .Where(q => userId != null && q.OwnerId == userId && q.Mode == QuizMode.Practice);
+                    .Where(q => userId != null && q.Mode == QuizMode.Practice
+                        && ((q.CourseId == null && q.OwnerId == userId) || (courseId != null && q.CourseId == courseId)));
                 if (term != null)
                 {
                     query = query.Where(q => q.Title.ToLower().Contains(term));
@@ -186,22 +202,21 @@ public class LessonService : ILessonService
             case LessonCandidateSource.Exams:
             {
                 var query = _context.ExamAssignments.AsNoTracking()
-                    .Where(e => userId != null && e.SchoolClass.OwnerId == userId);
+                    .PlaceableBy(userId, lesson.Value!.CourseId);
                 if (term != null)
                 {
-                    query = query.Where(e => e.Quiz.Title.ToLower().Contains(term) || e.SchoolClass.Name.ToLower().Contains(term));
+                    query = query.Matching(term);
                 }
 
                 total = await query.CountAsync();
                 var exams = await query
                     .Include(e => e.Quiz)
-                    .Include(e => e.SchoolClass)
                     .OrderByDescending(e => e.CreatedOn).ThenByDescending(e => e.Id)
                     .Skip((page - 1) * pageSize).Take(pageSize)
                     .ToListAsync();
                 var addedIds = added.Where(a => a.ExamAssignmentId != null).Select(a => a.ExamAssignmentId!.Value).ToHashSet();
                 items = exams.Select(e => new LessonCandidate(LessonStepKind.Exam, e.Id, e.Quiz.Title,
-                    $"{e.SchoolClass.Name} · {(e.IsOpen ? "отворен" : "затворен")}",
+                    $"{(e.IsCourseExam ? "Изпит в курса" : e.TargetName)} · {(e.IsOpen ? "отворен" : "затворен")}",
                     LessonStepLooks.ExamIcon, addedIds.Contains(e.Id))).ToList();
                 break;
             }
@@ -245,15 +260,19 @@ public class LessonService : ILessonService
         var quizIds = fresh.Where(t => t.Kind == LessonStepKind.Quiz).Select(t => t.Id).ToList();
         var examIds = fresh.Where(t => t.Kind == LessonStepKind.Exam).Select(t => t.Id).ToList();
 
-        // Only resources the teacher can see (not lessons, not this lesson), their own practice quizzes and exams
+        // Only resources the teacher can see (not lessons, not this lesson), their own practice quizzes and exams;
+        // a course's own content only in a lesson of the same course
+        var courseId = lesson.Value!.CourseId;
         var allowedResources = await _context.Resources.VisibleTo(viewer)
-            .Where(r => resourceIds.Contains(r.Id) && r.Kind != ResourceKind.Lesson)
+            .Where(r => resourceIds.Contains(r.Id) && r.Kind != ResourceKind.Lesson && (r.CourseId == null || r.CourseId == courseId))
             .Select(r => r.Id).ToListAsync();
         var allowedQuizzes = await _context.Quizzes
-            .Where(q => quizIds.Contains(q.Id) && userId != null && q.OwnerId == userId && q.Mode == QuizMode.Practice)
+            .Where(q => quizIds.Contains(q.Id) && userId != null && q.Mode == QuizMode.Practice
+                && ((q.CourseId == null && q.OwnerId == userId) || (courseId != null && q.CourseId == courseId)))
             .Select(q => q.Id).ToListAsync();
         var allowedExams = await _context.ExamAssignments
-            .Where(e => examIds.Contains(e.Id) && userId != null && e.SchoolClass.OwnerId == userId)
+            .Where(e => examIds.Contains(e.Id))
+            .PlaceableBy(userId, courseId)
             .Select(e => e.Id).ToListAsync();
 
         if (allowedResources.Count != resourceIds.Count

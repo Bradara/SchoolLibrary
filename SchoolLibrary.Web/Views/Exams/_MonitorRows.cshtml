@@ -1,6 +1,6 @@
 @using SchoolLibrary.ViewModels
 @model ExamMonitorViewModel
-@* The unfinished attempts of a class exam; rendered with the page and again by its refresh (sl-exam-monitor.js) *@
+@* The unfinished attempts of an exam; rendered with the page and again by its refresh (sl-exam-monitor.js) *@
 
 @{
     var monitor = Model.Monitor;
@@ -24,7 +24,10 @@ else
         <table class="table table-hover align-middle">
             <thead>
                 <tr>
-                    <th class="text-center">№</th>
+                    @if (!exam.IsCourseExam)
+                    {
+                        <th class="text-center">№</th>
+                    }
                     <th>Име</th>
                     <th>Отговорени</th>
                     @if (exam.TimeLimitMinutes.HasValue)
@@ -45,7 +48,10 @@ else
                     var active = ExamLiveLabels.IsActive(attempt.LastSeenOn, Model.Now);
                     var percent = attempt.QuestionCount == 0 ? 0 : attempt.Answered * 100 / attempt.QuestionCount;
                     <tr>
-                        <td class="text-center">@attempt.StudentNumber</td>
+                        @if (!exam.IsCourseExam)
+                        {
+                            <td class="text-center">@attempt.StudentNumber</td>
+                        }
                         <td>@attempt.StudentName</td>
                         <td style="min-width: 9rem;">
                             <div class="d-flex align-items-center gap-2">
@@ -89,20 +95,23 @@ else
                             <a asp-action="Live" asp-route-id="@attempt.Id" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-eye"></i> Отговори
                             </a>
-                            @* Started in another browser: the student cannot go on elsewhere until the teacher allows it once *@
-                            @if (attempt.ResumeAllowed)
+                            @* A class exam started in another browser: the student cannot go on elsewhere until the teacher allows it once *@
+                            @if (!exam.IsCourseExam)
                             {
-                                <span class="badge text-bg-info" title="Ученикът може да въведе кода, името и номера си на друго устройство">може да продължи другаде</span>
-                            }
-                            else
-                            {
-                                <form method="post" asp-action="AllowResume" asp-route-id="@attempt.Id" class="d-inline">
-                                    <input type="hidden" name="examId" value="@exam.Id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Ученикът да продължи от друго устройство или браузър"
-                                            aria-label="Разреши на @attempt.StudentName да продължи от друго устройство">
-                                        <i class="bi bi-unlock" aria-hidden="true"></i> Друго устройство
-                                    </button>
-                                </form>
+                                if (attempt.ResumeAllowed)
+                                {
+                                    <span class="badge text-bg-info" title="Ученикът може да въведе кода, името и номера си на друго устройство">може да продължи другаде</span>
+                                }
+                                else
+                                {
+                                    <form method="post" asp-action="AllowResume" asp-route-id="@attempt.Id" class="d-inline">
+                                        <input type="hidden" name="examId" value="@exam.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Ученикът да продължи от друго устройство или браузър"
+                                                aria-label="Разреши на @attempt.StudentName да продължи от друго устройство">
+                                            <i class="bi bi-unlock" aria-hidden="true"></i> Друго устройство
+                                        </button>
+                                    </form>
+                                }
                             }
                             <form method="post" asp-action="SubmitAttempt" asp-route-id="@attempt.Id" class="d-inline"
                                   onsubmit="return confirm('Да предам ли опита със запазените до момента отговори?');">

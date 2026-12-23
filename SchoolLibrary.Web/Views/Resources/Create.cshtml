@@ -15,7 +15,14 @@
 
             <div class="form-group mt-4">
                 <input type="submit" value="Запази" class="btn btn-primary" />
-                <a asp-action="Index" class="btn btn-secondary">Отказ</a>
+                @if (Model.Placement is { } placement)
+                {
+                    <a asp-controller="Courses" asp-action="Details" asp-route-id="@placement.CourseId" asp-fragment="topic-@placement.TopicId" class="btn btn-secondary">Отказ</a>
+                }
+                else
+                {
+                    <a asp-action="Index" class="btn btn-secondary">Отказ</a>
+                }
             </div>
         </form>
     </div>

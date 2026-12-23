@@ -135,6 +135,19 @@ public class CourseEditorControllersTests
     }
 
     [Fact]
+    public async Task Delete_Get_ShowsWhatGoesWithTheCourse()
+    {
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View());
+        _courses.Setup(c => c.GetOwnContentAsync(5, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult<CourseOwnContent>.Success(new CourseOwnContent(2, 1, false)));
+
+        var model = Assert.IsType<CourseDeleteViewModel>(Assert.IsType<ViewResult>(await Courses().Delete(5)).Model);
+
+        Assert.Equal(new CourseOwnContent(2, 1, false), model.Own);
+        Assert.Equal(5, model.Course.Id);
+    }
+
+    [Fact]
     public async Task Delete_Post_ConflictIsAMessage()
     {
         _courses.Setup(c => c.DeleteAsync(5, It.IsAny<ResourceViewer>()))

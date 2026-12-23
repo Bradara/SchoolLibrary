@@ -4,6 +4,7 @@ using SchoolLibrary.Data.Common;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 
 namespace SchoolLibrary.Services.Resources;
 
@@ -90,7 +91,7 @@ public class ResourceService : IResourceService
 
     public async Task<IReadOnlyList<ResourceOwnerOption>> GetOwnersAsync(ResourceViewer viewer)
     {
-        var visible = _context.Resources.VisibleTo(viewer);
+        var visible = _context.Resources.InCatalog().VisibleTo(viewer);
 
         return await _context.Users
             .AsNoTracking()
@@ -103,8 +104,8 @@ public class ResourceService : IResourceService
 
     public async Task<Resource?> GetDetailsAsync(int id, ResourceViewer viewer)
     {
-        var resource = await LoadDetailsAsync(id);
-        return resource != null && ResourceVisibility.CanView(resource, viewer) ? resource : null;
+        // In SQL: a course's own resource needs its course's members and items to decide
+        return await CanViewAsync(id, viewer) ? await LoadDetailsAsync(id) : null;
     }
 
     public async Task<bool> CanViewAsync(int id, ResourceViewer viewer) =>
@@ -119,6 +120,7 @@ public class ResourceService : IResourceService
             .Include(r => r.Owner)
             .Include(r => r.License)
             .Include(r => r.File)
+            .Include(r => r.Course)
             .AsSplitQuery()
             .FirstOrDefaultAsync(r => r.Id == id);
     }
@@ -190,6 +192,19 @@ public class ResourceService : IResourceService
             return ServiceResult<Resource>.Failure(ServiceError.Invalid, UploadNeedsFileMessage);
         }
 
+        // Made in a course: the creator must edit the course's content (checked before anything else is said)
+        CourseTopic? topic = null;
+        if (input.CourseTopicId is int topicId)
+        {
+            var found = await CoursePlacement.FindTopicAsync(_context, topicId, ownerId);
+            if (!found.Succeeded)
+            {
+                return ServiceResult<Resource>.Failure(found.Error, found.Message!);
+            }
+
+            topic = found.Value;
+        }
+
         var validation = Validate(input);
         if (validation != null)
         {
@@ -211,6 +226,11 @@ public class ResourceService : IResourceService
         if (error != null)
         {
             return ServiceResult<Resource>.Failure(ServiceError.Invalid, error);
+        }
+
+        if (topic != null)
+        {
+            await CoursePlacement.PlaceAsync(_context, topic, resource);
         }
 
         _context.Resources.Add(resource);
@@ -285,6 +305,11 @@ public class ResourceService : IResourceService
             return ServiceResult<Resource>.Failure(ServiceError.Forbidden, ForbiddenMessage);
         }
 
+        if (resource.CourseId != null)
+        {
+            return ServiceResult<Resource>.Failure(ServiceError.Invalid, "Кой вижда материал от курс, решава курсът.");
+        }
+
         resource.Audience = ResourceVisibility.Clean(audience);
         await _context.SaveChangesAsync();
 
@@ -319,6 +344,9 @@ public class ResourceService : IResourceService
 
     private static IQueryable<Resource> ApplyFilter(IQueryable<Resource> query, ResourceFilter filter)
     {
+        // The catalog lists only its own resources: a course's content is reached through the course
+        query = query.InCatalog();
+
         if (!string.IsNullOrWhiteSpace(filter.SearchText))
         {
             // Lower-casing both sides makes the search case-insensitive in PostgreSQL as well

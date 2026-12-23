@@ -1,8 +1,10 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using SchoolLibrary.Services.Resources;
 using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Storage;
 
 namespace SchoolLibrary.Services.Quizzes;
@@ -140,6 +142,22 @@ public class QuizService : IQuizService
             CreatedOn = DateTime.UtcNow,
             Code = input.Mode == QuizMode.Exam ? await GenerateUniqueCodeAsync() : null
         };
+
+        if (input.CourseTopicId is int topicId)
+        {
+            if (input.Mode != QuizMode.Practice)
+            {
+                return ServiceResult<Quiz>.Failure(ServiceError.Invalid, "В курс се създават само упражнения.");
+            }
+
+            var topic = await CoursePlacement.FindTopicAsync(_context, topicId, ownerId);
+            if (!topic.Succeeded)
+            {
+                return ServiceResult<Quiz>.Failure(topic.Error, topic.Message!);
+            }
+
+            await CoursePlacement.PlaceAsync(_context, topic.Value!, quiz);
+        }
 
         _context.Quizzes.Add(quiz);
         await _context.SaveChangesAsync();
@@ -389,7 +407,7 @@ public class QuizService : IQuizService
     public async Task<PagedResult<QuizListItem>> GetPublishedPracticeAsync(int page, int pageSize = 10)
     {
         var query = _context.Quizzes.AsNoTracking()
-            .Where(q => q.Mode == QuizMode.Practice && q.IsPublished);
+            .Where(q => q.Mode == QuizMode.Practice && q.IsPublished && q.CourseId == null);
 
         var totalCount = await query.CountAsync();
 
@@ -414,10 +432,11 @@ public class QuizService : IQuizService
         return new PagedResult<QuizListItem>(items, totalCount, page, pageSize);
     }
 
-    public async Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id, int? seed = null)
+    public async Task<ServiceResult<PracticeSet>> GetPracticeSetAsync(int id, int? seed = null, ResourceViewer? viewer = null)
     {
         var quiz = await _context.Quizzes.AsNoTracking()
-            .FirstOrDefaultAsync(q => q.Id == id && q.Mode == QuizMode.Practice && q.IsPublished);
+            .PractisableBy(viewer)
+            .FirstOrDefaultAsync(q => q.Id == id);
         if (quiz == null)
         {
             return ServiceResult<PracticeSet>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
@@ -429,10 +448,12 @@ public class QuizService : IQuizService
     }
 
     public async Task<ServiceResult<QuizResult>> GradePracticeAsync(int quizId, IReadOnlyCollection<int> questionIds,
-        IReadOnlyDictionary<int, SubmittedAnswer> answers, IReadOnlyDictionary<int, int>? wrongChecks = null)
+        IReadOnlyDictionary<int, SubmittedAnswer> answers, IReadOnlyDictionary<int, int>? wrongChecks = null,
+        ResourceViewer? viewer = null)
     {
         var quiz = await _context.Quizzes.AsNoTracking()
-            .FirstOrDefaultAsync(q => q.Id == quizId && q.Mode == QuizMode.Practice && q.IsPublished);
+            .PractisableBy(viewer)
+            .FirstOrDefaultAsync(q => q.Id == quizId);
         if (quiz == null)
         {
             return ServiceResult<QuizResult>.Failure(ServiceError.NotFound, "Упражнението не е намерено.");
@@ -459,14 +480,14 @@ public class QuizService : IQuizService
     {
         var normalizedCode = NormalizeCode(code);
 
+        // A course exam has a code too (the column is required), but it is entered from the course, never by the code
         var assignment = await _context.ExamAssignments.AsNoTracking()
             .Include(e => e.Quiz)
-            .Include(e => e.SchoolClass)
-            .FirstOrDefaultAsync(e => e.Code == normalizedCode);
+            .FirstOrDefaultAsync(e => e.Code == normalizedCode && e.SchoolClassId != null);
         if (assignment != null)
         {
             return ServiceResult<ExamEntry>.Success(new ExamEntry(
-                normalizedCode, assignment.Quiz.Title, assignment.SchoolClass.Name, assignment.TimeLimitMinutes, assignment.IsOpen,
+                normalizedCode, assignment.Quiz.Title, assignment.SchoolClass!.Name, assignment.TimeLimitMinutes, assignment.IsOpen,
                 assignment.Id));
         }
 
@@ -507,7 +528,7 @@ public class QuizService : IQuizService
 
         var assignment = await _context.ExamAssignments
             .Include(e => e.Quiz)
-            .FirstOrDefaultAsync(e => e.Code == normalizedCode);
+            .FirstOrDefaultAsync(e => e.Code == normalizedCode && e.SchoolClassId != null);
         if (assignment != null)
         {
             return await StartClassExamAsync(assignment, name, number, knownTokens);
@@ -590,8 +611,7 @@ public class QuizService : IQuizService
         var attempt = await _context.QuizAttempts
             .AsNoTracking()
             .Include(a => a.Quiz)
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .Include(a => a.Questions.OrderBy(x => x.Order))
                 .ThenInclude(aq => aq.Question)
                     .ThenInclude(q => q.Options.OrderBy(o => o.Order))
@@ -609,8 +629,7 @@ public class QuizService : IQuizService
     private IQueryable<QuizAttempt> AttemptsToGrade()
         => _context.QuizAttempts
             .Include(a => a.Quiz)
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .Include(a => a.Questions.OrderBy(x => x.Order))
                 .ThenInclude(aq => aq.Question)
                     .ThenInclude(q => q.Options)
@@ -794,8 +813,7 @@ public class QuizService : IQuizService
         var attempt = await _context.QuizAttempts
             .AsNoTracking()
             .Include(a => a.Quiz)
-            .Include(a => a.ExamAssignment!)
-                .ThenInclude(e => e.SchoolClass)
+            .Include(a => a.ExamAssignment)
             .Include(a => a.Questions.OrderBy(x => x.Order))
                 .ThenInclude(aq => aq.Question)
                     .ThenInclude(q => q.Options.OrderBy(o => o.Order))

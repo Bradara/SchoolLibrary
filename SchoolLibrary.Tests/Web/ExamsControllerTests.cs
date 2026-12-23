@@ -283,7 +283,7 @@ public class ExamsControllerTests
     {
         _scales.Setup(s => s.GetForOwnerAsync("t1")).ReturnsAsync(new List<GradeScaleListItem> { new(new GradeScale { Id = 9, Name = "Строга" }, 0) });
 
-        var model = Assert.IsType<ExamAssignFormViewModel>(Assert.IsType<ViewResult>(await Controller().Create(null, null)).Model);
+        var model = Assert.IsType<ExamAssignFormViewModel>(Assert.IsType<ViewResult>(await Controller().Create(classId: null, quizId: null)).Model);
 
         Assert.Single(model.Scales);
     }
