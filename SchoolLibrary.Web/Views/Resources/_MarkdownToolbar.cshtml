@@ -13,7 +13,10 @@
     </div>
     <div class="btn-group btn-group-sm" role="group" aria-label="Вмъкване">
         <button type="button" class="btn btn-outline-secondary" data-md-action="link" title="Връзка (Ctrl+K)" aria-label="Връзка"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+        @if (ViewData["MarkdownNoImages"] is not true)
+        {
         <button type="button" class="btn btn-outline-secondary" data-md-action="image" title="Картинка (може и с Ctrl+V или с пускане на файла в текста)" aria-label="Картинка"><i class="bi bi-image" aria-hidden="true"></i></button>
+        }
         <button type="button" class="btn btn-outline-secondary" data-md-action="table" title="Таблица" aria-label="Таблица"><i class="bi bi-table" aria-hidden="true"></i></button>
         @* Code: a block in a language (colored on the server, MarkdownCode), without one, or code inside a line *@
         <div class="btn-group btn-group-sm" role="group">
@@ -68,5 +71,8 @@
         </div>
     </div>
     @* The picture chosen with the button; it has no name, so it is never sent with the form *@
+    @if (ViewData["MarkdownNoImages"] is not true)
+    {
     <input type="file" class="d-none" accept="@SchoolLibrary.Services.Quizzes.QuestionImageFiles.AcceptAttribute" tabindex="-1" aria-hidden="true" data-md-image-input />
+    }
 </div>

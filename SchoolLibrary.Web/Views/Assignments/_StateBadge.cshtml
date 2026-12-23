@@ -1,0 +1,20 @@
+@* The student's own state in an assignment, next to it on the course page *@
+@model SchoolLibrary.Services.Assignments.SubmissionState
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Services.Quizzes
+@switch (Model.Status)
+{
+    case SubmissionStatus.Graded:
+        <span class="badge text-bg-success fw-normal"><i class="bi bi-award" aria-hidden="true"></i> @QuizPoints.Format(Model.Points ?? 0) от @Model.MaxPoints т.</span>
+        break;
+    case SubmissionStatus.Returned:
+        <span class="badge text-bg-warning fw-normal"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> върнато за поправка</span>
+        break;
+    case SubmissionStatus.Submitted:
+        <span class="badge text-bg-light border fw-normal"><i class="bi bi-check2-circle" aria-hidden="true"></i> предадено</span>
+        break;
+}
+@if (Model.HasDraft && Model.Status != SubmissionStatus.Graded)
+{
+    <span class="badge text-bg-light border fw-normal"><i class="bi bi-hourglass-split" aria-hidden="true"></i> @(Model.Status == null ? "започнато" : "непредадени промени")</span>
+}

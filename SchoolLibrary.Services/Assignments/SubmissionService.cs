@@ -52,6 +52,24 @@ public class SubmissionService : ISubmissionService
             Refusal(assignment, work.LastOrDefault(), DateTime.UtcNow)));
     }
 
+    public async Task<IReadOnlyDictionary<int, SubmissionState>> GetStatesAsync(string userId, IReadOnlyCollection<int> assignmentIds)
+    {
+        if (assignmentIds.Count == 0)
+        {
+            return new Dictionary<int, SubmissionState>();
+        }
+
+        var rows = await _context.AssignmentSubmissions.AsNoTracking()
+            .Where(s => s.UserId == userId && assignmentIds.Contains(s.AssignmentId))
+            .Select(s => new { s.AssignmentId, s.Number, s.Status, s.Points, s.Assignment.MaxPoints })
+            .ToListAsync();
+        return rows.GroupBy(s => s.AssignmentId).ToDictionary(g => g.Key, g =>
+        {
+            var last = g.Where(s => s.Status != SubmissionStatus.Draft).MaxBy(s => s.Number);
+            return new SubmissionState(g.Any(s => s.Status == SubmissionStatus.Draft), last?.Status, last?.Points, g.First().MaxPoints);
+        });
+    }
+
     public async Task<ServiceResult> StartAsync(int assignmentId, ResourceViewer viewer) =>
         await OpenDraftAsync(assignmentId, viewer);
 

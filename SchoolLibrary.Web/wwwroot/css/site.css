@@ -2295,3 +2295,50 @@ a.lesson-step:focus-visible {
 .course-item {
     scroll-margin-top: 1rem;
 }
+
+/* A student's work on an assignment: a lower editor than for a document, the photos as small pictures */
+.assignment-work .sl-md-editor textarea[data-markdown-editor],
+.assignment-work .sl-md-editor .sl-md-codemirror,
+.assignment-work .sl-md-preview {
+  height: 40vh;
+  min-height: 14rem;
+}
+
+/* On a phone the preview is under the editor, so it is only as tall as what is written */
+@media (max-width: 767.98px) {
+  .assignment-work .sl-md-preview {
+    height: auto;
+    min-height: 5rem;
+    max-height: 60vh;
+  }
+}
+
+.work-files li {
+  width: 8rem;
+}
+
+.work-files img,
+.work-files .work-file-pdf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8rem;
+  height: 8rem;
+  object-fit: cover;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
+}
+
+.work-files .work-file-pdf {
+  font-size: 3rem;
+}
+
+.work-files .work-file-name {
+  display: block;
+  font-size: .875rem;
+}
+
+.work-comment {
+  white-space: pre-line;
+}

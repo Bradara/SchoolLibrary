@@ -1,9 +1,15 @@
-@* An assignment for a student of the course *@
+@* An assignment for a student of the course: what was handed in, the condition, and the work itself *@
 @model SchoolLibrary.Services.Assignments.StudentAssignmentView
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Data.Models
+@using SchoolLibrary.Extensions
 @using SchoolLibrary.ViewModels
 @{
     var assignment = Model.Assignment;
     var coursePath = ViewData[CoursePathBarModel.ViewDataKey] as CoursePathBarModel;
+    var last = Model.Last;
+    // With handed-in work the form opens only after the student asks to change it
+    var works = Model.CanWork && (last == null || Model.Draft != null);
     ViewData["Title"] = assignment.Title;
 }
 <partial name="_Crumbs" model="assignment" />
@@ -15,11 +21,164 @@
 
 <h1 class="h2 mb-2 text-break"><i class="bi bi-journal-check" aria-hidden="true"></i> @assignment.Title</h1>
 
-@if (Model.Refusal != null)
+@if (Model.Refusal != null && last?.Status != SubmissionStatus.Graded)
 {
     <div class="alert alert-secondary py-2"><i class="bi bi-info-circle" aria-hidden="true"></i> @Model.Refusal</div>
 }
 
 <partial name="_Condition" model="assignment" />
 
+@if (last != null)
+{
+    <section class="card mb-3" aria-labelledby="last-title">
+        <div class="card-body">
+            <h2 class="h5 card-title d-flex flex-wrap align-items-center gap-2" id="last-title">
+                Моето решение
+                @switch (last.Status)
+                {
+                    case SubmissionStatus.Graded:
+                        <span class="badge text-bg-success">оценено</span>
+                        break;
+                    case SubmissionStatus.Returned:
+                        <span class="badge text-bg-warning">върнато за поправка</span>
+                        break;
+                    default:
+                        <span class="badge text-bg-secondary">чака проверка</span>
+                        break;
+                }
+            </h2>
+            <partial name="_WorkDone" model="new WorkDoneModel(assignment, last)" />
+            @if (Model.CanWork && Model.Draft == null)
+            {
+                <form method="post" asp-action="StartWork" asp-route-id="@assignment.Id" class="mt-3">
+                    <partial name="_CoursePathFields" model="coursePath" />
+                    <button type="submit" class="btn @(last.Status == SubmissionStatus.Returned ? "btn-primary" : "btn-outline-primary")">
+                        <i class="bi bi-pencil" aria-hidden="true"></i> @(last.Status == SubmissionStatus.Returned ? "Поправи решението" : "Промени решението")
+                    </button>
+                    @if (last.Status == SubmissionStatus.Submitted)
+                    {
+                        <span class="small text-body-secondary ms-2">@(assignment.DueOn == null ? "Може, докато не е проверено." : "Може до срока, докато не е проверено.")</span>
+                    }
+                </form>
+            }
+        </div>
+    </section>
+}
+
+@if (works)
+{
+    <section class="card mb-3 assignment-work" id="work" aria-labelledby="work-title">
+        <div class="card-body">
+            <h2 class="h5 card-title" id="work-title">@(last == null ? "Моето решение" : last.Status == SubmissionStatus.Returned ? "Поправка" : "Промяна на решението")</h2>
+            @if (Model.Replaces)
+            {
+                <p class="small text-body-secondary">Предаденото решение остава в сила, докато не предадете новото.</p>
+            }
+            <form method="post" asp-action="SubmitWork" asp-route-id="@assignment.Id" enctype="multipart/form-data"
+                  data-assignment-work data-markdown-editor-form
+                  data-save-url="@Url.Action("SaveWork", new { id = assignment.Id })"
+                  data-files-url="@Url.Action("AddWorkFiles", new { id = assignment.Id })"
+                  data-preview-url="@Url.Action("PreviewWork")"
+                  data-codemirror-lib="@Url.Content("~/lib/codemirror/")">
+                <partial name="_CoursePathFields" model="coursePath" />
+                <input type="hidden" name="seen" value="@(last?.Id ?? 0)" />
+
+                @if (assignment.AcceptsText)
+                {
+                    ViewData["MarkdownLabel"] = "Текст";
+                    ViewData["MarkdownMaxLength"] = AssignmentSubmission.MaxTextLength;
+                    ViewData["MarkdownNoImages"] = true;
+                    <partial name="~/Views/Resources/_MarkdownEditor.cshtml" model="Model.Draft?.Text ?? string.Empty" />
+                }
+
+                @if (assignment.AcceptsFiles)
+                {
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6 fw-semibold mb-2">Файлове</legend>
+                        <div data-work-files><partial name="_WorkFiles" model="Model" /></div>
+                        <label class="form-label small mb-1" for="work-file-input">Добави PDF или снимки</label>
+                        <div class="input-group" style="max-width: 32rem;">
+                            <input type="file" class="form-control" id="work-file-input" name="files" multiple
+                                   accept="application/pdf,image/jpeg,image/png,image/webp" />
+                            <button type="submit" class="btn btn-outline-primary" formaction="@Url.Action("AddWorkFiles", new { id = assignment.Id })" data-add-files>Добави</button>
+                        </div>
+                        <div class="form-text">Един PDF и до @SubmissionFile.MaxPhotos снимки, всеки файл до @(SubmissionFile.MaxSizeBytes / (1024 * 1024)) МБ. Снимайте страниците по ред.</div>
+                        <div class="small mt-1" data-files-status aria-live="polite"></div>
+                    </fieldset>
+                }
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="submit" class="btn btn-primary" data-submit-work><i class="bi bi-send" aria-hidden="true"></i> Предай</button>
+                    @if (assignment.AcceptsText)
+                    {
+                        <button type="submit" class="btn btn-outline-secondary" formaction="@Url.Action("SaveWork", new { id = assignment.Id })" data-save-work>Запази черновата</button>
+                    }
+                    <span class="small text-body-secondary" data-work-status aria-live="polite">@(Model.Draft == null ? null : $"Черновата е запазена на {AssignmentLabels.Time(Model.Draft.SavedOn)}.")</span>
+                </div>
+                <p class="small text-body-secondary mt-2 mb-0">Учителят вижда решението, след като го предадете.</p>
+            </form>
+            @if (last != null)
+            {
+                <form method="post" asp-action="DiscardWork" asp-route-id="@assignment.Id" class="mt-2"
+                      data-confirm="Да се изтрие ли черновата? Предаденото решение остава.">
+                    <partial name="_CoursePathFields" model="coursePath" />
+                    <button type="submit" class="btn btn-sm btn-link link-danger px-0">Откажи се от промените</button>
+                </form>
+            }
+        </div>
+    </section>
+}
+else if (Model.Draft != null && last?.Status != SubmissionStatus.Graded)
+{
+    <details class="card card-body mb-3">
+        <summary>Непредадена чернова от @AssignmentLabels.Time(Model.Draft.SavedOn)</summary>
+        <div class="mt-3">
+            @Html.MarkdownBlock(Model.Draft.Text)
+            @if (Model.Draft.Files.Count > 0)
+            {
+                <partial name="_FileList" model="Model.Draft.Files" />
+            }
+        </div>
+    </details>
+}
+
+@if (Model.Work.Count > 1)
+{
+    <section class="mb-3" aria-labelledby="history-title">
+        <h2 class="h5" id="history-title">Предишни решения</h2>
+        @foreach (var work in Model.Work.SkipLast(1).Reverse())
+        {
+            <details class="card card-body mb-2">
+                <summary>Решение @work.Number · върнато за поправка</summary>
+                <div class="mt-3"><partial name="_WorkDone" model="new WorkDoneModel(assignment, work)" /></div>
+            </details>
+        }
+    </section>
+}
+
 <partial name="_CoursePathFooter" model="coursePath" />
+
+@if (works)
+{
+    @if (assignment.AcceptsText)
+    {
+        <partial name="~/Views/Resources/_MarkdownDialogs.cshtml" />
+    }
+}
+
+@section Scripts {
+    @if (works && assignment.AcceptsText)
+    {
+        <link rel="stylesheet" href="~/lib/katex/katex.min.css" />
+        <script src="~/lib/katex/katex.min.js"></script>
+        <script src="~/lib/katex/contrib/mhchem.min.js"></script>
+        <script src="~/js/sl-markdown-math.js" asp-append-version="true"></script>
+        <script type="module" src="~/js/sl-markdown-diagrams.js" asp-append-version="true"></script>
+        <script src="~/js/sl-markdown-editor.js" asp-append-version="true"></script>
+        <script src="~/js/sl-markdown-tools.js" asp-append-version="true"></script>
+    }
+    @if (works)
+    {
+        <script src="~/js/sl-assignment-work.js" asp-append-version="true"></script>
+    }
+}

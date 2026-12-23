@@ -128,6 +128,10 @@
                                 {
                                     <span class="badge text-bg-light border fw-normal course-progress" data-practice-key="sl-practice-@item.TargetId" hidden></span>
                                 }
+                                @if (Model.StateOf(item) is { } state)
+                                {
+                                    <partial name="~/Views/Assignments/_StateBadge.cshtml" model="state" />
+                                }
                                 @if (item.IsClosed)
                                 {
                                     <span class="badge text-bg-light border fw-normal">@(item.Kind == CourseItemKind.Assignment ? "затворено" : "затворен")</span>

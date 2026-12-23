@@ -78,6 +78,26 @@ public class SubmissionServiceTests
         return work;
     }
 
+    // ---------- The state on the course page ----------
+
+    [Fact]
+    public async Task States_AreTheStudentsOwn_WithTheLastWork()
+    {
+        Assert.Empty(await _service.GetStatesAsync("student", []));
+        Assert.Empty(await _service.GetStatesAsync("student", [Id]));
+
+        await _service.SaveTextAsync(Id, "Чернова", Student);
+        Assert.Equal(new SubmissionState(true, null, null, _assignment.MaxPoints), (await _service.GetStatesAsync("student", [Id]))[Id]);
+
+        await HandInAndReviewAsync(SubmissionStatus.Returned);
+        await _service.StartAsync(Id, Student);
+        Assert.Equal(new SubmissionState(true, SubmissionStatus.Returned, null, _assignment.MaxPoints), (await _service.GetStatesAsync("student", [Id]))[Id]);
+
+        await HandInAndReviewAsync(SubmissionStatus.Graded);
+        Assert.Equal(new SubmissionState(false, SubmissionStatus.Graded, 5, _assignment.MaxPoints), (await _service.GetStatesAsync("student", [Id]))[Id]);
+        Assert.Empty(await _service.GetStatesAsync("other", [Id]));
+    }
+
     // ---------- The draft ----------
 
     [Fact]

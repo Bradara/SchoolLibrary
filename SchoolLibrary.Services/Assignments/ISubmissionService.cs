@@ -13,6 +13,12 @@ public interface ISubmissionService
     Task<ServiceResult<StudentAssignmentView>> GetAsync(int assignmentId, ResourceViewer viewer);
 
     /// <summary>
+    /// The student's own state in each of the assignments they started. The course page asks for the assignments it
+    /// already shows, so the right to read them is not checked again.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, SubmissionState>> GetStatesAsync(string userId, IReadOnlyCollection<int> assignmentIds);
+
+    /// <summary>
     /// Starts a draft from the last work (to replace it before the deadline, or to correct returned work); does
     /// nothing when there is a draft already.
     /// </summary>

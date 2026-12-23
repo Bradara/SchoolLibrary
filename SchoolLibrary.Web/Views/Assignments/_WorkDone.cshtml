@@ -1,0 +1,31 @@
+@* One handed-in work: when, the result and the comment, the text and the files *@
+@model SchoolLibrary.ViewModels.WorkDoneModel
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Extensions
+@using SchoolLibrary.ViewModels
+@{
+    var work = Model.Work;
+}
+<p class="text-body-secondary small mb-2">
+    Предадено на @AssignmentLabels.Time(work.SubmittedOn!.Value)
+    @if (work.LateBySeconds is int late)
+    {
+        <span class="badge text-bg-warning"><i class="bi bi-hourglass-bottom" aria-hidden="true"></i> @AssignmentLabels.Late(late)</span>
+    }
+</p>
+@if (work.Status == SubmissionStatus.Graded)
+{
+    <p class="fs-5 mb-2"><i class="bi bi-award" aria-hidden="true"></i> <strong>@AssignmentLabels.Result(Model.Assignment, work.Points ?? 0)</strong></p>
+}
+@if (work.Comment != null)
+{
+    <div class="border-start border-3 ps-3 mb-3">
+        <div class="small text-body-secondary">Коментар на учителя</div>
+        <div class="work-comment">@work.Comment</div>
+    </div>
+}
+@Html.MarkdownBlock(work.Text)
+@if (work.Files.Count > 0)
+{
+    <div class="mt-3"><partial name="_FileList" model="work.Files" /></div>
+}

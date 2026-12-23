@@ -117,6 +117,32 @@ public static class AssignmentLabels
             : assignment.GradeScale is { } scale ? $"оценка по скала „{scale.Name}“" : "оценка по системната скала";
     }
 
+    /// <summary>"закъсняло с 5 мин.", "закъсняло с 3 ч.", "закъсняло с 2 дни" (rounded up).</summary>
+    public static string Late(int seconds)
+    {
+        var late = TimeSpan.FromSeconds(seconds);
+        if (late <= TimeSpan.FromHours(1))
+        {
+            return $"закъсняло с {(int)Math.Ceiling(late.TotalMinutes)} мин.";
+        }
+
+        return late <= TimeSpan.FromDays(1)
+            ? $"закъсняло с {(int)Math.Ceiling(late.TotalHours)} ч."
+            : $"закъсняло с {(int)Math.Ceiling(late.TotalDays)} дни";
+    }
+
+    /// <summary>"7,5 от 10 точки", with the grade when the assignment has one: "7,5 от 10 точки · Много добър 5".</summary>
+    public static string Result(Assignment assignment, decimal points)
+    {
+        var text = $"{QuizPoints.Format(points)} от {Points(assignment.MaxPoints)}";
+        return ExamGrading.ForAssignment(assignment) is { } grading
+            ? $"{text} · {grading.Describe(grading.Mark(points, assignment.MaxPoints))}"
+            : text;
+    }
+
     /// <summary>"1 ученик", "5 ученици".</summary>
     public static string Students(int count) => count == 1 ? "1 ученик" : $"{count} ученици";
 }
+
+/// <summary>One handed-in work with its assignment (the points are out of its maximum).</summary>
+public record WorkDoneModel(Assignment Assignment, AssignmentSubmission Work);

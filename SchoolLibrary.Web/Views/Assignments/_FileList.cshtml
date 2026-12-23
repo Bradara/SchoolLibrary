@@ -1,0 +1,22 @@
+@* The files of a work, to open: the photos as small pictures *@
+@model IEnumerable<SchoolLibrary.Data.Models.SubmissionFile>
+@using SchoolLibrary.Extensions
+<ul class="list-unstyled d-flex flex-wrap gap-3 mb-0 work-files">
+    @foreach (var file in Model.OrderBy(f => f.Order).ThenBy(f => f.Id))
+    {
+        <li>
+            <a asp-controller="Assignments" asp-action="WorkFile" asp-route-id="@file.Id" target="_blank" rel="noopener">
+                @if (file.ContentType.StartsWith("image/"))
+                {
+                    <img src="@Url.Action("WorkFile", "Assignments", new { id = file.Id })" alt="@file.FileName" loading="lazy" />
+                }
+                else
+                {
+                    <span class="work-file-pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></span>
+                }
+                <span class="work-file-name text-truncate">@file.FileName</span>
+            </a>
+            <span class="small text-body-secondary">@FileSizes.Format(file.SizeBytes)</span>
+        </li>
+    }
+</ul>

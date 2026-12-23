@@ -39,7 +39,11 @@
 
     // ---------- draft ----------
 
+    // A form without data-draft-key keeps its draft elsewhere (a student's work is saved on the server)
     function readDraft() {
+        if (!draftKey) {
+            return null;
+        }
         try {
             return localStorage.getItem(draftKey);
         } catch (e) {
@@ -48,6 +52,9 @@
     }
 
     function writeDraft(value) {
+        if (!draftKey) {
+            return;
+        }
         try {
             if (value) {
                 localStorage.setItem(draftKey, value);
@@ -315,7 +322,7 @@
     });
 
     window.addEventListener('beforeunload', function (event) {
-        if (dirty && !submitting) {
+        if (dirty && !submitting && draftKey) {
             writeDraft(text());
             event.preventDefault();
             event.returnValue = '';

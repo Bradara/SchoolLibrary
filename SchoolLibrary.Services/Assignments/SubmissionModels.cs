@@ -3,6 +3,12 @@ using SchoolLibrary.Data.Models;
 
 namespace SchoolLibrary.Services.Assignments;
 
+/// <summary>How far a student got with an assignment, for the course page.</summary>
+/// <param name="HasDraft">Something is written but not handed in.</param>
+/// <param name="Status">The state of the last handed-in work; null when nothing was handed in.</param>
+/// <param name="Points">The points, for graded work.</param>
+public sealed record SubmissionState(bool HasDraft, SubmissionStatus? Status, decimal? Points, int MaxPoints);
+
 /// <summary>An assignment for one of its students, with everything they wrote for it.</summary>
 /// <param name="Assignment">With the course and the attached files.</param>
 /// <param name="Draft">What the student is working on now, with its files; null when nothing is started.</param>

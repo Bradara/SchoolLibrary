@@ -1,0 +1,42 @@
+@* The files of the draft with their remove buttons (each sends the whole form, so the text is not lost). Also sent
+   alone to the page's script after a change *@
+@model SchoolLibrary.Services.Assignments.StudentAssignmentView
+@using SchoolLibrary.Extensions
+@{
+    var files = (Model.Draft?.Files ?? []).OrderBy(f => f.Order).ThenBy(f => f.Id).ToList();
+}
+@if (ViewData["FilesError"] is string error)
+{
+    <div class="alert alert-danger py-2" role="alert">@error</div>
+}
+@if (files.Count == 0)
+{
+    <p class="small text-body-secondary mb-2">Още няма добавени файлове.</p>
+}
+else
+{
+    <ol class="list-unstyled d-flex flex-wrap gap-3 mb-2 work-files">
+        @foreach (var file in files)
+        {
+            <li>
+                <a asp-controller="Assignments" asp-action="WorkFile" asp-route-id="@file.Id" target="_blank" rel="noopener">
+                    @if (file.ContentType.StartsWith("image/"))
+                    {
+                        <img src="@Url.Action("WorkFile", "Assignments", new { id = file.Id })" alt="@file.FileName" />
+                    }
+                    else
+                    {
+                        <span class="work-file-pdf"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></span>
+                    }
+                    <span class="work-file-name text-truncate">@file.FileName</span>
+                </a>
+                <span class="d-flex align-items-center justify-content-between">
+                    <span class="small text-body-secondary">@FileSizes.Format(file.SizeBytes)</span>
+                    <button type="submit" class="btn btn-sm btn-link link-danger p-0" formnovalidate data-remove-file
+                            formaction="@Url.Action("RemoveWorkFile", "Assignments", new { id = Model.Assignment.Id, fileId = file.Id })"
+                            aria-label="Премахни @file.FileName">Премахни</button>
+                </span>
+            </li>
+        }
+    </ol>
+}

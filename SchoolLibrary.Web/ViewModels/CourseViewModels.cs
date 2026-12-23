@@ -492,7 +492,8 @@ public class CourseMembersPageViewModel
 /// <summary>One topic on the course page, with its place (for the arrows) and the course's other topics.</summary>
 public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Index,
     IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>? Progress = null,
-    IReadOnlyList<CourseAnnouncementView>? Announcements = null)
+    IReadOnlyList<CourseAnnouncementView>? Announcements = null,
+    IReadOnlyDictionary<int, SchoolLibrary.Services.Assignments.SubmissionState>? Submissions = null)
 {
     /// <summary>How many announcements show at once; the older ones open with a button.</summary>
     public const int ShownAnnouncements = 3;
@@ -502,6 +503,10 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
         item.Kind == CourseItemKind.Quiz && Progress != null && Progress.TryGetValue(item.TargetId, out var progress) && !progress.IsEmpty
             ? progress
             : null;
+
+    /// <summary>The student's state in an assignment, or null (not started, or not a student).</summary>
+    public SchoolLibrary.Services.Assignments.SubmissionState? StateOf(CourseItemView item) =>
+        item.Kind == CourseItemKind.Assignment && Submissions != null && Submissions.TryGetValue(item.TargetId, out var state) ? state : null;
 
     public bool Edits => Course.CanEditContent && !Course.IsPreview;
 

@@ -6,6 +6,7 @@ using SchoolLibrary.Services.Assignments;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Exams;
+using SchoolLibrary.Services.Markdown;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
 
@@ -19,6 +20,9 @@ namespace SchoolLibrary.Controllers
     {
         // A file a little over the limit still gets the service's message instead of a bare error page
         private const int MaxFileRequestBytes = AssignmentFile.MaxSizeBytes + 1024 * 1024;
+
+        // Everything a student may choose at once; a browser with JavaScript sends the files one by one
+        private const int MaxWorkRequestBytes = SubmissionFile.MaxPerSubmission * SubmissionFile.MaxSizeBytes + 1024 * 1024;
 
         private readonly IAssignmentService _assignments;
 
@@ -194,7 +198,206 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
-            var file = result.Value!;
+            return Send(result.Value!);
+        }
+
+        // ---------- The student's work ----------
+        // The form has one text field ("Content"), the files and several buttons; every button sends the text too, so
+        // nothing typed is lost. "seen" is the id of the last handed-in work the page showed (0 for none): a page left
+        // open does not quietly start replacing work handed in from another one. The script of the page sends
+        // X-Requested-With: fetch and gets JSON or the list of files; without it the page reloads.
+
+        // POST: Assignments/StartWork/5 — change the handed-in work, or correct the returned one
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> StartWork(int id, int? course, int? courseItem, [FromServices] ISubmissionService submissions) =>
+            Back(await submissions.StartAsync(id, Viewer), id, course, courseItem, null, WorkFragment);
+
+        // POST: Assignments/DiscardWork/5 — back to what was handed in
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DiscardWork(int id, int? course, int? courseItem, [FromServices] ISubmissionService submissions) =>
+            Back(await submissions.DiscardDraftAsync(id, Viewer), id, course, courseItem, "Черновата е изтрита.");
+
+        // POST: Assignments/SaveWork/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveWork(int id, string? content, int? seen, int? course, int? courseItem,
+            [FromServices] ISubmissionService submissions)
+        {
+            ServiceResult result = await StaleAsync(submissions, id, seen);
+            if (result.Succeeded)
+            {
+                result = await submissions.SaveTextAsync(id, content, Viewer);
+            }
+
+            if (!IsFetch)
+            {
+                return Back(result, id, course, courseItem, "Черновата е запазена.", WorkFragment);
+            }
+
+            return Refusal(result) ?? (result.Succeeded ? Json(new { saved = true }) : Conflict(new { error = result.Message }));
+        }
+
+        // POST: Assignments/AddWorkFiles/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MaxWorkRequestBytes)]
+        public async Task<IActionResult> AddWorkFiles(int id, string? content, List<IFormFile>? files, int? seen, int? course,
+            int? courseItem, [FromServices] ISubmissionService submissions, CancellationToken cancellationToken)
+        {
+            ServiceResult result = await StaleAsync(submissions, id, seen);
+            if (result.Succeeded && content != null)
+            {
+                result = await submissions.SaveTextAsync(id, content, Viewer);
+            }
+
+            if (result.Succeeded)
+            {
+                result = files is { Count: > 0 }
+                    ? await UploadAsync(submissions, id, files, cancellationToken)
+                    : ServiceResult.Failure(ServiceError.Invalid, "Изберете файл.");
+            }
+
+            return await FilesAsync(submissions, result, id, course, courseItem, "Файлът е добавен.");
+        }
+
+        // POST: Assignments/RemoveWorkFile/5?fileId=7
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MaxWorkRequestBytes)]
+        public async Task<IActionResult> RemoveWorkFile(int id, int fileId, string? content, int? seen, int? course, int? courseItem,
+            [FromServices] ISubmissionService submissions)
+        {
+            ServiceResult result = await StaleAsync(submissions, id, seen);
+            if (result.Succeeded && content != null)
+            {
+                result = await submissions.SaveTextAsync(id, content, Viewer);
+            }
+
+            if (result.Succeeded)
+            {
+                result = await submissions.RemoveFileAsync(fileId, Viewer);
+            }
+
+            return await FilesAsync(submissions, result, id, course, courseItem, "Файлът е премахнат.");
+        }
+
+        // POST: Assignments/SubmitWork/5 — files chosen but not uploaded yet are part of the work too
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(MaxWorkRequestBytes)]
+        public async Task<IActionResult> SubmitWork(int id, string? content, List<IFormFile>? files, int? seen, int? course,
+            int? courseItem, [FromServices] ISubmissionService submissions, CancellationToken cancellationToken)
+        {
+            ServiceResult result = await StaleAsync(submissions, id, seen);
+            if (result.Succeeded && files is { Count: > 0 })
+            {
+                if (content != null)
+                {
+                    result = await submissions.SaveTextAsync(id, content, Viewer);
+                }
+
+                if (result.Succeeded)
+                {
+                    result = await UploadAsync(submissions, id, files, cancellationToken);
+                }
+            }
+
+            if (result.Succeeded)
+            {
+                result = await submissions.SubmitAsync(id, content, Viewer);
+            }
+
+            return Back(result, id, course, courseItem, "Решението е предадено.", result.Succeeded ? null : WorkFragment);
+        }
+
+        // POST: Assignments/PreviewWork — the live preview of the text, as the teacher will see it
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult PreviewWork(string? markdown, [FromServices] IMarkdownRenderer renderer)
+        {
+            var text = MarkdownDocument.Normalize(markdown);
+            return text.Length > AssignmentSubmission.MaxTextLength
+                ? BadRequest()
+                : Content(renderer.RenderToHtml(text), "text/html; charset=utf-8");
+        }
+
+        // GET: Assignments/WorkFile/7 — a file of the student's work, for the student and the course's teachers
+        public async Task<IActionResult> WorkFile(int id, [FromServices] ISubmissionService submissions, CancellationToken cancellationToken)
+        {
+            var result = await submissions.OpenFileAsync(id, Viewer, cancellationToken);
+            return result.Succeeded ? Send(result.Value!) : NotFound();
+        }
+
+        // ---------- Helpers ----------
+
+        private const string WorkFragment = "work";
+
+        private bool IsFetch => Request.Headers.XRequestedWith == "fetch";
+
+        private async Task<ServiceResult> StaleAsync(ISubmissionService submissions, int id, int? seen)
+        {
+            if (seen == null)
+            {
+                return ServiceResult.Success();
+            }
+
+            var view = await submissions.GetAsync(id, Viewer);
+            if (!view.Succeeded)
+            {
+                return view;
+            }
+
+            return (view.Value!.Last?.Id ?? 0) == seen
+                ? ServiceResult.Success()
+                : ServiceResult.Failure(ServiceError.Conflict, "Решението вече е предадено от друга страница. Презаредете, за да го видите.");
+        }
+
+        private async Task<ServiceResult> UploadAsync(ISubmissionService submissions, int id, List<IFormFile> files, CancellationToken cancellationToken)
+        {
+            foreach (var file in files)
+            {
+                await using var stream = file.OpenReadStream();
+                var added = await submissions.AddFileAsync(id, new UploadedFile(file.FileName, file.ContentType, file.Length, stream), Viewer, cancellationToken);
+                if (!added.Succeeded)
+                {
+                    return added.Error == ServiceError.Invalid
+                        ? ServiceResult.Failure(added.Error, $"{Path.GetFileName(file.FileName)}: {added.Message}")
+                        : added;
+                }
+            }
+
+            return ServiceResult.Success();
+        }
+
+        // The page's script gets the list of files as it is now, with the reason when something was refused
+        private async Task<IActionResult> FilesAsync(ISubmissionService submissions, ServiceResult result, int id, int? course,
+            int? courseItem, string success)
+        {
+            if (!IsFetch)
+            {
+                return Back(result, id, course, courseItem, success, WorkFragment);
+            }
+
+            if (Refusal(result) is { } refusal)
+            {
+                return refusal;
+            }
+
+            var view = await submissions.GetAsync(id, Viewer);
+            if (!view.Succeeded)
+            {
+                return NotFound();
+            }
+
+            ViewData["FilesError"] = result.Message;
+            return PartialView("_WorkFiles", view.Value);
+        }
+
+        // A file shown in the browser, kept by nobody but the reader
+        private FileStreamResult Send(AssignmentDownload file)
+        {
             Response.Headers.CacheControl = "private, no-cache";
             Response.Headers.ContentDisposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline")
             {
@@ -202,8 +405,6 @@ namespace SchoolLibrary.Controllers
             }.ToString();
             return File(file.Content, file.ContentType, enableRangeProcessing: true);
         }
-
-        // ---------- Helpers ----------
 
         private async Task SetCoursePathAsync(ICourseService courses, int id, int? course, int? courseItem) =>
             ViewData[CoursePathBarModel.ViewDataKey] =
@@ -278,15 +479,19 @@ namespace SchoolLibrary.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        private IActionResult Back(ServiceResult result, int id, int? course, int? courseItem, string success)
+        private IActionResult Back(ServiceResult result, int id, int? course, int? courseItem, string? success, string? fragment = null)
         {
             if (Refusal(result) is { } refusal)
             {
                 return refusal;
             }
 
-            TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded ? success : result.Message;
-            return RedirectToAction(nameof(Details), new { id, course, courseItem });
+            if ((result.Succeeded ? success : result.Message) is { } message)
+            {
+                TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = message;
+            }
+
+            return RedirectToAction(nameof(Details), null, new { id, course, courseItem }, fragment);
         }
     }
 }

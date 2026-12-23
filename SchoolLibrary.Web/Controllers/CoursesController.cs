@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SchoolLibrary.Extensions;
 using SchoolLibrary.Data.Constants;
+using SchoolLibrary.Services.Assignments;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
@@ -107,7 +108,7 @@ namespace SchoolLibrary.Controllers
         // ?preview=true shows its teachers the course as a student sees it.
         [AllowAnonymous]
         public async Task<IActionResult> Details(int id, bool preview = false, [FromServices] IPracticeService? practice = null,
-            [FromServices] ICourseAnnouncementService? announcements = null)
+            [FromServices] ICourseAnnouncementService? announcements = null, [FromServices] ISubmissionService? submissions = null)
         {
             var course = await _courses.GetAsync(id, Viewer, preview);
             if (course == null)
@@ -126,6 +127,15 @@ namespace SchoolLibrary.Controllers
                 ViewData[PracticeProgressKey] = await practice.GetProgressAsync(userId, quizIds);
             }
 
+            if (submissions != null && course.Role == CourseViewerRole.Student && Viewer.UserId is { } studentId)
+            {
+                var assignmentIds = course.Topics.SelectMany(t => t.Items)
+                    .Where(i => i.Kind == CourseItemKind.Assignment)
+                    .Select(i => i.TargetId)
+                    .ToList();
+                ViewData[SubmissionStatesKey] = await submissions.GetStatesAsync(studentId, assignmentIds);
+            }
+
             if (announcements != null)
             {
                 ViewData[AnnouncementsKey] = await announcements.GetForAsync(course);
@@ -139,6 +149,9 @@ namespace SchoolLibrary.Controllers
 
         /// <summary>Where the course page finds the student's practice progress (quiz id → progress).</summary>
         public const string PracticeProgressKey = "PracticeProgress";
+
+        /// <summary>Where the course page finds the student's state in its assignments (assignment id → state).</summary>
+        public const string SubmissionStatesKey = "SubmissionStates";
 
         // GET: Courses/Create — only teachers create courses (an administrator sees them all but does not create)
         [Authorize(Roles = Roles.Teacher)]
