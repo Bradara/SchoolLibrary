@@ -1,0 +1,13 @@
+@using SchoolLibrary.ViewModels
+@model CoursePathBarModel?
+
+@* Under the content of a course item: the way on, so the student need not scroll back to the bar *@
+@if (Model != null)
+{
+    <nav class="lesson-path lesson-path-footer course-path" aria-label="Към следващото в курса">
+        <div class="small text-body-secondary mb-2">
+            Курс „@Model.Course.Title“ · тема @Model.Topic.Number · @Model.Position от @Model.Count
+        </div>
+        <partial name="_CoursePathNav" model="Model" />
+    </nav>
+}

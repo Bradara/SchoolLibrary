@@ -3,6 +3,12 @@
 @using SchoolLibrary.Services.Comments
 @using SchoolLibrary.ViewModels
 @model ResourceDetailsViewModel
+@{
+    // The pages of comments keep the lesson or course bar the page was opened with
+    int? pagerLesson = Model.LessonPath is { Current: > 1 } lessonBar ? lessonBar.Path.LessonId : null;
+    int? pagerCourse = Model.CoursePath?.Course.Id;
+    int? pagerCourseItem = Model.CoursePath?.Item.Id;
+}
 
 @{
     var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -86,17 +92,20 @@
                 <ul class="pagination pagination-sm justify-content-center flex-wrap">
                     <li class="page-item @(Model.CommentPage == 1 ? "disabled" : "")">
                         <a class="page-link" asp-action="Details" asp-route-id="@Model.Resource.Id"
+                           asp-route-lesson="@pagerLesson" asp-route-course="@pagerCourse" asp-route-courseItem="@pagerCourseItem"
                            asp-route-commentPage="@(Model.CommentPage - 1)" asp-fragment="comments" aria-label="Предишна"><i class="bi bi-chevron-left"></i></a>
                     </li>
                     @for (var p = 1; p <= Model.CommentTotalPages; p++)
                     {
                         <li class="page-item @(p == Model.CommentPage ? "active" : "")" @(p == Model.CommentPage ? "aria-current=page" : "")>
                             <a class="page-link" asp-action="Details" asp-route-id="@Model.Resource.Id"
-                               asp-route-commentPage="@p" asp-fragment="comments">@p</a>
+                               asp-route-lesson="@pagerLesson" asp-route-course="@pagerCourse" asp-route-courseItem="@pagerCourseItem"
+                           asp-route-commentPage="@p" asp-fragment="comments">@p</a>
                         </li>
                     }
                     <li class="page-item @(Model.CommentPage == Model.CommentTotalPages ? "disabled" : "")">
                         <a class="page-link" asp-action="Details" asp-route-id="@Model.Resource.Id"
+                           asp-route-lesson="@pagerLesson" asp-route-course="@pagerCourse" asp-route-courseItem="@pagerCourseItem"
                            asp-route-commentPage="@(Model.CommentPage + 1)" asp-fragment="comments" aria-label="Следваща"><i class="bi bi-chevron-right"></i></a>
                     </li>
                 </ul>

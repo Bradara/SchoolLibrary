@@ -5,6 +5,7 @@
     ViewData["Title"] = "Резултат";
     var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
     int? lessonId = lessonPath?.Path.LessonId;
+    var coursePath = ViewData[SchoolLibrary.ViewModels.CoursePathBarModel.ViewDataKey] as SchoolLibrary.ViewModels.CoursePathBarModel;
     var run = ViewData["PracticeRun"] as PracticeRun; // a signed-in student's: archived in the profile, nothing is in the browser
 }
 
@@ -21,6 +22,10 @@
     }
 </h1>
 <p class="lead">@Model.Quiz.Title</p>
+@if (coursePath != null)
+{
+    <partial name="_CoursePath" model="coursePath" />
+}
 @if (lessonPath != null)
 {
     <partial name="_LessonPath" model="lessonPath" />
@@ -44,6 +49,7 @@
     {
         <input type="hidden" name="lesson" value="@lessonId" />
     }
+    <partial name="_CoursePathFields" model="coursePath" />
     <button type="submit" class="btn btn-primary">Опитай пак</button>
     @if (run?.HardCount > 0)
     {
@@ -54,7 +60,7 @@
 {
     <a asp-controller="Practices" asp-action="Index" class="btn btn-link">Моите упражнения</a>
 }
-@if (lessonPath == null)
+@if (lessonPath == null && coursePath == null)
 {
     <a asp-action="Index" class="btn btn-link">← Към упражненията</a>
 }
@@ -62,6 +68,7 @@
 </div>
 
 <partial name="_LessonPathFooter" model="lessonPath" />
+<partial name="_CoursePathFooter" model="coursePath" />
 
 @section Scripts {
     <script src="~/js/sl-practice-store.js" asp-append-version="true"></script>

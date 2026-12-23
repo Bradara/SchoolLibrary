@@ -296,24 +296,95 @@ public static class CourseTargetValue
     }
 }
 
+/// <summary>One stop of a course: a topic and one of its items.</summary>
+public sealed record CoursePathStop(CourseTopicView Topic, CourseItemView Item);
+
+/// <summary>
+/// The course bar on a page opened from a course (<c>?course=3&amp;courseItem=12</c>): the course and the topic, the
+/// items of the topic with the current one marked, and the previous and next item of the whole course.
+/// </summary>
+public sealed record CoursePathBarModel(CourseView Course, CourseTopicView Topic, CourseItemView Item)
+{
+    public const string ViewDataKey = "CoursePath";
+
+    /// <summary>Every item the viewer sees, topic after topic.</summary>
+    public IReadOnlyList<CoursePathStop> Stops => _stops ??=
+        Course.Topics.SelectMany(t => t.Items.Select(i => new CoursePathStop(t, i))).ToList();
+
+    private IReadOnlyList<CoursePathStop>? _stops;
+
+    /// <summary>Place of the current item in the course, from 1.</summary>
+    public int Position => Stops.Select((s, i) => (s, i)).First(p => p.s.Item.Id == Item.Id).i + 1;
+
+    public int Count => Stops.Count;
+
+    /// <summary>The nearest item before the current one that can be opened (across topics).</summary>
+    public CoursePathStop? Previous => Stops.Take(Position - 1).LastOrDefault(s => s.Item.IsAvailable);
+
+    /// <summary>The nearest item after the current one that can be opened (across topics).</summary>
+    public CoursePathStop? Next => Stops.Skip(Position).FirstOrDefault(s => s.Item.IsAvailable);
+
+    /// <summary>
+    /// The bar for a page, only when the item of the address is in the course as the viewer sees it and points to
+    /// what the page shows; otherwise null and the page is shown on its own.
+    /// </summary>
+    public static CoursePathBarModel? ForItem(CourseView? course, int? courseItemId, CourseItemKind kind, int targetId)
+    {
+        if (course is not { ContentVisible: true } || courseItemId is not int itemId)
+        {
+            return null;
+        }
+
+        foreach (var topic in course.Topics)
+        {
+            var item = topic.Items.FirstOrDefault(i => i.Id == itemId);
+            if (item != null)
+            {
+                return item.IsAvailable && item.Kind == kind && item.TargetId == targetId
+                    ? new CoursePathBarModel(course, topic, item)
+                    : null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Loads the course for the viewer and builds the bar (see <see cref="ForItem"/>).</summary>
+    public static async Task<CoursePathBarModel?> LoadAsync(ICourseService? courses, int? courseId, int? courseItemId,
+        CourseItemKind kind, int targetId, ResourceViewer viewer)
+    {
+        if (courses == null || courseId is not int id || id <= 0 || courseItemId is not > 0)
+        {
+            return null;
+        }
+
+        return ForItem(await courses.GetAsync(id, viewer), courseItemId, kind, targetId);
+    }
+}
+
 /// <summary>Where a course item leads.</summary>
 public static class CourseLinks
 {
+    /// <summary>The course page at the topic of an item.</summary>
+    public static string? Topic(IUrlHelper url, CourseView course, CourseTopicView topic) =>
+        url.Action("Details", "Courses", new { id = course.Id }, null, null, "topic-" + topic.Id.ToString(CultureInfo.InvariantCulture));
+
     /// <summary>
     /// The page of an item. A teacher goes to an exam's management page, a student to the exam entry (a course exam's own
     /// page, with no code; a class exam's code form); a resource and
-    /// a practice quiz open as everywhere else. Null for an unavailable item.
+    /// a practice quiz open as everywhere else, with the course in the address so the page shows the course bar.
+    /// Null for an unavailable item.
     /// </summary>
     public static string? Item(IUrlHelper url, CourseView course, CourseItemView item) =>
         !item.IsAvailable ? null : item.Kind switch
         {
-            CourseItemKind.Quiz => url.Action("Solve", "Quizzes", new { id = item.TargetId }),
+            CourseItemKind.Quiz => url.Action("Solve", "Quizzes", new { id = item.TargetId, course = course.Id, courseItem = item.Id }),
             CourseItemKind.Exam => course.SeesHidden
                 ? url.Action("Details", "Exams", new { id = item.TargetId })
                 : item.IsCourseExam
-                    ? url.Action("CourseExam", "Quizzes", new { id = item.TargetId })
+                    ? url.Action("CourseExam", "Quizzes", new { id = item.TargetId, course = course.Id, courseItem = item.Id })
                     : url.Action("Exam", "Quizzes"),
-            _ => url.Action("Details", "Resources", new { id = item.TargetId })
+            _ => url.Action("Details", "Resources", new { id = item.TargetId, course = course.Id, courseItem = item.Id })
         };
 }
 

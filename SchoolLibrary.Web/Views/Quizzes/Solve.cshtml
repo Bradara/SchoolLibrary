@@ -15,6 +15,7 @@
     ViewData["CodeCheckUrl"] = Url.Action("CheckCode", new { id = quiz.Id });
     ViewData["CodeCheckMode"] = "practice";
     var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
+    var coursePath = ViewData[SchoolLibrary.ViewModels.CoursePathBarModel.ViewDataKey] as SchoolLibrary.ViewModels.CoursePathBarModel;
     var storageKey = run == null ? $"sl-practice-{quiz.Id}" : null;
     var saveUrl = run == null ? null : Url.Action("SavePractice", new { session = run.SessionId });
     var savedOn = run is { Answers.Count: > 0 } ? run.UpdatedOn.ToString("O") : null;
@@ -31,6 +32,10 @@
         <span class="badge text-bg-warning fs-6 align-middle">Само трудните</span>
     }
 </h1>
+@if (coursePath != null)
+{
+    <partial name="_CoursePath" model="coursePath" />
+}
 @if (lessonPath != null)
 {
     <partial name="_LessonPath" model="lessonPath" />
@@ -58,6 +63,7 @@ else
             {
                 <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
             }
+            <partial name="_CoursePathFields" model="coursePath" />
             <button type="submit" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Започни отначало
             </button>
@@ -74,6 +80,7 @@ else
         {
             <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
         }
+        <partial name="_CoursePathFields" model="coursePath" />
         @foreach (var question in Model.Questions)
         {
             <input type="hidden" name="questionIds" value="@question.Id" />
@@ -89,16 +96,18 @@ else
         }
         <partial name="_QuizQuestionList" model="questionList" />
 
-        @if (lessonPath == null)
+        @if (lessonPath == null && coursePath == null)
         {
             <a asp-action="Index" class="btn btn-link mt-2 px-0">← Към упражненията</a>
         }
     </form>
 }
-</div>
+
+</div>
 </div>
 
 <partial name="_LessonPathFooter" model="lessonPath" />
+<partial name="_CoursePathFooter" model="coursePath" />
 
 @section Scripts {
     @* Before the pager, which marks the answered questions *@

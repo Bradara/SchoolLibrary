@@ -4,6 +4,7 @@
 @{
     ViewData["Title"] = Model.Title;
     var started = Model.Token != null;
+    var coursePath = ViewData[SchoolLibrary.ViewModels.CoursePathBarModel.ViewDataKey] as SchoolLibrary.ViewModels.CoursePathBarModel;
 }
 
 <nav aria-label="breadcrumb">
@@ -15,6 +16,11 @@
 </nav>
 
 <partial name="_MessagePartial" />
+
+@if (coursePath != null)
+{
+    <partial name="_CoursePath" model="coursePath" />
+}
 
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6">
@@ -44,6 +50,7 @@
         {
             <div class="alert alert-info">Изпитът е започнат. Можеш да продължиш от всяко устройство, щом влезеш в профила си.</div>
             <form method="post" asp-action="StartCourseExam" asp-route-id="@Model.ExamId">
+                <partial name="_CoursePathFields" model="coursePath" />
                 <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> Продължи изпита</button>
             </form>
         }
@@ -70,9 +77,12 @@
                 }
             </ul>
             <form method="post" asp-action="StartCourseExam" asp-route-id="@Model.ExamId">
+                <partial name="_CoursePathFields" model="coursePath" />
                 <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> Започни</button>
                 <a asp-controller="Courses" asp-action="Details" asp-route-id="@Model.CourseId" class="btn btn-link">Назад към курса</a>
             </form>
         }
     </div>
 </div>
+
+<partial name="_CoursePathFooter" model="coursePath" />

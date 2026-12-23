@@ -51,6 +51,9 @@ public class ResourceDetailsViewModel
     /// <summary>The path bar of a lesson (its steps); null for other resources and for lessons without steps.</summary>
     public LessonPathBarModel? LessonPath { get; set; }
 
+    /// <summary>The course bar, when the page was opened from a course and the resource is an item of it.</summary>
+    public CoursePathBarModel? CoursePath { get; set; }
+
     public bool IsFavorite { get; set; }
 
     /// <summary>How many users saved the resource.</summary>

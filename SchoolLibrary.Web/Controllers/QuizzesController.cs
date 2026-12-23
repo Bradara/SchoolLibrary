@@ -6,6 +6,7 @@ using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Extensions;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Lessons;
 using SchoolLibrary.Services.Quizzes;
@@ -60,8 +61,10 @@ namespace SchoolLibrary.Controllers
         // visitor the browser keeps the draw, so coming back shows the same questions until the practice is
         // started over.
         public async Task<IActionResult> Solve(int id, int? lesson = null, [FromServices] ILessonService? lessons = null,
-            [FromServices] IPracticeService? practice = null)
+            [FromServices] IPracticeService? practice = null,
+            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null)
         {
+            await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses);
             if (practice != null && CurrentUserId is { } userId)
             {
                 var run = await practice.GetOrStartAsync(id, userId);
@@ -106,7 +109,8 @@ namespace SchoolLibrary.Controllers
             [FromForm] Dictionary<int, string?>? code = null, [FromForm] Dictionary<int, int>? wrongChecks = null,
             [FromForm] Dictionary<int, string?>? codeLanguage = null,
             [FromForm] int? lesson = null, [FromServices] ILessonService? lessons = null,
-            [FromForm] int? session = null, [FromServices] IPracticeService? practice = null)
+            [FromForm] int? session = null, [FromServices] IPracticeService? practice = null,
+            [FromForm] int? course = null, [FromForm] int? courseItem = null, [FromServices] ICourseService? courses = null)
         {
             var submitted = SubmittedAnswer.FromForm(answers, multi, text, match, code, codeLanguage);
             if (practice != null && session is int sessionId && CurrentUserId is { } userId)
@@ -123,7 +127,7 @@ namespace SchoolLibrary.Controllers
                     TempData["ErrorMessage"] = stored.Message;
                 }
 
-                return RedirectToAction(nameof(Solve), new { id, lesson });
+                return RedirectToAction(nameof(Solve), new { id, lesson, course, courseItem });
             }
 
             var result = await _quizzes.GradePracticeAsync(id, questionIds ?? new List<int>(), submitted, wrongChecks, ResourceViewer.For(User));
@@ -133,6 +137,7 @@ namespace SchoolLibrary.Controllers
             }
 
             await SetLessonPathAsync(id, lesson, lessons);
+            await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses);
             return View("Result", result.Value);
         }
 
@@ -165,7 +170,7 @@ namespace SchoolLibrary.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Restart(int id, [FromForm] int? lesson = null, [FromForm] bool hardOnly = false,
-            [FromServices] IPracticeService? practice = null)
+            [FromServices] IPracticeService? practice = null, [FromForm] int? course = null, [FromForm] int? courseItem = null)
         {
             if (practice != null && CurrentUserId is { } userId)
             {
@@ -185,11 +190,18 @@ namespace SchoolLibrary.Controllers
                 PracticeSeedCookie.Remember(HttpContext, id, Random.Shared.Next());
             }
 
-            return RedirectToAction(nameof(Solve), new { id, lesson });
+            return RedirectToAction(nameof(Solve), new { id, lesson, course, courseItem });
         }
 
         // Null for a visitor who is not signed in
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        // The course bar for a page opened from a course, only if the item really is in the course for this viewer
+        private async Task SetCoursePathAsync(CourseItemKind kind, int targetId, int? courseId, int? courseItemId, ICourseService? courses)
+        {
+            ViewData[CoursePathBarModel.ViewDataKey] =
+                await CoursePathBarModel.LoadAsync(courses, courseId, courseItemId, kind, targetId, ResourceViewer.For(User));
+        }
 
         // The lesson's path bar for a practice quiz opened from a lesson, only if the quiz is a step of it
         private async Task SetLessonPathAsync(int quizId, int? lessonId, ILessonService? lessons)
@@ -354,7 +366,8 @@ namespace SchoolLibrary.Controllers
         // name or number to type. The course's teachers are sent to the exam's page instead
         [Authorize]
         [HttpGet]
-        public async Task<IActionResult> CourseExam(int id, [FromServices] ICourseExamService exams)
+        public async Task<IActionResult> CourseExam(int id, [FromServices] ICourseExamService exams,
+            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null)
         {
             var result = await exams.GetEntryAsync(id, CurrentUserId!);
             if (result.Error == ServiceError.NotFound)
@@ -369,6 +382,7 @@ namespace SchoolLibrary.Controllers
                     : Forbid();
             }
 
+            await SetCoursePathAsync(CourseItemKind.Exam, id, course, courseItem, courses);
             return View(result.Value!);
         }
 
@@ -376,7 +390,8 @@ namespace SchoolLibrary.Controllers
         [Authorize]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> StartCourseExam(int id, [FromServices] ICourseExamService exams)
+        public async Task<IActionResult> StartCourseExam(int id, [FromServices] ICourseExamService exams,
+            [FromForm] int? course = null, [FromForm] int? courseItem = null)
         {
             var result = await exams.StartAsync(id, CurrentUserId!);
             if (result.Error == ServiceError.NotFound)
@@ -392,7 +407,7 @@ namespace SchoolLibrary.Controllers
             if (!result.Succeeded)
             {
                 TempData["ErrorMessage"] = result.Message;
-                return RedirectToAction(nameof(CourseExam), new { id });
+                return RedirectToAction(nameof(CourseExam), new { id, course, courseItem });
             }
 
             return RedirectToAction(nameof(Take), new { token = result.Value!.Token });

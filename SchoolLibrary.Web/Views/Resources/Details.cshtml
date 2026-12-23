@@ -15,6 +15,12 @@
             <li class="breadcrumb-item"><a asp-action="Index" asp-route-kind="@ResourceKind.Lesson">@ResourceKind.Lesson.SectionTitle()</a></li>
             <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@inLesson.Path.LessonId">@inLesson.Path.LessonTitle</a></li>
         }
+        else if (Model.CoursePath is { } inCourse)
+        {
+            @* Opened from a course: the way back is the course *@
+            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@inCourse.Course.Id">@inCourse.Course.Title</a></li>
+        }
         else if (Model.Resource.Course is { } course)
         {
             @* A course's own material: it is not in the catalog, the way back is the course *@
@@ -45,6 +51,10 @@
     }
 </div>
 
+@if (Model.CoursePath != null)
+{
+    <partial name="_CoursePath" model="Model.CoursePath" />
+}
 @if (Model.LessonPath != null)
 {
     <partial name="_LessonPath" model="Model.LessonPath" />
@@ -320,6 +330,7 @@ else
 }
 
 <partial name="_LessonPathFooter" model="Model.LessonPath" />
+<partial name="_CoursePathFooter" model="Model.CoursePath" />
 
 @{
     var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;

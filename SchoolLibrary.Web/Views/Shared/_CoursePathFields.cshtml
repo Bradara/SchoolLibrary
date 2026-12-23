@@ -1,0 +1,9 @@
+@using SchoolLibrary.ViewModels
+@model CoursePathBarModel?
+
+@* Keeps the course bar after a form is sent (the practice's submit and "start over") *@
+@if (Model != null)
+{
+    <input type="hidden" name="course" value="@Model.Course.Id" />
+    <input type="hidden" name="courseItem" value="@Model.Item.Id" />
+}

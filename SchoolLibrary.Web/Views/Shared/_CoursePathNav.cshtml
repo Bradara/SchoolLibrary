@@ -1,0 +1,34 @@
+@using SchoolLibrary.ViewModels
+@model CoursePathBarModel
+
+@* "Назад" and "Напред" through the whole course, topic after topic: in the course bar and again under the content *@
+@{
+    var course = Model.Course;
+    var previous = Model.Previous;
+    var next = Model.Next;
+}
+
+<div class="lesson-path-nav">
+    @if (previous != null)
+    {
+        <a href="@CourseLinks.Item(Url, course, previous.Item)" class="btn btn-sm btn-outline-secondary" rel="prev"
+           title="@(previous.Topic.Id != Model.Topic.Id ? $"Тема {previous.Topic.Number}: {previous.Topic.Title}" : null)">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="text-nowrap">Назад:</span> <span class="text-truncate">@previous.Item.Title</span>
+        </a>
+    }
+    @if (next != null)
+    {
+        <a href="@CourseLinks.Item(Url, course, next.Item)" class="btn btn-sm btn-primary ms-auto" rel="next"
+           title="@(next.Topic.Id != Model.Topic.Id ? $"Тема {next.Topic.Number}: {next.Topic.Title}" : null)">
+            <span class="text-nowrap">@(next.Topic.Id != Model.Topic.Id ? $"Тема {next.Topic.Number}:" : "Напред:")</span>
+            <span class="text-truncate">@next.Item.Title</span>
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        </a>
+    }
+    else
+    {
+        <a href="@Url.Action("Details", "Courses", new { id = course.Id })" class="btn btn-sm btn-outline-primary ms-auto">
+            <i class="bi bi-check2-circle" aria-hidden="true"></i> Край на курса — към курса
+        </a>
+    }
+</div>
