@@ -28,7 +28,10 @@ public enum CourseViewerRole
     Owner,
 
     /// <summary>Sees every course and every item; does not edit the content (like resources).</summary>
-    Administrator
+    Administrator,
+
+    /// <summary>An administrator whom the owner added as a teacher: edits like a teacher, keeps the administrator's rights.</summary>
+    TeacherAdministrator
 }
 
 /// <summary>
@@ -39,15 +42,11 @@ public static class CourseRights
 {
     /// <summary>
     /// The viewer's role in the course. <paramref name="membership"/> is the viewer's own member row, if any.
-    /// A course hidden by an administrator is seen only by its teachers and administrators.
+    /// A course hidden by an administrator is seen only by its teachers and administrators. The place in the course
+    /// comes before the administrator role: an administrator who also teaches edits their own courses.
     /// </summary>
     public static CourseViewerRole RoleOf(Course course, ResourceViewer viewer, CourseMember? membership)
     {
-        if (viewer.IsAdministrator)
-        {
-            return CourseViewerRole.Administrator;
-        }
-
         var userId = viewer.UserId;
         if (userId != null && course.OwnerId == userId)
         {
@@ -57,7 +56,12 @@ public static class CourseRights
         var member = membership != null && membership.UserId == userId && membership.CourseId == course.Id ? membership : null;
         if (member is { Role: CourseRole.Teacher })
         {
-            return CourseViewerRole.Teacher;
+            return viewer.IsAdministrator ? CourseViewerRole.TeacherAdministrator : CourseViewerRole.Teacher;
+        }
+
+        if (viewer.IsAdministrator)
+        {
+            return CourseViewerRole.Administrator;
         }
 
         if (course.IsHiddenByAdmin)
@@ -87,17 +91,19 @@ public static class CourseRights
     /// </summary>
     public static bool CanSeeContent(Course course, CourseViewerRole role) => role switch
     {
-        CourseViewerRole.Student or CourseViewerRole.Teacher or CourseViewerRole.Owner or CourseViewerRole.Administrator => true,
+        CourseViewerRole.Student or CourseViewerRole.Teacher or CourseViewerRole.Owner
+            or CourseViewerRole.Administrator or CourseViewerRole.TeacherAdministrator => true,
         CourseViewerRole.Guest or CourseViewerRole.Visitor or CourseViewerRole.Pending => course.Access == CourseAccess.Public,
         _ => false
     };
 
     /// <summary>Whether the viewer sees hidden topics and items (they plan the course).</summary>
     public static bool SeesHidden(CourseViewerRole role) =>
-        role is CourseViewerRole.Teacher or CourseViewerRole.Owner or CourseViewerRole.Administrator;
+        EditsContent(role) || role == CourseViewerRole.Administrator;
 
     /// <summary>Whether the role edits topics and items (an administrator does not edit, like resources).</summary>
-    public static bool EditsContent(CourseViewerRole role) => role is CourseViewerRole.Teacher or CourseViewerRole.Owner;
+    public static bool EditsContent(CourseViewerRole role) =>
+        role is CourseViewerRole.Teacher or CourseViewerRole.TeacherAdministrator or CourseViewerRole.Owner;
 
     /// <summary>Whether the role changes the settings (name, access, license, subjects): only the owner.</summary>
     public static bool EditsSettings(CourseViewerRole role) => role == CourseViewerRole.Owner;
@@ -112,14 +118,14 @@ public static class CourseRights
     public static bool SeesMembers(CourseViewerRole role) => SeesHidden(role);
 
     /// <summary>Whether the role adds, approves and removes students and changes the code: the course's teachers.</summary>
-    public static bool ManagesStudents(CourseViewerRole role) => role is CourseViewerRole.Teacher or CourseViewerRole.Owner;
+    public static bool ManagesStudents(CourseViewerRole role) => EditsContent(role);
 
     /// <summary>Whether the role adds and removes teachers: only the owner.</summary>
     public static bool ManagesTeachers(CourseViewerRole role) => role == CourseViewerRole.Owner;
 
     /// <summary>Whether the viewer archives, restores or deletes the course: the owner or an administrator.</summary>
     public static bool CanManage(CourseViewerRole role) =>
-        role is CourseViewerRole.Owner or CourseViewerRole.Administrator;
+        role is CourseViewerRole.Owner or CourseViewerRole.Administrator or CourseViewerRole.TeacherAdministrator;
 
     /// <summary>Whether a signed-in visitor can join the course without a code (open and public courses).</summary>
     public static bool CanJoinFreely(Course course, CourseViewerRole role) =>

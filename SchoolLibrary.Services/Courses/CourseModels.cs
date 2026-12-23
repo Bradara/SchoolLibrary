@@ -50,19 +50,31 @@ public sealed record CourseView(
     public bool SeesHidden => CourseRights.SeesHidden(Role);
 
     /// <summary>A member (not the owner) may leave; also a student waiting for approval.</summary>
-    public bool CanLeave => Role is CourseViewerRole.Student or CourseViewerRole.Pending or CourseViewerRole.Teacher;
+    public bool CanLeave => Role is CourseViewerRole.Student or CourseViewerRole.Pending
+        or CourseViewerRole.Teacher or CourseViewerRole.TeacherAdministrator;
 
     /// <summary>The member page is for the course's teachers and administrators.</summary>
     public bool SeesMembers => CourseRights.SeesMembers(Role);
 }
 
+/// <summary>
+/// A topic as the viewer sees it. The announcements topic is first and has no number; the others count from 1.
+/// </summary>
 public sealed record CourseTopicView(
     int Id,
     int Number,
     string Title,
     string? Summary,
     bool IsHidden,
-    IReadOnlyList<CourseItemView> Items);
+    IReadOnlyList<CourseItemView> Items,
+    bool IsAnnouncements = false)
+{
+    /// <summary>"2. Дроби", or just the name of the announcements topic.</summary>
+    public string NumberedTitle => IsAnnouncements ? Title : $"{Number}. {Title}";
+
+    /// <summary>"Тема 2: Дроби", or just the name of the announcements topic.</summary>
+    public string FullTitle => IsAnnouncements ? Title : $"Тема {Number}: {Title}";
+}
 
 /// <summary>
 /// One item as the viewer sees it. The flags after <see cref="Note"/> matter only to the course's teachers:

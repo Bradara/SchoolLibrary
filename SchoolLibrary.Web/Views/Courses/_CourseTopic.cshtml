@@ -12,7 +12,11 @@
     <div class="card-body">
         <div class="d-flex flex-wrap align-items-start gap-2">
             <h2 class="h5 card-title mb-1 me-auto" id="topic-title-@topic.Id">
-                @topic.Number. @topic.Title
+                @if (topic.IsAnnouncements)
+                {
+                    <i class="bi bi-megaphone" aria-hidden="true"></i>
+                }
+                @topic.NumberedTitle
                 @if (topic.IsHidden)
                 {
                     <span class="badge text-bg-secondary fw-normal ms-1"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита от учениците</span>
@@ -20,7 +24,9 @@
             </h2>
             @if (edits)
             {
-                <div class="btn-group btn-group-sm" role="group" aria-label="Тема @topic.Number">
+                <div class="btn-group btn-group-sm" role="group" aria-label="@topic.FullTitle">
+                    @if (!topic.IsAnnouncements)
+                    {
                     <form method="post" asp-controller="CourseContent" asp-action="MoveTopic" class="d-inline">
                         <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="direction" value="-1" />
                         <button type="submit" class="btn btn-outline-secondary" disabled="@Model.IsFirst" aria-label="Премести темата нагоре" data-sl-tip="Нагоре" data-sl-placement="top"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
@@ -29,6 +35,7 @@
                         <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="direction" value="1" />
                         <button type="submit" class="btn btn-outline-secondary" disabled="@Model.IsLast" aria-label="Премести темата надолу" data-sl-tip="Надолу" data-sl-placement="top"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
                     </form>
+                    }
                     <form method="post" asp-controller="CourseContent" asp-action="SetTopicHidden" class="d-inline">
                         <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="hidden" value="@(topic.IsHidden ? "false" : "true")" />
                         <button type="submit" class="btn btn-outline-secondary" aria-label="@(topic.IsHidden ? "Покажи темата на учениците" : "Скрий темата от учениците")"
@@ -36,11 +43,14 @@
                     </form>
                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#topic-edit-@topic.Id"
                             aria-expanded="false" aria-controls="topic-edit-@topic.Id" aria-label="Преименувай темата" data-sl-tip="Преименувай" data-sl-placement="top"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                    @if (!topic.IsAnnouncements)
+                    {
                     <form method="post" asp-controller="CourseContent" asp-action="DeleteTopic" class="d-inline"
                           data-confirm="Да се изтрие ли темата „@topic.Title“? Материалите и упражненията остават, махат се само от курса.">
                         <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" />
                         <button type="submit" class="btn btn-outline-danger" aria-label="Изтрий темата" data-sl-tip="Изтрий темата" data-sl-placement="top"><i class="bi bi-trash" aria-hidden="true"></i></button>
                     </form>
+                    }
                 </div>
             }
         </div>
@@ -62,7 +72,16 @@
             </form>
         }
 
-        @if (topic.Items.Count == 0)
+        @if (topic.IsAnnouncements)
+        {
+            <partial name="_CourseAnnouncements" model="Model" />
+        }
+
+        @if (topic.Items.Count == 0 && topic.IsAnnouncements)
+        {
+            // The announcements are the content
+        }
+        else if (topic.Items.Count == 0)
         {
             <p class="small text-body-secondary mb-0">@(edits ? "Темата все още е празна." : "Няма съдържание.")</p>
         }
@@ -177,7 +196,7 @@
                                             <select class="form-select form-select-sm" id="move-@item.Id" name="topicId">
                                                 @foreach (var other in course.Topics.Where(t => t.Id != topic.Id))
                                                 {
-                                                    <option value="@other.Id">@other.Number. @other.Title</option>
+                                                    <option value="@other.Id">@other.NumberedTitle</option>
                                                 }
                                             </select>
                                         </div>
@@ -193,21 +212,39 @@
 
         @if (edits)
         {
-<div class="d-flex flex-wrap gap-2 mt-3">
-                <a asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id"
-                   class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави в темата</a>
-                @* Made in the course: not in the catalog, seen by those who see the course *@
+            @* Each kind: picked from what there is, or made in the course (then not in the catalog) *@
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+                <span class="small text-body-secondary">Добави:</span>
                 <div class="dropdown">
-                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-pencil-square" aria-hidden="true"></i> Създай в курса
+                    <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-journal-plus" aria-hidden="true"></i> Ресурс
                     </button>
                     <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id" asp-route-source="Lessons"><i class="bi bi-search" aria-hidden="true"></i> Избери от библиотеката</a></li>
+                        <li><hr class="dropdown-divider" /></li>
+                        <li><h3 class="dropdown-header">Създай нов в курса</h3></li>
                         <li><a class="dropdown-item" asp-controller="Resources" asp-action="Create" asp-route-kind="Lesson" asp-route-topic="@topic.Id"><i class="bi bi-mortarboard" aria-hidden="true"></i> Урок</a></li>
                         <li><a class="dropdown-item" asp-controller="Resources" asp-action="Write" asp-route-topic="@topic.Id"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i> Документ</a></li>
                         <li><a class="dropdown-item" asp-controller="Resources" asp-action="Upload" asp-route-topic="@topic.Id"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> Качен материал</a></li>
                         <li><a class="dropdown-item" asp-controller="Resources" asp-action="Create" asp-route-kind="External" asp-route-topic="@topic.Id"><i class="bi bi-link-45deg" aria-hidden="true"></i> Връзка към ресурс</a></li>
-                        <li><a class="dropdown-item" asp-controller="QuizManagement" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-card-checklist" aria-hidden="true"></i> Упражнение</a></li>
-                        <li><a class="dropdown-item" asp-controller="Exams" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-mortarboard" aria-hidden="true"></i> Изпит</a></li>
+                    </ul>
+                </div>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-card-checklist" aria-hidden="true"></i> Тест
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id" asp-route-source="Quizzes"><i class="bi bi-search" aria-hidden="true"></i> Избери от упражненията си</a></li>
+                        <li><a class="dropdown-item" asp-controller="QuizManagement" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Създай ново упражнение</a></li>
+                    </ul>
+                </div>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-clipboard-check" aria-hidden="true"></i> Изпит
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id" asp-route-source="Exams"><i class="bi bi-search" aria-hidden="true"></i> Избери от изпитите си</a></li>
+                        <li><a class="dropdown-item" asp-controller="Exams" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Създай нов изпит в курса</a></li>
                     </ul>
                 </div>
             </div>

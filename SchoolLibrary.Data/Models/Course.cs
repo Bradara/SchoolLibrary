@@ -57,6 +57,8 @@ namespace SchoolLibrary.Data.Models
 
         public ICollection<CourseTopic> Topics { get; set; } = new List<CourseTopic>();
 
+        public ICollection<CourseAnnouncement> Announcements { get; set; } = new List<CourseAnnouncement>();
+
         public ICollection<Category> Categories { get; set; } = new List<Category>();
 
         public ICollection<GradeLevel> GradeLevels { get; set; } = new List<GradeLevel>();

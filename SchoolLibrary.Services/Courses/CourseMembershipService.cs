@@ -90,7 +90,7 @@ public class CourseMembershipService : ICourseMembershipService
 
         // An administrator searches teachers only to give the course to one of them
         var loaded = await LoadCourseAsync(courseId, viewer,
-            r => Manages(role)(r) || (role == CourseRole.Teacher && r == CourseViewerRole.Administrator), allowArchived: viewer.IsAdministrator);
+            r => Manages(role)(r) || (role == CourseRole.Teacher && viewer.IsAdministrator), allowArchived: viewer.IsAdministrator);
         if (!loaded.Succeeded)
         {
             return ServiceResult<PagedResult<CourseCandidate>>.Failure(loaded.Error, loaded.Message!);

@@ -1,0 +1,76 @@
+@* The announcements in the course's first topic, newest first; its teachers write, change and delete them here *@
+@model SchoolLibrary.ViewModels.CourseTopicModel
+@using SchoolLibrary.Data.Models
+@using SchoolLibrary.Extensions
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.Course;
+    var all = Model.Announcements ?? [];
+    var older = all.Count - CourseTopicModel.ShownAnnouncements;
+}
+<div id="announcements" class="course-announcements">
+    @if (Model.Edits)
+    {
+        <button type="button" class="btn btn-sm btn-primary mb-2" data-bs-toggle="collapse" data-bs-target="#new-announcement" aria-expanded="false" aria-controls="new-announcement">
+            <i class="bi bi-megaphone" aria-hidden="true"></i> Ново обявление
+        </button>
+        <form method="post" asp-controller="CourseAnnouncements" asp-action="Add" class="collapse border rounded p-2 mb-2" id="new-announcement">
+            <input type="hidden" name="courseId" value="@course.Id" />
+            <label class="form-label small mb-1" for="new-announcement-text">Текст на обявлението</label>
+            <textarea class="form-control mb-1" id="new-announcement-text" name="text" rows="4" maxlength="@CourseAnnouncement.MaxTextLength" required></textarea>
+            <div class="form-text mb-2">Може с Markdown: **удебелено**, списъци, връзки.</div>
+            <button type="submit" class="btn btn-sm btn-primary">Публикувай</button>
+        </form>
+    }
+
+    @if (all.Count == 0)
+    {
+        <p class="small text-body-secondary mb-0">Няма обявления.</p>
+    }
+
+    @for (var i = 0; i < all.Count; i++)
+    {
+        var item = all[i];
+        if (i == CourseTopicModel.ShownAnnouncements)
+        {
+            @:<button type="button" class="btn btn-sm btn-link px-0" data-bs-toggle="collapse" data-bs-target="#older-announcements" aria-expanded="false" aria-controls="older-announcements">По-стари обявления (@older)</button>
+            @:<div class="collapse" id="older-announcements">
+        }
+        <article class="course-announcement" id="announcement-@item.Id">
+            <div class="d-flex flex-wrap align-items-start gap-2">
+                <div class="small text-body-secondary me-auto">
+                    @(item.AuthorName ?? "Изтрит профил") · <time datetime="@item.CreatedOn.ToString("yyyy-MM-ddTHH:mm:ssZ")">@item.CreatedOn.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</time>
+                    @if (item.EditedOn is { } edited)
+                    {
+                        <text>· променено на @edited.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</text>
+                    }
+                </div>
+                @if (Model.Edits)
+                {
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Обявление">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#announcement-edit-@item.Id"
+                                aria-expanded="false" aria-controls="announcement-edit-@item.Id" aria-label="Редактирай обявлението" data-sl-tip="Редактирай" data-sl-placement="top"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                        <form method="post" asp-controller="CourseAnnouncements" asp-action="Delete" class="d-inline" data-confirm="Да се изтрие ли обявлението?">
+                            <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+                            <button type="submit" class="btn btn-outline-danger" aria-label="Изтрий обявлението" data-sl-tip="Изтрий" data-sl-placement="top"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                }
+            </div>
+            @Html.MarkdownBlock(item.Text)
+            @if (Model.Edits)
+            {
+                <form method="post" asp-controller="CourseAnnouncements" asp-action="Update" class="collapse border rounded p-2 mt-2" id="announcement-edit-@item.Id">
+                    <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+                    <label class="form-label small mb-1" for="announcement-text-@item.Id">Текст на обявлението</label>
+                    <textarea class="form-control mb-2" id="announcement-text-@item.Id" name="text" rows="4" maxlength="@CourseAnnouncement.MaxTextLength" required>@item.Text</textarea>
+                    <button type="submit" class="btn btn-sm btn-primary">Запази</button>
+                </form>
+            }
+        </article>
+    }
+    @if (older > 0)
+    {
+        @:</div>
+    }
+</div>

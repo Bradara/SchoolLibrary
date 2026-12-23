@@ -47,7 +47,7 @@ public class CourseCatalogService : ICourseCatalogService
 
         var ids = courses.Select(c => c.Id).ToList();
         var topicCounts = await _context.CourseTopics
-            .Where(t => ids.Contains(t.CourseId) && !t.IsHidden)
+            .Where(t => ids.Contains(t.CourseId) && !t.IsHidden && !t.IsAnnouncements)
             .GroupBy(t => t.CourseId)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count);

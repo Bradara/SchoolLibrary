@@ -62,7 +62,7 @@ public record CourseListItem(
 {
     /// <summary>The viewer is in the course (also as a teacher or waiting).</summary>
     public bool IsMember => Role is CourseViewerRole.Student or CourseViewerRole.Pending
-        or CourseViewerRole.Teacher or CourseViewerRole.Owner;
+        or CourseViewerRole.Teacher or CourseViewerRole.TeacherAdministrator or CourseViewerRole.Owner;
 }
 
 /// <summary>How many courses each scope would show with the other choices, for the switch above the list.</summary>

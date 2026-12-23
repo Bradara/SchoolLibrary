@@ -10,6 +10,8 @@
     var role = Model.IsPreview ? null : CourseLabels.Role(Model.Role);
     var teacherTools = Model.SeesHidden && !Model.IsPreview;
     var signedIn = User.Identity?.IsAuthenticated == true;
+    var announcements = ViewData[SchoolLibrary.Controllers.CoursesController.AnnouncementsKey] as IReadOnlyList<CourseAnnouncementView>;
+    var edits = Model.CanEditContent && !Model.IsPreview;
     var progress = ViewData[SchoolLibrary.Controllers.CoursesController.PracticeProgressKey]
         as IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>;
 }
@@ -66,6 +68,10 @@
 
 @* What the viewer can do with the course as a whole *@
 <div class="d-flex flex-wrap gap-2 mb-3">
+    @if (edits)
+    {
+        <a href="#new-topic" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Нова тема</a>
+    }
     @if (teacherTools)
     {
         <a asp-action="Details" asp-route-id="@Model.Id" asp-route-preview="true" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye" aria-hidden="true"></i> Преглед като ученик</a>
@@ -92,7 +98,7 @@
             <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi @(Model.IsArchived ? "bi-box-arrow-up" : "bi-archive")" aria-hidden="true"></i> @(Model.IsArchived ? "Възстанови" : "Архивирай")</button>
         </form>
     }
-    @if (Model.Role == CourseViewerRole.Administrator && !Model.IsPreview)
+    @if (User.IsInRole(SchoolLibrary.Data.Constants.Roles.Administrator) && !Model.IsPreview)
     {
         <form method="post" asp-action="Hide" asp-route-id="@Model.Id" class="d-inline">
             <input type="hidden" name="hidden" value="@(Model.IsHiddenByAdmin ? "false" : "true")" />
@@ -121,6 +127,11 @@
         </form>
     }
 </div>
+
+@if (Model.Role == CourseViewerRole.Administrator && !Model.IsPreview)
+{
+    <div class="alert alert-info small">Виждате курса като администратор. Темите и съдържанието се редактират от учителите на курса.</div>
+}
 
 @Html.MarkdownBlock(Model.Description)
 
@@ -152,23 +163,23 @@ else
                     <ol class="list-unstyled small mb-0">
                         @foreach (var topic in Model.Topics)
                         {
-                            <li><a href="#topic-@topic.Id" class="@(topic.IsHidden ? "text-body-secondary" : null)">@topic.Number. @topic.Title</a></li>
+                            <li><a href="#topic-@topic.Id" class="@(topic.IsHidden ? "text-body-secondary" : null)">@topic.NumberedTitle</a></li>
                         }
                     </ol>
                 </div>
             </nav>
         }
         <div class="@(Model.Topics.Count > 1 ? "col-lg-9 order-lg-1" : "col-12")">
-            @if (Model.Topics.Count == 0)
-            {
-                <p class="text-body-secondary">@(Model.CanEditContent && !Model.IsPreview ? "Курсът още няма теми. Започнете с първата тема отдолу." : "Курсът все още няма теми.")</p>
-            }
             @for (var i = 0; i < Model.Topics.Count; i++)
             {
-                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i, progress)" />
+                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i, progress, announcements)" />
+            }
+            @if (Model.Topics.All(t => t.IsAnnouncements))
+            {
+                <p class="text-body-secondary">@(edits ? "Курсът още няма теми. Добавете първата отдолу, а после в нея — ресурси, тестове и изпити." : "Курсът все още няма теми.")</p>
             }
 
-            @if (Model.CanEditContent && !Model.IsPreview)
+            @if (edits)
             {
                 <form method="post" asp-controller="CourseContent" asp-action="AddTopic" class="card card-body mb-3" id="new-topic">
                     <input type="hidden" name="courseId" value="@Model.Id" />

@@ -778,7 +778,25 @@ namespace SchoolLibrary.Data
                     .HasForeignKey(t => t.CourseId)
                     .OnDelete(DeleteBehavior.Cascade);
                 topic.HasIndex(t => new { t.CourseId, t.Order });
+                topic.HasIndex(t => t.CourseId)
+                    .IsUnique()
+                    .HasFilter("\"IsAnnouncements\"")
+                    .HasDatabaseName("IX_CourseTopics_CourseId_Announcements");
                 topic.ToTable(t => t.HasCheckConstraint("CK_CourseTopics_Order", "\"Order\" >= 1"));
+            });
+
+            // The announcements go with the course and stay when their author's account is deleted
+            builder.Entity<CourseAnnouncement>(announcement =>
+            {
+                announcement.HasOne(a => a.Course)
+                    .WithMany(c => c.Announcements)
+                    .HasForeignKey(a => a.CourseId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                announcement.HasOne(a => a.Author)
+                    .WithMany()
+                    .HasForeignKey(a => a.AuthorId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                announcement.HasIndex(a => new { a.CourseId, a.CreatedOn });
             });
 
             // Deleting the target removes the item; exactly one target per item, each at most once per topic
@@ -863,5 +881,6 @@ namespace SchoolLibrary.Data
         public DbSet<CourseMember> CourseMembers { get; set; }
         public DbSet<CourseTopic> CourseTopics { get; set; }
         public DbSet<CourseItem> CourseItems { get; set; }
+        public DbSet<CourseAnnouncement> CourseAnnouncements { get; set; }
     }
 }

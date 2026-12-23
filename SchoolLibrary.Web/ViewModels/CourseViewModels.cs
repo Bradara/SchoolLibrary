@@ -168,7 +168,7 @@ public static class CourseLabels
     public static string? Role(CourseViewerRole role) => role switch
     {
         CourseViewerRole.Owner => "Ваш курс",
-        CourseViewerRole.Teacher => "Учител",
+        CourseViewerRole.Teacher or CourseViewerRole.TeacherAdministrator => "Учител",
         CourseViewerRole.Student => "Записан",
         CourseViewerRole.Pending => "Чака одобрение",
         _ => null
@@ -488,8 +488,12 @@ public class CourseMembersPageViewModel
 
 /// <summary>One topic on the course page, with its place (for the arrows) and the course's other topics.</summary>
 public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Index,
-    IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>? Progress = null)
+    IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>? Progress = null,
+    IReadOnlyList<CourseAnnouncementView>? Announcements = null)
 {
+    /// <summary>How many announcements show at once; the older ones open with a button.</summary>
+    public const int ShownAnnouncements = 3;
+
     /// <summary>The signed-in student's progress with a practice item, or null (not practised, or not a student).</summary>
     public SchoolLibrary.Services.Quizzes.PracticeProgress? ProgressOf(CourseItemView item) =>
         item.Kind == CourseItemKind.Quiz && Progress != null && Progress.TryGetValue(item.TargetId, out var progress) && !progress.IsEmpty
@@ -498,7 +502,8 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
 
     public bool Edits => Course.CanEditContent && !Course.IsPreview;
 
-    public bool IsFirst => Index == 0;
+    /// <summary>No ordinary topic above it (the announcements stay on top).</summary>
+    public bool IsFirst => Index == 0 || Course.Topics[Index - 1].IsAnnouncements;
 
     public bool IsLast => Index == Course.Topics.Count - 1;
 }

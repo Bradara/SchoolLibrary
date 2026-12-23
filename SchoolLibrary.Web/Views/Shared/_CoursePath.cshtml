@@ -15,7 +15,7 @@
         <span class="lesson-path-count">@Model.Position / @Model.Count</span>
     </div>
     <div class="small mt-1">
-        <a href="@CourseLinks.Topic(Url, course, topic)" class="link-secondary">Тема @topic.Number: @topic.Title</a>
+        <a href="@CourseLinks.Topic(Url, course, topic)" class="link-secondary">@topic.FullTitle</a>
         @if (topic.IsHidden)
         {
             <span class="badge text-bg-secondary ms-1">скрита</span>

@@ -106,7 +106,8 @@ namespace SchoolLibrary.Controllers
         // GET: Courses/Details/5 — the course as the viewer sees it; a course they may not see is "not found".
         // ?preview=true shows its teachers the course as a student sees it.
         [AllowAnonymous]
-        public async Task<IActionResult> Details(int id, bool preview = false, [FromServices] IPracticeService? practice = null)
+        public async Task<IActionResult> Details(int id, bool preview = false, [FromServices] IPracticeService? practice = null,
+            [FromServices] ICourseAnnouncementService? announcements = null)
         {
             var course = await _courses.GetAsync(id, Viewer, preview);
             if (course == null)
@@ -125,8 +126,16 @@ namespace SchoolLibrary.Controllers
                 ViewData[PracticeProgressKey] = await practice.GetProgressAsync(userId, quizIds);
             }
 
+            if (announcements != null)
+            {
+                ViewData[AnnouncementsKey] = await announcements.GetForAsync(course);
+            }
+
             return View(course);
         }
+
+        /// <summary>Where the course page finds the announcements for its first topic.</summary>
+        public const string AnnouncementsKey = "CourseAnnouncements";
 
         /// <summary>Where the course page finds the student's practice progress (quiz id → progress).</summary>
         public const string PracticeProgressKey = "PracticeProgress";

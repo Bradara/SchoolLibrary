@@ -702,6 +702,40 @@ namespace SchoolLibrary.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseAnnouncement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AuthorId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EditedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("CourseId", "CreatedOn");
+
+                    b.ToTable("CourseAnnouncements");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItem", b =>
                 {
                     b.Property<int>("Id")
@@ -811,6 +845,9 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<int>("CourseId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsAnnouncements")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsHidden")
                         .HasColumnType("boolean");
 
@@ -827,6 +864,11 @@ namespace SchoolLibrary.Data.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CourseId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CourseTopics_CourseId_Announcements")
+                        .HasFilter("\"IsAnnouncements\"");
 
                     b.HasIndex("CourseId", "Order");
 
@@ -2246,6 +2288,24 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseAnnouncement", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany("Announcements")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Course");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItem", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.ExamAssignment", "ExamAssignment")
@@ -2705,6 +2765,8 @@ namespace SchoolLibrary.Data.Migrations
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.Course", b =>
                 {
+                    b.Navigation("Announcements");
+
                     b.Navigation("Members");
 
                     b.Navigation("Topics");

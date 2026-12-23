@@ -116,10 +116,11 @@ public class CourseService : ICourseService
             .Include(t => t.Items).ThenInclude(i => i.Quiz)
             .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.Quiz)
             .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.SchoolClass)
-            .OrderBy(t => t.Order).ThenBy(t => t.Id)
+            .OrderByDescending(t => t.IsAnnouncements).ThenBy(t => t.Order).ThenBy(t => t.Id)
             .ToListAsync();
 
         var result = new List<CourseTopicView>(topics.Count);
+        var number = 0;
         foreach (var topic in topics)
         {
             var items = topic.Items
@@ -127,7 +128,8 @@ public class CourseService : ICourseService
                 .Select(i => ToItem(i, course, viewer, role))
                 .OfType<CourseItemView>()
                 .ToList();
-            result.Add(new CourseTopicView(topic.Id, result.Count + 1, topic.Title, topic.Summary, topic.IsHidden, items));
+            result.Add(new CourseTopicView(topic.Id, topic.IsAnnouncements ? 0 : ++number, topic.Title, topic.Summary,
+                topic.IsHidden, items, topic.IsAnnouncements));
         }
 
         return result;
@@ -352,6 +354,8 @@ public class CourseService : ICourseService
             return ServiceResult<int>.Failure(ServiceError.Invalid, error);
         }
 
+        // Every course starts with its announcements topic
+        course.Topics.Add(new CourseTopic { Order = 1, Title = CourseTopic.AnnouncementsTitle, IsAnnouncements = true });
         _context.Courses.Add(course);
         await _context.SaveChangesAsync();
         return ServiceResult<int>.Success(course.Id);
@@ -651,11 +655,18 @@ public class CourseService : ICourseService
             return loaded;
         }
 
+        if (loaded.Value!.IsAnnouncements)
+        {
+            return ServiceResult.Failure(ServiceError.Conflict, "Темата за обявления винаги е първа.");
+        }
+
         var all = await _context.CourseTopics
-            .Where(t => t.CourseId == loaded.Value!.CourseId)
-            .OrderBy(t => t.Order).ThenBy(t => t.Id)
+            .Where(t => t.CourseId == loaded.Value.CourseId)
+            .OrderByDescending(t => t.IsAnnouncements).ThenBy(t => t.Order).ThenBy(t => t.Id)
             .ToListAsync();
-        if (Swap(all, all.FindIndex(t => t.Id == topicId), direction))
+        var index = all.FindIndex(t => t.Id == topicId);
+        var aboveAnnouncements = direction < 0 && index > 0 && all[index - 1].IsAnnouncements;
+        if (!aboveAnnouncements && Swap(all, index, direction))
         {
             Renumber(all, (t, n) => t.Order = n);
             await _context.SaveChangesAsync();
@@ -686,6 +697,11 @@ public class CourseService : ICourseService
         }
 
         var topic = loaded.Value!;
+        if (topic.IsAnnouncements)
+        {
+            return ServiceResult.Failure(ServiceError.Conflict, "Темата за обявления е част от курса и не може да се изтрие. Можете да я скриете.");
+        }
+
         _context.CourseItems.RemoveRange(await _context.CourseItems.Where(i => i.TopicId == topicId).ToListAsync());
         _context.CourseTopics.Remove(topic);
         var rest = await _context.CourseTopics

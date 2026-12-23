@@ -12,14 +12,14 @@
     @if (previous != null)
     {
         <a href="@CourseLinks.Item(Url, course, previous.Item)" class="btn btn-sm btn-outline-secondary" rel="prev"
-           title="@(previous.Topic.Id != Model.Topic.Id ? $"Тема {previous.Topic.Number}: {previous.Topic.Title}" : null)">
+           title="@(previous.Topic.Id != Model.Topic.Id ? previous.Topic.FullTitle : null)">
             <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="text-nowrap">Назад:</span> <span class="text-truncate">@previous.Item.Title</span>
         </a>
     }
     @if (next != null)
     {
         <a href="@CourseLinks.Item(Url, course, next.Item)" class="btn btn-sm btn-primary ms-auto" rel="next"
-           title="@(next.Topic.Id != Model.Topic.Id ? $"Тема {next.Topic.Number}: {next.Topic.Title}" : null)">
+           title="@(next.Topic.Id != Model.Topic.Id ? next.Topic.FullTitle : null)">
             <span class="text-nowrap">@(next.Topic.Id != Model.Topic.Id ? $"Тема {next.Topic.Number}:" : "Напред:")</span>
             <span class="text-truncate">@next.Item.Title</span>
             <i class="bi bi-chevron-right" aria-hidden="true"></i>

@@ -8,6 +8,9 @@ namespace SchoolLibrary.Data.Models
         public const int MaxTitleLength = 200;
         public const int MaxSummaryLength = 1000;
 
+        /// <summary>The name the announcements topic starts with (the teachers can change it).</summary>
+        public const string AnnouncementsTitle = "Обявления";
+
         public int Id { get; set; }
 
         public int CourseId { get; set; }
@@ -27,6 +30,12 @@ namespace SchoolLibrary.Data.Models
 
         /// <summary>A hidden topic and its items are seen only by the course's teachers.</summary>
         public bool IsHidden { get; set; }
+
+        /// <summary>
+        /// The course's announcements topic: made with the course, always first, cannot be moved or deleted.
+        /// One per course.
+        /// </summary>
+        public bool IsAnnouncements { get; set; }
 
         public ICollection<CourseItem> Items { get; set; } = new List<CourseItem>();
     }
