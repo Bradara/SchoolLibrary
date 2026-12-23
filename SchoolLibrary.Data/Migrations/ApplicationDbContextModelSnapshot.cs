@@ -336,6 +336,190 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.Assignment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AcceptsFiles")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AcceptsText")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("AllowLate")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DueOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("GradeScaleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GradingMethod")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("HasGrade")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<bool>("IsOpen")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("MaxPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("GradeScaleId");
+
+                    b.ToTable("Assignments", t =>
+                        {
+                            t.HasCheckConstraint("CK_Assignments_Accepts", "\"AcceptsText\" OR \"AcceptsFiles\"");
+
+                            t.HasCheckConstraint("CK_Assignments_GradingMethod", "\"GradingMethod\" BETWEEN 0 AND 2");
+
+                            t.HasCheckConstraint("CK_Assignments_MaxPoints", "\"MaxPoints\" BETWEEN 1 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.AssignmentFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssignmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UploadedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignmentId");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.ToTable("AssignmentFiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssignmentFiles_Size", "\"SizeBytes\" BETWEEN 1 AND 10485760");
+                        });
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.AssignmentSubmission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AssignmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int?>("LateBySeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Points")
+                        .HasPrecision(7, 2)
+                        .HasColumnType("numeric(7,2)");
+
+                    b.Property<string>("ReviewedById")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReviewedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("SavedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SubmittedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("AssignmentId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AssignmentSubmissions_Draft")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("AssignmentId", "UserId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("AssignmentSubmissions", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssignmentSubmissions_Late", "\"LateBySeconds\" > 0");
+
+                            t.HasCheckConstraint("CK_AssignmentSubmissions_Number", "\"Number\" >= 1");
+
+                            t.HasCheckConstraint("CK_AssignmentSubmissions_Points", "(\"Status\" = 3) = (\"Points\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AssignmentSubmissions_PointsRange", "\"Points\" >= 0");
+
+                            t.HasCheckConstraint("CK_AssignmentSubmissions_Status", "\"Status\" BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("CK_AssignmentSubmissions_SubmittedOn", "(\"Status\" = 0) = (\"SubmittedOn\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.AttemptAnswer", b =>
                 {
                     b.Property<int>("Id")
@@ -744,6 +928,9 @@ namespace SchoolLibrary.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AssignmentId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("ExamAssignmentId")
                         .HasColumnType("integer");
 
@@ -768,11 +955,16 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignmentId");
+
                     b.HasIndex("ExamAssignmentId");
 
                     b.HasIndex("QuizId");
 
                     b.HasIndex("ResourceId");
+
+                    b.HasIndex("TopicId", "AssignmentId")
+                        .IsUnique();
 
                     b.HasIndex("TopicId", "ExamAssignmentId")
                         .IsUnique();
@@ -787,7 +979,7 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.ToTable("CourseItems", t =>
                         {
-                            t.HasCheckConstraint("CK_CourseItems_OneTarget", "(CASE WHEN \"ResourceId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"QuizId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
+                            t.HasCheckConstraint("CK_CourseItems_OneTarget", "(CASE WHEN \"ResourceId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"QuizId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"AssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
 
                             t.HasCheckConstraint("CK_CourseItems_Order", "\"Order\" >= 1");
                         });
@@ -1980,6 +2172,58 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("Sections");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.SubmissionFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UploadedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("SubmissionId");
+
+                    b.ToTable("SubmissionFiles", t =>
+                        {
+                            t.HasCheckConstraint("CK_SubmissionFiles_ContentType", "\"ContentType\" IN ('application/pdf', 'image/png', 'image/jpeg', 'image/webp')");
+
+                            t.HasCheckConstraint("CK_SubmissionFiles_Order", "\"Order\" BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_SubmissionFiles_Size", "\"SizeBytes\" BETWEEN 1 AND 10485760");
+                        });
+                });
+
             modelBuilder.Entity("SectionCategories", b =>
                 {
                     b.Property<int>("CategoriesId")
@@ -2130,6 +2374,61 @@ namespace SchoolLibrary.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.Assignment", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.GradeScale", "GradeScale")
+                        .WithMany()
+                        .HasForeignKey("GradeScaleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Course");
+
+                    b.Navigation("GradeScale");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.AssignmentFile", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Assignment", "Assignment")
+                        .WithMany("Files")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Assignment");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.AssignmentSubmission", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Assignment", "Assignment")
+                        .WithMany("Submissions")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "ReviewedBy")
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Assignment");
+
+                    b.Navigation("ReviewedBy");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.AttemptAnswer", b =>
@@ -2308,6 +2607,11 @@ namespace SchoolLibrary.Data.Migrations
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItem", b =>
                 {
+                    b.HasOne("SchoolLibrary.Data.Models.Assignment", "Assignment")
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("SchoolLibrary.Data.Models.ExamAssignment", "ExamAssignment")
                         .WithMany()
                         .HasForeignKey("ExamAssignmentId")
@@ -2328,6 +2632,8 @@ namespace SchoolLibrary.Data.Migrations
                         .HasForeignKey("TopicId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Assignment");
 
                     b.Navigation("ExamAssignment");
 
@@ -2728,6 +3034,17 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.SubmissionFile", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.AssignmentSubmission", "Submission")
+                        .WithMany("Files")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Submission");
+                });
+
             modelBuilder.Entity("SectionCategories", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.Category", null)
@@ -2756,6 +3073,18 @@ namespace SchoolLibrary.Data.Migrations
                         .HasForeignKey("SectionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.Assignment", b =>
+                {
+                    b.Navigation("Files");
+
+                    b.Navigation("Submissions");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.AssignmentSubmission", b =>
+                {
+                    b.Navigation("Files");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.AttemptAnswer", b =>

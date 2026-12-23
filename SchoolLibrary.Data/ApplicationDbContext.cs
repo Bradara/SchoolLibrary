@@ -818,17 +818,103 @@ namespace SchoolLibrary.Data
                     .WithMany()
                     .HasForeignKey(i => i.ExamAssignmentId)
                     .OnDelete(DeleteBehavior.Cascade);
+                item.HasOne(i => i.Assignment)
+                    .WithMany()
+                    .HasForeignKey(i => i.AssignmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
                 item.HasIndex(i => new { i.TopicId, i.Order });
                 item.HasIndex(i => new { i.TopicId, i.ResourceId }).IsUnique();
                 item.HasIndex(i => new { i.TopicId, i.QuizId }).IsUnique();
                 item.HasIndex(i => new { i.TopicId, i.ExamAssignmentId }).IsUnique();
+                item.HasIndex(i => new { i.TopicId, i.AssignmentId }).IsUnique();
                 item.ToTable(t =>
                 {
                     t.HasCheckConstraint("CK_CourseItems_OneTarget",
                         "(CASE WHEN \"ResourceId\" IS NULL THEN 0 ELSE 1 END"
                         + " + CASE WHEN \"QuizId\" IS NULL THEN 0 ELSE 1 END"
-                        + " + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
+                        + " + CASE WHEN \"ExamAssignmentId\" IS NULL THEN 0 ELSE 1 END"
+                        + " + CASE WHEN \"AssignmentId\" IS NULL THEN 0 ELSE 1 END) = 1");
                     t.HasCheckConstraint("CK_CourseItems_Order", "\"Order\" >= 1");
+                });
+            });
+
+            // An assignment belongs to its course and comes with its grade scale (like an exam)
+            builder.Entity<Assignment>(assignment =>
+            {
+                assignment.HasOne(a => a.Course)
+                    .WithMany()
+                    .HasForeignKey(a => a.CourseId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                assignment.HasOne(a => a.GradeScale)
+                    .WithMany()
+                    .HasForeignKey(a => a.GradeScaleId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                assignment.Navigation(a => a.GradeScale).AutoInclude();
+                assignment.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_Assignments_Accepts", "\"AcceptsText\" OR \"AcceptsFiles\"");
+                    t.HasCheckConstraint("CK_Assignments_MaxPoints", $"\"MaxPoints\" BETWEEN 1 AND {Assignment.MaxPointsLimit}");
+                    t.HasCheckConstraint("CK_Assignments_GradingMethod", "\"GradingMethod\" BETWEEN 0 AND 2");
+                });
+            });
+
+            builder.Entity<AssignmentFile>(file =>
+            {
+                file.HasOne(f => f.Assignment)
+                    .WithMany(a => a.Files)
+                    .HasForeignKey(f => f.AssignmentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                file.HasIndex(f => f.StorageKey).IsUnique();
+                file.ToTable(t => t.HasCheckConstraint("CK_AssignmentFiles_Size",
+                    $"\"SizeBytes\" BETWEEN 1 AND {AssignmentFile.MaxSizeBytes}"));
+            });
+
+            // Students' work: an assignment (and so its course) with work in it is not deleted by accident.
+            // One row per try, at most one draft; only handed-in work has a time and only graded work has points
+            builder.Entity<AssignmentSubmission>(submission =>
+            {
+                submission.HasOne(s => s.Assignment)
+                    .WithMany(a => a.Submissions)
+                    .HasForeignKey(s => s.AssignmentId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                submission.HasOne(s => s.User)
+                    .WithMany()
+                    .HasForeignKey(s => s.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                submission.HasOne(s => s.ReviewedBy)
+                    .WithMany()
+                    .HasForeignKey(s => s.ReviewedById)
+                    .OnDelete(DeleteBehavior.SetNull);
+                submission.Property(s => s.Points).HasPrecision(7, 2);
+                submission.HasIndex(s => new { s.AssignmentId, s.UserId, s.Number }).IsUnique();
+                submission.HasIndex(s => new { s.AssignmentId, s.UserId })
+                    .IsUnique()
+                    .HasFilter("\"Status\" = 0")
+                    .HasDatabaseName("IX_AssignmentSubmissions_Draft");
+                submission.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_AssignmentSubmissions_Number", "\"Number\" >= 1");
+                    t.HasCheckConstraint("CK_AssignmentSubmissions_Status", "\"Status\" BETWEEN 0 AND 3");
+                    t.HasCheckConstraint("CK_AssignmentSubmissions_SubmittedOn", "(\"Status\" = 0) = (\"SubmittedOn\" IS NULL)");
+                    t.HasCheckConstraint("CK_AssignmentSubmissions_Points", "(\"Status\" = 3) = (\"Points\" IS NOT NULL)");
+                    t.HasCheckConstraint("CK_AssignmentSubmissions_PointsRange", "\"Points\" >= 0");
+                    t.HasCheckConstraint("CK_AssignmentSubmissions_Late", "\"LateBySeconds\" > 0");
+                });
+            });
+
+            builder.Entity<SubmissionFile>(file =>
+            {
+                file.HasOne(f => f.Submission)
+                    .WithMany(s => s.Files)
+                    .HasForeignKey(f => f.SubmissionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                file.HasIndex(f => f.StorageKey).IsUnique();
+                file.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_SubmissionFiles_Order", $"\"Order\" BETWEEN 1 AND {SubmissionFile.MaxPerSubmission}");
+                    t.HasCheckConstraint("CK_SubmissionFiles_Size", $"\"SizeBytes\" BETWEEN 1 AND {SubmissionFile.MaxSizeBytes}");
+                    t.HasCheckConstraint("CK_SubmissionFiles_ContentType",
+                        "\"ContentType\" IN ('application/pdf', 'image/png', 'image/jpeg', 'image/webp')");
                 });
             });
 
@@ -882,5 +968,9 @@ namespace SchoolLibrary.Data
         public DbSet<CourseTopic> CourseTopics { get; set; }
         public DbSet<CourseItem> CourseItems { get; set; }
         public DbSet<CourseAnnouncement> CourseAnnouncements { get; set; }
+        public DbSet<Assignment> Assignments { get; set; }
+        public DbSet<AssignmentFile> AssignmentFiles { get; set; }
+        public DbSet<AssignmentSubmission> AssignmentSubmissions { get; set; }
+        public DbSet<SubmissionFile> SubmissionFiles { get; set; }
     }
 }

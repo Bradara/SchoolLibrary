@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace SchoolLibrary.Data.Models
 {
     /// <summary>
-    /// One thing in a course topic: a resource (lesson, uploaded material or free resource), a practice quiz or
-    /// an exam. Exactly one target is set. Deleting the target removes the item.
+    /// One thing in a course topic: a resource (lesson, uploaded material or free resource), a practice quiz,
+    /// an exam or an assignment. Exactly one target is set. Deleting the target removes the item.
     /// </summary>
     public class CourseItem
     {
@@ -27,6 +27,9 @@ namespace SchoolLibrary.Data.Models
 
         public int? ExamAssignmentId { get; set; }
         public ExamAssignment? ExamAssignment { get; set; }
+
+        public int? AssignmentId { get; set; }
+        public Assignment? Assignment { get; set; }
 
         /// <summary>A short instruction from the teacher, shown with the item.</summary>
         [MaxLength(MaxNoteLength, ErrorMessage = "Указанието може да е до {1} знака.")]

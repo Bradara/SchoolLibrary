@@ -92,6 +92,7 @@ public class CourseModelTests
     [InlineData(typeof(Resource))]
     [InlineData(typeof(Quiz))]
     [InlineData(typeof(ExamAssignment))]
+    [InlineData(typeof(Assignment))]
     public void DeletingTheTarget_RemovesTheItem_AndATargetIsOncePerTopic(Type target)
     {
         Assert.Equal(DeleteBehavior.Cascade, KeyTo<CourseItem>(target).DeleteBehavior);
@@ -111,6 +112,7 @@ public class CourseModelTests
         Assert.Contains("\"ResourceId\"", sql);
         Assert.Contains("\"QuizId\"", sql);
         Assert.Contains("\"ExamAssignmentId\"", sql);
+        Assert.Contains("\"AssignmentId\"", sql);
         Assert.EndsWith("= 1", sql);
     }
 
