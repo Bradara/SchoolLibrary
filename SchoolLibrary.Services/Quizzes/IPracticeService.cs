@@ -40,6 +40,15 @@ public record PracticeQuizItem(int QuizId, string Title, bool IsOpen, int HardCo
     public PracticeRunItem? Best => Runs.Where(r => r.IsSubmitted && r.Kind == PracticeKind.Full).MaxBy(r => r.Percent);
 }
 
+/// <summary>
+/// How far a student has got with one practice quiz, for a list such as a course page: whether a run is being solved
+/// (with at least one answer), and the last and best results over the whole quiz (null before the first).
+/// </summary>
+public record PracticeProgress(bool InProgress, int? LastPercent, int? BestPercent, int Runs)
+{
+    public bool IsEmpty => !InProgress && LastPercent == null;
+}
+
 /// <summary>What became of answers sent to be saved.</summary>
 public enum PracticeSaveState
 {
@@ -91,6 +100,12 @@ public interface IPracticeService
     /// that was only opened, with nothing answered, is left out.
     /// </summary>
     Task<PagedResult<PracticeQuizItem>> GetOwnAsync(string userId, int page, int pageSize = 10);
+
+    /// <summary>
+    /// The student's progress with each of the quizzes (those practised; the others are left out). Only the
+    /// student's own runs are read, so nothing is revealed about a quiz they cannot open.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, PracticeProgress>> GetProgressAsync(string userId, IReadOnlyCollection<int> quizIds);
 
     /// <summary>
     /// One of the student's own runs. An archived run that was never submitted comes with its answers marked

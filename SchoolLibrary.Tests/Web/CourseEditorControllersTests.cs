@@ -7,6 +7,7 @@ using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.GradeLevels;
 using SchoolLibrary.Services.Licenses;
 using SchoolLibrary.Services.Resources;
@@ -63,6 +64,56 @@ public class CourseEditorControllersTests
         var result = await Courses().Details(5, preview: true);
 
         Assert.True(Assert.IsType<CourseView>(Assert.IsType<ViewResult>(result).Model).IsPreview);
+    }
+
+    private static CourseTopicView TopicWithPractice() =>
+        new(1, 1, "Дроби", null, false, new List<CourseItemView>
+        {
+            new(10, CourseItemKind.Quiz, 3, "Дроби", "bi-card-checklist", "Упражнение", null),
+            new(11, CourseItemKind.Resource, 4, "Урок", "bi-mortarboard", "Урок", null)
+        });
+
+    [Fact]
+    public async Task Details_GivesAStudentTheirPracticeProgress()
+    {
+        var practice = new Mock<IPracticeService>();
+        var progress = new Dictionary<int, PracticeProgress> { [3] = new(false, 80, 90, 2) };
+        practice.Setup(p => p.GetProgressAsync("s1", It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 3 }))))
+            .ReturnsAsync(progress);
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false))
+            .ReturnsAsync(View(role: CourseViewerRole.Student, topics: TopicWithPractice()));
+
+        var result = Assert.IsType<ViewResult>(await Courses("s1", Roles.Student).Details(5, practice: practice.Object));
+
+        Assert.Same(progress, result.ViewData[CoursesController.PracticeProgressKey]);
+    }
+
+    [Fact]
+    public async Task Details_AsksNoProgress_ForTheCoursesTeachers_OrAGuest()
+    {
+        var practice = new Mock<IPracticeService>(MockBehavior.Strict);
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false))
+            .ReturnsAsync(View(topics: TopicWithPractice()));
+
+        await Courses().Details(5, practice: practice.Object);
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false))
+            .ReturnsAsync(View(role: CourseViewerRole.Guest, topics: TopicWithPractice()));
+        var guest = Assert.IsType<ViewResult>(await Courses(null).Details(5, practice: practice.Object));
+
+        Assert.Null(guest.ViewData[CoursesController.PracticeProgressKey]);
+    }
+
+    [Fact]
+    public void TheTopic_ShowsProgressOnlyForPractisedPractices()
+    {
+        var topic = TopicWithPractice();
+        var model = new CourseTopicModel(View(role: CourseViewerRole.Student, topics: topic), topic, 0,
+            new Dictionary<int, PracticeProgress> { [3] = new(true, null, null, 0), [4] = new(false, 50, 50, 1) });
+
+        Assert.True(model.ProgressOf(topic.Items[0])!.InProgress);
+        // The resource with id 4 is not a practice, whatever the dictionary says
+        Assert.Null(model.ProgressOf(topic.Items[1]));
+        Assert.Null(new CourseTopicModel(model.Course, topic, 0).ProgressOf(topic.Items[0]));
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.GradeLevels;
 using SchoolLibrary.Services.Licenses;
+using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
 
@@ -105,11 +106,30 @@ namespace SchoolLibrary.Controllers
         // GET: Courses/Details/5 — the course as the viewer sees it; a course they may not see is "not found".
         // ?preview=true shows its teachers the course as a student sees it.
         [AllowAnonymous]
-        public async Task<IActionResult> Details(int id, bool preview = false)
+        public async Task<IActionResult> Details(int id, bool preview = false, [FromServices] IPracticeService? practice = null)
         {
             var course = await _courses.GetAsync(id, Viewer, preview);
-            return course == null ? NotFound() : View(course);
+            if (course == null)
+            {
+                return NotFound();
+            }
+
+            // A signed-in student sees how far they got with each practice (their runs are kept in the profile); the
+            // course's teachers do not need theirs. A visitor's progress is in their browser (sl-course-progress.js)
+            if (practice != null && Viewer.UserId is { } userId && !course.SeesHidden)
+            {
+                var quizIds = course.Topics.SelectMany(t => t.Items)
+                    .Where(i => i.Kind == CourseItemKind.Quiz && i.IsAvailable)
+                    .Select(i => i.TargetId)
+                    .ToList();
+                ViewData[PracticeProgressKey] = await practice.GetProgressAsync(userId, quizIds);
+            }
+
+            return View(course);
         }
+
+        /// <summary>Where the course page finds the student's practice progress (quiz id → progress).</summary>
+        public const string PracticeProgressKey = "PracticeProgress";
 
         // GET: Courses/Create — only teachers create courses (an administrator sees them all but does not create)
         [Authorize(Roles = Roles.Teacher)]

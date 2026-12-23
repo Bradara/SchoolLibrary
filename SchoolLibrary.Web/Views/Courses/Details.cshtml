@@ -10,6 +10,8 @@
     var role = Model.IsPreview ? null : CourseLabels.Role(Model.Role);
     var teacherTools = Model.SeesHidden && !Model.IsPreview;
     var signedIn = User.Identity?.IsAuthenticated == true;
+    var progress = ViewData[SchoolLibrary.Controllers.CoursesController.PracticeProgressKey]
+        as IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>;
 }
 
 <partial name="_MessagePartial" />
@@ -163,7 +165,7 @@ else
             }
             @for (var i = 0; i < Model.Topics.Count; i++)
             {
-                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i)" />
+                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i, progress)" />
             }
 
             @if (Model.CanEditContent && !Model.IsPreview)
@@ -180,4 +182,12 @@ else
             }
         </div>
     </div>
+}
+
+@section Scripts {
+    @if (!signedIn && Model.ContentVisible)
+    {
+        @* A visitor's practice answers are kept in this browser: the page says which practices were started or handed in *@
+        <script src="~/js/sl-course-progress.js" asp-append-version="true"></script>
+    }
 }

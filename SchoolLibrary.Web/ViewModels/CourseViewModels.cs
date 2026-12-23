@@ -416,8 +416,15 @@ public class CourseMembersPageViewModel
 }
 
 /// <summary>One topic on the course page, with its place (for the arrows) and the course's other topics.</summary>
-public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Index)
+public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Index,
+    IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>? Progress = null)
 {
+    /// <summary>The signed-in student's progress with a practice item, or null (not practised, or not a student).</summary>
+    public SchoolLibrary.Services.Quizzes.PracticeProgress? ProgressOf(CourseItemView item) =>
+        item.Kind == CourseItemKind.Quiz && Progress != null && Progress.TryGetValue(item.TargetId, out var progress) && !progress.IsEmpty
+            ? progress
+            : null;
+
     public bool Edits => Course.CanEditContent && !Course.IsPreview;
 
     public bool IsFirst => Index == 0;

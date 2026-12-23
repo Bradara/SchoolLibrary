@@ -216,6 +216,35 @@ public class PracticeService : IPracticeService
         return new PagedResult<PracticeQuizItem>(items, totalCount, page, pageSize);
     }
 
+    public async Task<IReadOnlyDictionary<int, PracticeProgress>> GetProgressAsync(string userId, IReadOnlyCollection<int> quizIds)
+    {
+        if (quizIds.Count == 0)
+        {
+            return new Dictionary<int, PracticeProgress>();
+        }
+
+        var ids = quizIds.Distinct().ToList();
+        var runs = await _context.PracticeSessions.AsNoTracking()
+            .Where(s => s.UserId == userId && ids.Contains(s.QuizId) && (s.SubmittedOn != null || s.Answers != null))
+            .Select(s => new { s.QuizId, s.Kind, s.SubmittedOn, s.ArchivedOn, s.Answers, s.Score, s.MaxScore })
+            .ToListAsync();
+
+        var progress = new Dictionary<int, PracticeProgress>();
+        foreach (var group in runs.GroupBy(r => r.QuizId))
+        {
+            // Results of a run of only the hard questions are not comparable with the whole quiz
+            var full = group.Where(r => r.SubmittedOn != null && r.Kind == PracticeKind.Full)
+                .OrderByDescending(r => r.SubmittedOn)
+                .Select(r => QuizGradeScale.Percent(r.Score, r.MaxScore))
+                .ToList();
+            var inProgress = group.Any(r => r.ArchivedOn == null && r.SubmittedOn == null && ExamDraft.Parse(r.Answers).Count > 0);
+            progress[group.Key] = new PracticeProgress(inProgress,
+                full.Count == 0 ? null : full[0], full.Count == 0 ? null : full.Max(), group.Count(r => r.SubmittedOn != null));
+        }
+
+        return progress;
+    }
+
     public async Task<ServiceResult<PracticeRun>> GetRunAsync(int sessionId, string userId)
     {
         var session = await FindOwnAsync(sessionId, userId);
