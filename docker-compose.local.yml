@@ -25,6 +25,7 @@ services:
         condition: service_healthy       # start the app only after PostgreSQL accepts connections
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      TZ: Europe/Sofia                   # times are typed and shown in local time (deadlines); containers default to UTC
       ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=schoollibrary;Username=schoollib;Password=${POSTGRES_PASSWORD}"
       DataProtection__KeysPath: /keys
       FileStorage__LocalPath: /uploads

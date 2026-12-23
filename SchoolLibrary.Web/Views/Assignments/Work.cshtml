@@ -1,0 +1,25 @@
+@* An assignment for a student of the course *@
+@model SchoolLibrary.Services.Assignments.StudentAssignmentView
+@using SchoolLibrary.ViewModels
+@{
+    var assignment = Model.Assignment;
+    var coursePath = ViewData[CoursePathBarModel.ViewDataKey] as CoursePathBarModel;
+    ViewData["Title"] = assignment.Title;
+}
+<partial name="_Crumbs" model="assignment" />
+<partial name="_MessagePartial" />
+@if (coursePath != null)
+{
+    <partial name="_CoursePath" model="coursePath" />
+}
+
+<h1 class="h2 mb-2 text-break"><i class="bi bi-journal-check" aria-hidden="true"></i> @assignment.Title</h1>
+
+@if (Model.Refusal != null)
+{
+    <div class="alert alert-secondary py-2"><i class="bi bi-info-circle" aria-hidden="true"></i> @Model.Refusal</div>
+}
+
+<partial name="_Condition" model="assignment" />
+
+<partial name="_CoursePathFooter" model="coursePath" />

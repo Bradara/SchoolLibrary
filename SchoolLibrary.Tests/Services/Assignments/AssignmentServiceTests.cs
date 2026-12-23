@@ -303,6 +303,31 @@ public class AssignmentServiceTests
     public void TheUsageOfAScale_IsReadable(int exams, int assignments, string expected) =>
         Assert.Equal(expected, GradeScaleListItem.Usage(exams, assignments));
 
+    // ---------- In the course ----------
+
+    [Fact]
+    public async Task TheCourse_ShowsItToTheMembersOnly_AndItIsNotPickedElsewhere()
+    {
+        _course.Access = CourseAccess.Public;
+        var due = DateTime.UtcNow.AddDays(1);
+        var id = await CreateAsync(Input() with { DueOn = due });
+        await _service.SetOpenAsync(id, false, Owner);
+
+        foreach (var viewer in new[] { Owner, Admin, Student })
+        {
+            var item = Assert.Single((await _courses.GetAsync(_course.Id, viewer))!.Topics.Single(t => t.Id == _topic.Id).Items);
+            Assert.Equal((CourseItemKind.Assignment, id, "Домашно 1", true, due), (item.Kind, item.TargetId, item.Title, item.IsClosed, item.DueOn!.Value));
+        }
+
+        foreach (var viewer in new[] { Stranger, TestViewers.Student("pending"), ResourceViewer.Anonymous })
+        {
+            Assert.All((await _courses.GetAsync(_course.Id, viewer))!.Topics, t => Assert.Empty(t.Items));
+        }
+
+        var other = (await _courses.AddTopicAsync(_course.Id, new CourseTopicInput("Друга", null), Owner)).Value;
+        Assert.False((await _courses.AddItemsAsync(other, [new CourseTarget(CourseItemKind.Assignment, id)], Owner)).Succeeded);
+    }
+
     // ---------- Files ----------
 
     [Fact]

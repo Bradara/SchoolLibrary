@@ -273,6 +273,7 @@ public static class CourseTargetValue
     {
         CourseItemKind.Quiz => "q:" + id.ToString(CultureInfo.InvariantCulture),
         CourseItemKind.Exam => "e:" + id.ToString(CultureInfo.InvariantCulture),
+        CourseItemKind.Assignment => "a:" + id.ToString(CultureInfo.InvariantCulture),
         _ => "r:" + id.ToString(CultureInfo.InvariantCulture)
     };
 
@@ -290,6 +291,7 @@ public static class CourseTargetValue
             'r' => CourseItemKind.Resource,
             'q' => CourseItemKind.Quiz,
             'e' => CourseItemKind.Exam,
+            'a' => CourseItemKind.Assignment,
             _ => null
         };
         return kind == null ? null : new CourseTarget(kind.Value, id);
@@ -384,6 +386,7 @@ public static class CourseLinks
                 : item.IsCourseExam
                     ? url.Action("CourseExam", "Quizzes", new { id = item.TargetId, course = course.Id, courseItem = item.Id })
                     : url.Action("Exam", "Quizzes"),
+            CourseItemKind.Assignment => url.Action("Details", "Assignments", new { id = item.TargetId, course = course.Id, courseItem = item.Id }),
             _ => url.Action("Details", "Resources", new { id = item.TargetId, course = course.Id, courseItem = item.Id })
         };
 }

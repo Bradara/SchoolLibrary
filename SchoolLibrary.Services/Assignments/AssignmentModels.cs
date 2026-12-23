@@ -3,6 +3,13 @@ using SchoolLibrary.Data.Models;
 
 namespace SchoolLibrary.Services.Assignments;
 
+/// <summary>How an assignment looks among the items of a course.</summary>
+public static class AssignmentLooks
+{
+    public const string Icon = "bi-journal-check";
+    public const string Label = "Задание";
+}
+
 /// <summary>What a teacher fills in for an assignment.</summary>
 /// <param name="DueOn">The deadline; a time without a zone is the server's local time. Stored in UTC.</param>
 /// <param name="GradeScaleId">A scale of the course's owner for <see cref="GradingMethod.Thresholds"/>; null is the system scale.</param>

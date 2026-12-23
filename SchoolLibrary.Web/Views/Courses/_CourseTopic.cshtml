@@ -105,7 +105,7 @@
                                 {
                                     <span class="text-body-secondary">@item.Title</span>
                                 }
-                                <span class="small text-body-secondary">· @item.Label@(item.ClassName != null ? $" · {item.ClassName}" : null)</span>
+                                <span class="small text-body-secondary">· @item.Label@(item.ClassName != null ? $" · {item.ClassName}" : null)@(item.DueOn is { } due ? $" · до {AssignmentLabels.Time(due)}" : null)</span>
                                 @{ var progress = Model.ProgressOf(item); }
                                 @if (progress != null)
                                 {
@@ -130,7 +130,7 @@
                                 }
                                 @if (item.IsClosed)
                                 {
-                                    <span class="badge text-bg-light border fw-normal">затворен</span>
+                                    <span class="badge text-bg-light border fw-normal">@(item.Kind == CourseItemKind.Assignment ? "затворено" : "затворен")</span>
                                 }
                                 @if (item.IsHidden)
                                 {
@@ -164,11 +164,14 @@
                                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#item-edit-@item.Id"
                                             aria-expanded="false" aria-controls="item-edit-@item.Id" aria-label="Указание и тема: @item.Title"
                                             data-sl-tip="Указание, друга тема" data-sl-placement="top"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                    @if (item.Kind != CourseItemKind.Assignment)
+                                    {
                                     <form method="post" asp-controller="CourseContent" asp-action="RemoveItem" class="d-inline"
                                           data-confirm="Да се махне ли „@item.Title“ от темата? Самият материал остава.">
                                         <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" />
                                         <button type="submit" class="btn btn-outline-danger" aria-label="Махни от темата: @item.Title" data-sl-tip="Махни от темата" data-sl-placement="top"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                     </form>
+                                    }
                                 </div>
                             }
                         </div>
@@ -247,6 +250,9 @@
                         <li><a class="dropdown-item" asp-controller="Exams" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Създай нов изпит в курса</a></li>
                     </ul>
                 </div>
+                <a class="btn btn-sm btn-outline-primary" asp-controller="Assignments" asp-action="Create" asp-route-topic="@topic.Id">
+                    <i class="bi bi-journal-check" aria-hidden="true"></i> Задание
+                </a>
             </div>
         }
     </div>

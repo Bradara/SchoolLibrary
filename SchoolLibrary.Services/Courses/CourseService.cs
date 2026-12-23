@@ -117,6 +117,7 @@ public class CourseService : ICourseService
             .Include(t => t.Items).ThenInclude(i => i.Quiz)
             .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.Quiz)
             .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.SchoolClass)
+            .Include(t => t.Items).ThenInclude(i => i.Assignment)
             .OrderByDescending(t => t.IsAnnouncements).ThenBy(t => t.Order).ThenBy(t => t.Id)
             .ToListAsync();
 
@@ -197,6 +198,16 @@ public class CourseService : ICourseService
             return new CourseItemView(item.Id, CourseItemKind.Exam, exam.Id, exam.Quiz.Title,
                 LessonStepLooks.ExamIcon, LessonStepLooks.ExamLabel, item.Note, item.IsHidden,
                 IsClosed: !exam.IsOpen, ClassName: exam.SchoolClass?.Name, IsCourseExam: exam.IsCourseExam);
+        }
+
+        if (item.Assignment is { } assignment)
+        {
+            // For the members, like exams
+            return seesHidden || role == CourseViewerRole.Student
+                ? new CourseItemView(item.Id, CourseItemKind.Assignment, assignment.Id, assignment.Title,
+                    AssignmentLooks.Icon, AssignmentLooks.Label, item.Note, item.IsHidden,
+                    IsClosed: !assignment.IsOpen, DueOn: assignment.DueOn)
+                : null;
         }
 
         return null;
@@ -799,7 +810,8 @@ public class CourseService : ICourseService
             .PlaceableBy(userId, courseId)
             .CountAsync();
 
-        if (allowedResources != resourceIds.Count || allowedQuizzes != quizIds.Count || allowedExams != examIds.Count)
+        if (allowedResources != resourceIds.Count || allowedQuizzes != quizIds.Count || allowedExams != examIds.Count
+            || fresh.Any(t => t.Kind == CourseItemKind.Assignment))
         {
             return ServiceResult<int>.Failure(ServiceError.NotFound, "Част от избраното не е намерено или не може да се добави.");
         }
@@ -949,6 +961,7 @@ public class CourseService : ICourseService
         CourseItemKind.Resource => item.ResourceId == target.Id,
         CourseItemKind.Quiz => item.QuizId == target.Id,
         CourseItemKind.Exam => item.ExamAssignmentId == target.Id,
+        CourseItemKind.Assignment => item.AssignmentId == target.Id,
         _ => false
     };
 

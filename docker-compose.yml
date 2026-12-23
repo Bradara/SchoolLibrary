@@ -21,6 +21,7 @@ services:
     env_file: .env                      # ConnectionStrings__DefaultConnection lives here
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      TZ: Europe/Sofia                   # times are typed and shown in local time (deadlines); containers default to UTC
       DataProtection__KeysPath: /keys
       FileStorage__LocalPath: /uploads
     ports:

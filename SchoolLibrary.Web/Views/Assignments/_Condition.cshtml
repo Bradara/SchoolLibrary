@@ -1,0 +1,46 @@
+@* What is asked: the deadline, what to hand in, the points, the text and the attached files *@
+@model SchoolLibrary.Data.Models.Assignment
+@using SchoolLibrary.Extensions
+@using SchoolLibrary.ViewModels
+<ul class="list-unstyled d-flex flex-wrap column-gap-4 row-gap-1 text-body-secondary mb-3">
+    <li>
+        <i class="bi bi-calendar-event" aria-hidden="true"></i>
+        @if (Model.DueOn is { } due)
+        {
+            <text>Срок: <strong class="text-body">@AssignmentLabels.Time(due)</strong>@(Model.AllowLate ? ", приема се и след това" : null)</text>
+        }
+        else
+        {
+            <text>Без срок</text>
+        }
+    </li>
+    <li><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Предава се: @AssignmentLabels.Accepts(Model)</li>
+    <li><i class="bi bi-award" aria-hidden="true"></i> @AssignmentLabels.Points(Model.MaxPoints) · @AssignmentLabels.Grading(Model)</li>
+</ul>
+
+<section class="card mb-3" aria-labelledby="condition-title">
+    <div class="card-body">
+        <h2 class="h5 card-title" id="condition-title">Условие</h2>
+        @if (string.IsNullOrWhiteSpace(Model.Instructions))
+        {
+            <p class="text-body-secondary mb-0">@(Model.Files.Count > 0 ? "Условието е в прикачения файл." : "Няма написано условие.")</p>
+        }
+        else
+        {
+            @Html.MarkdownBlock(Model.Instructions)
+        }
+        @if (Model.Files.Count > 0)
+        {
+            <ul class="list-unstyled mb-0 mt-3">
+                @foreach (var file in Model.Files)
+                {
+                    <li class="mb-1">
+                        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                        <a asp-action="File" asp-route-id="@file.Id" target="_blank" rel="noopener" class="text-break">@file.FileName</a>
+                        <span class="small text-body-secondary">· @FileSizes.Format(file.SizeBytes)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</section>

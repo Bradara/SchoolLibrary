@@ -1,0 +1,107 @@
+@* An assignment for the course's teachers (they change it here) and administrators (they only look) *@
+@model SchoolLibrary.Services.Assignments.AssignmentView
+@using SchoolLibrary.Data.Models
+@using SchoolLibrary.ViewModels
+@{
+    var assignment = Model.Assignment;
+    var coursePath = ViewData[CoursePathBarModel.ViewDataKey] as CoursePathBarModel;
+    ViewData["Title"] = assignment.Title;
+}
+<partial name="_Crumbs" model="assignment" />
+<partial name="_MessagePartial" />
+@if (coursePath != null)
+{
+    <partial name="_CoursePath" model="coursePath" />
+}
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h1 class="h2 mb-0 me-2 text-break"><i class="bi bi-journal-check" aria-hidden="true"></i> @assignment.Title</h1>
+    @if (assignment.IsOpen)
+    {
+        <span class="badge text-bg-success">Приема решения</span>
+    }
+    else
+    {
+        <span class="badge text-bg-secondary">Затворено</span>
+    }
+    @if (coursePath?.Item.IsHidden == true || coursePath?.Topic.IsHidden == true)
+    {
+        <span class="badge text-bg-secondary"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрито от учениците</span>
+    }
+</div>
+
+@if (Model.CanEdit)
+{
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a asp-action="Edit" asp-route-id="@assignment.Id" class="btn btn-sm btn-primary"><i class="bi bi-pencil" aria-hidden="true"></i> Редактирай</a>
+        <form method="post" asp-action="SetOpen" asp-route-id="@assignment.Id">
+            <partial name="_CoursePathFields" model="coursePath" />
+            <input type="hidden" name="open" value="@(assignment.IsOpen ? "false" : "true")" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                <i class="bi @(assignment.IsOpen ? "bi-lock" : "bi-unlock")" aria-hidden="true"></i> @(assignment.IsOpen ? "Затвори" : "Отвори")
+            </button>
+        </form>
+        @if (Model.CanDelete)
+        {
+            <form method="post" asp-action="Delete" asp-route-id="@assignment.Id"
+                  data-confirm="Да се изтрие ли заданието „@assignment.Title“? Изтриват се и файловете към него, и започнатите чернови на учениците.">
+                <partial name="_CoursePathFields" model="coursePath" />
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> Изтрий</button>
+            </form>
+        }
+    </div>
+}
+
+<partial name="_Condition" model="assignment" />
+
+@if (Model.CanEdit)
+{
+    <section class="card mb-3" aria-labelledby="files-title">
+        <div class="card-body">
+            <h2 class="h5 card-title" id="files-title">Файлове към условието</h2>
+            @foreach (var file in assignment.Files)
+            {
+                <form method="post" asp-action="RemoveFile" asp-route-id="@assignment.Id" class="d-flex align-items-center gap-2 mb-2"
+                      data-confirm="Да се премахне ли „@file.FileName“?">
+                    <partial name="_CoursePathFields" model="coursePath" />
+                    <input type="hidden" name="fileId" value="@file.Id" />
+                    <span class="text-break me-auto"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> @file.FileName</span>
+                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Премахни @file.FileName"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                </form>
+            }
+            @if (assignment.Files.Count < AssignmentFile.MaxPerAssignment)
+            {
+                <form method="post" asp-action="AddFile" asp-route-id="@assignment.Id" enctype="multipart/form-data">
+                    <partial name="_CoursePathFields" model="coursePath" />
+                    <label class="form-label small mb-1" for="assignment-file">Прикачи PDF</label>
+                    <div class="input-group input-group-sm" style="max-width: 32rem;">
+                        <input type="file" class="form-control" id="assignment-file" name="file" accept=".pdf,application/pdf" required />
+                        <button type="submit" class="btn btn-outline-primary">Прикачи</button>
+                    </div>
+                    <div class="form-text">До @AssignmentFile.MaxPerAssignment файла, всеки до @(AssignmentFile.MaxSizeBytes / (1024 * 1024)) МБ.</div>
+                </form>
+            }
+            else
+            {
+                <p class="small text-body-secondary mb-0">Прикачени са най-много @AssignmentFile.MaxPerAssignment файла.</p>
+            }
+        </div>
+    </section>
+}
+
+<section class="card mb-3" aria-labelledby="handed-title">
+    <div class="card-body">
+        <h2 class="h5 card-title" id="handed-title">Предадени решения</h2>
+        @if (Model.Handed == 0)
+        {
+            <p class="text-body-secondary mb-0">Още няма предадени решения.</p>
+        }
+        else
+        {
+            <p class="mb-0">Предали: <strong>@AssignmentLabels.Students(Model.Handed)</strong> · за проверка: <strong>@Model.Waiting</strong></p>
+            <p class="small text-body-secondary mb-0">Задание с предадени решения не се изтрива — може да се затвори или да се скрие от темата.</p>
+        }
+    </div>
+</section>
+
+<partial name="_CoursePathFooter" model="coursePath" />

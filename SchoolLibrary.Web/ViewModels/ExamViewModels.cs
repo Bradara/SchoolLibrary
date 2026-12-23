@@ -25,8 +25,18 @@ public class SchoolClassFormViewModel
     public string Name { get; set; } = string.Empty;
 }
 
+/// <summary>The fields of <c>_GradingMethodFields</c>: how points become a grade.</summary>
+public interface IGradingChoice
+{
+    GradingMethod GradingMethod { get; }
+
+    int? GradeScaleId { get; }
+
+    IReadOnlyList<GradeScaleListItem> Scales { get; }
+}
+
 /// <summary>The time limit and proctoring of a class exam (used when assigning and when editing).</summary>
-public class ExamSettingsViewModel
+public class ExamSettingsViewModel : IGradingChoice
 {
     [Range(1, 600, ErrorMessage = "Времето е между 1 и 600 минути")]
     [Display(Name = "Време за изпит (минути)")]

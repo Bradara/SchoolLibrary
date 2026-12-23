@@ -2,17 +2,17 @@
 @model string
 
 @* The Markdown editor (sl-markdown-editor.js, sl-markdown-tools.js): the text on the left, the live preview
-   on the right, the status line, the draft notes and the cheat sheet. The field is "Content" in both forms
-   that use it (a new document and editing a document's text). *@
+   on the right, the status line, the draft notes and the cheat sheet. The field is "Content" in every form
+   that uses it. ViewData["MarkdownLabel"] and ViewData["MarkdownMaxLength"] change its name and limit. *@
 
 @* The line break after <textarea> is dropped by the browser; without it a leading empty line of the
    text would be lost *@
 <div class="sl-md-editor mb-2">
     <div class="sl-md-pane">
-        <label for="Content" class="form-label fw-semibold mb-1">Текст</label>
-        <partial name="_MarkdownToolbar" />
+        <label for="Content" class="form-label fw-semibold mb-1">@(ViewData["MarkdownLabel"] ?? "Текст")</label>
+        <partial name="~/Views/Resources/_MarkdownToolbar.cshtml" />
         <textarea id="Content" name="Content" class="form-control font-monospace" rows="20"
-                  maxlength="@MarkdownDocument.MaxLength" spellcheck="true"
+                  maxlength="@(ViewData["MarkdownMaxLength"] ?? MarkdownDocument.MaxLength)" spellcheck="true"
                   data-markdown-editor>
 @Model</textarea>
     </div>

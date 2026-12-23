@@ -19,7 +19,10 @@ public enum CourseItemKind
 {
     Resource,
     Quiz,
-    Exam
+    Exam,
+
+    /// <summary>An assignment of this course: made in a topic, never picked from elsewhere.</summary>
+    Assignment
 }
 
 /// <summary>Something to put in a topic.</summary>
@@ -94,7 +97,8 @@ public sealed record CourseItemView(
     bool FromCatalog = false,
     bool IsClosed = false,
     string? ClassName = null,
-    bool IsCourseExam = false);
+    bool IsCourseExam = false,
+    DateTime? DueOn = null);
 
 /// <summary>
 /// Where a resource, practice or exam made "in the course" goes: shown on the creation form. The owner's id picks the
