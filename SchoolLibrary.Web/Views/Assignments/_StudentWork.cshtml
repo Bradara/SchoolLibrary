@@ -1,0 +1,71 @@
+@* The course's students and how far each is with the assignment *@
+@model SchoolLibrary.ViewModels.StudentWorkModel
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.ViewModels
+@{
+    var assignment = Model.Assignment;
+    var course = Model.CoursePath?.Course.Id;
+    var courseItem = Model.CoursePath?.Item.Id;
+    var waiting = Model.Rows.FirstOrDefault(r => r.Last?.Status == SubmissionStatus.Submitted);
+}
+@if (waiting != null)
+{
+    <a class="btn btn-primary btn-sm mb-3" asp-action="Review" asp-route-id="@assignment.Id" asp-route-student="@waiting.UserId"
+       asp-route-course="@course" asp-route-courseItem="@courseItem"><i class="bi bi-inbox" aria-hidden="true"></i> Започни проверката</a>
+}
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead>
+            <tr><th scope="col">Ученик</th><th scope="col">Състояние</th><th scope="col">Предадено</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    <td class="text-break">
+                        @if (row.Last == null)
+                        {
+                            @row.StudentName
+                        }
+                        else
+                        {
+                            <a asp-action="Review" asp-route-id="@assignment.Id" asp-route-student="@row.UserId"
+                               asp-route-course="@course" asp-route-courseItem="@courseItem">@row.StudentName</a>
+                        }
+                        @if (!row.IsMember)
+                        {
+                            <span class="small text-body-secondary">(вече не е в курса)</span>
+                        }
+                    </td>
+                    <td>
+                        @switch (row.Last?.Status)
+                        {
+                            case SubmissionStatus.Submitted:
+                                <span class="badge text-bg-warning">за проверка</span>
+                                break;
+                            case SubmissionStatus.Returned:
+                                <span class="badge text-bg-light border">върнато за поправка</span>
+                                break;
+                            case SubmissionStatus.Graded:
+                                <strong>@AssignmentLabels.Result(assignment, row.Last.Points ?? 0)</strong>
+                                break;
+                            default:
+                                <span class="text-body-secondary">няма решение</span>
+                                break;
+                        }
+                    </td>
+                    <td class="small text-body-secondary">
+                        @if (row.Last?.SubmittedOn is { } submitted)
+                        {
+                            @AssignmentLabels.Time(submitted)
+                            if (row.Last.LateBySeconds is int late)
+                            {
+                                <span class="badge text-bg-light border fw-normal">@AssignmentLabels.Late(late)</span>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

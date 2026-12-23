@@ -144,5 +144,18 @@ public static class AssignmentLabels
     public static string Students(int count) => count == 1 ? "1 ученик" : $"{count} ученици";
 }
 
+/// <summary>The students of an assignment for its teacher; the course bar goes on into each work.</summary>
+public record StudentWorkModel(Assignment Assignment, IReadOnlyList<StudentWorkRow> Rows, CoursePathBarModel? CoursePath);
+
+/// <summary>The page where a teacher reads and reviews a student's work.</summary>
+/// <param name="Points">What the teacher typed, when it was refused; otherwise the saved points.</param>
+/// <param name="Comment">The same for the comment.</param>
+/// <param name="Error">Why the last save was refused.</param>
+public record ReviewPageModel(ReviewView View, string? Points, string? Comment, string? Error = null)
+{
+    public static ReviewPageModel From(ReviewView view) =>
+        new(view, view.Last.Points is { } points ? QuizPoints.Format(points) : null, view.Last.Comment);
+}
+
 /// <summary>One handed-in work with its assignment (the points are out of its maximum).</summary>
 public record WorkDoneModel(Assignment Assignment, AssignmentSubmission Work);

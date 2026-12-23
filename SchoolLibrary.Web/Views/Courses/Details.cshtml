@@ -11,6 +11,7 @@
     var teacherTools = Model.SeesHidden && !Model.IsPreview;
     var signedIn = User.Identity?.IsAuthenticated == true;
     var announcements = ViewData[SchoolLibrary.Controllers.CoursesController.AnnouncementsKey] as IReadOnlyList<CourseAnnouncementView>;
+    var waitingWork = ViewData[SchoolLibrary.Controllers.CoursesController.WaitingWorkKey] as IReadOnlyDictionary<int, int>;
     var submissions = ViewData[SchoolLibrary.Controllers.CoursesController.SubmissionStatesKey]
         as IReadOnlyDictionary<int, SchoolLibrary.Services.Assignments.SubmissionState>;
     var edits = Model.CanEditContent && !Model.IsPreview;
@@ -174,7 +175,7 @@ else
         <div class="@(Model.Topics.Count > 1 ? "col-lg-9 order-lg-1" : "col-12")">
             @for (var i = 0; i < Model.Topics.Count; i++)
             {
-                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i, progress, announcements, submissions)" />
+                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i, progress, announcements, submissions, waitingWork)" />
             }
             @if (Model.Topics.All(t => t.IsAnnouncements))
             {

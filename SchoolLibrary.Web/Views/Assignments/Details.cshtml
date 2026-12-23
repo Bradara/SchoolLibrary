@@ -5,6 +5,8 @@
 @{
     var assignment = Model.Assignment;
     var coursePath = ViewData[CoursePathBarModel.ViewDataKey] as CoursePathBarModel;
+    var students = ViewData[SchoolLibrary.Controllers.AssignmentsController.StudentsKey]
+        as IReadOnlyList<SchoolLibrary.Services.Assignments.StudentWorkRow> ?? [];
     ViewData["Title"] = assignment.Title;
 }
 <partial name="_Crumbs" model="assignment" />
@@ -92,13 +94,17 @@
 <section class="card mb-3" aria-labelledby="handed-title">
     <div class="card-body">
         <h2 class="h5 card-title" id="handed-title">Предадени решения</h2>
-        @if (Model.Handed == 0)
+        @if (students.Count == 0)
         {
-            <p class="text-body-secondary mb-0">Още няма предадени решения.</p>
+            <p class="text-body-secondary mb-0">В курса още няма ученици.</p>
         }
         else
         {
-            <p class="mb-0">Предали: <strong>@AssignmentLabels.Students(Model.Handed)</strong> · за проверка: <strong>@Model.Waiting</strong></p>
+            <partial name="_StudentWork" model="new StudentWorkModel(assignment, students, coursePath)" />
+        }
+        @if (Model.Handed > 0)
+        {
+            <p class="mb-0 mt-3">Предали: <strong>@AssignmentLabels.Students(Model.Handed)</strong> · за проверка: <strong>@Model.Waiting</strong></p>
             <p class="small text-body-secondary mb-0">Задание с предадени решения не се изтрива — може да се затвори или да се скрие от темата.</p>
         }
     </div>

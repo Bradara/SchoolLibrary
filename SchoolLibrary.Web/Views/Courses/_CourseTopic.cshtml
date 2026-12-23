@@ -132,6 +132,10 @@
                                 {
                                     <partial name="~/Views/Assignments/_StateBadge.cshtml" model="state" />
                                 }
+                                @if (Model.WaitingOf(item) is > 0 and var waiting)
+                                {
+                                    <span class="badge text-bg-warning fw-normal"><i class="bi bi-inbox" aria-hidden="true"></i> @waiting за проверка</span>
+                                }
                                 @if (item.IsClosed)
                                 {
                                     <span class="badge text-bg-light border fw-normal">@(item.Kind == CourseItemKind.Assignment ? "затворено" : "затворен")</span>

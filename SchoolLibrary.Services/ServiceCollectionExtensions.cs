@@ -39,6 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICourseAnnouncementService, CourseAnnouncementService>();
         services.AddScoped<IAssignmentService, AssignmentService>();
         services.AddScoped<ISubmissionService, SubmissionService>();
+        services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ICourseMembershipService, CourseMembershipService>();
         services.AddScoped<ICourseCatalogService, CourseCatalogService>();
         services.AddScoped<IOnlineLibraryService, OnlineLibraryService>();

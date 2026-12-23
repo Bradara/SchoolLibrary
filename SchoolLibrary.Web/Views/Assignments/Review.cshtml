@@ -1,0 +1,190 @@
+@* A student's handed-in work for the course's teachers (they review it here) and administrators (they only read) *@
+@model SchoolLibrary.ViewModels.ReviewPageModel
+@using SchoolLibrary.Data.Enums
+@using SchoolLibrary.Data.Models
+@using SchoolLibrary.Extensions
+@using SchoolLibrary.ViewModels
+@{
+    var view = Model.View;
+    var assignment = view.Assignment;
+    var last = view.Last;
+    var coursePath = ViewData[CoursePathBarModel.ViewDataKey] as CoursePathBarModel;
+    var course = coursePath?.Course.Id;
+    var courseItem = coursePath?.Item.Id;
+    var files = last.Files.OrderBy(f => f.Order).ThenBy(f => f.Id).ToList();
+    var pdf = files.FirstOrDefault(f => f.ContentType == "application/pdf");
+    var photos = files.Where(f => f.ContentType.StartsWith("image/")).ToList();
+    ViewData["Title"] = $"{view.StudentName} — {assignment.Title}";
+}
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@assignment.CourseId">@assignment.Course.Title</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@assignment.Id" asp-route-course="@course" asp-route-courseItem="@courseItem">@assignment.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@view.StudentName</li>
+    </ol>
+</nav>
+<partial name="_MessagePartial" />
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h1 class="h2 mb-0 me-2 text-break">@view.StudentName</h1>
+    @switch (last.Status)
+    {
+        case SubmissionStatus.Graded:
+            <span class="badge text-bg-success">оценено</span>
+            break;
+        case SubmissionStatus.Returned:
+            <span class="badge text-bg-secondary">върнато за поправка</span>
+            break;
+        default:
+            <span class="badge text-bg-warning">за проверка</span>
+            break;
+    }
+    @if (view.NextWaitingUserId != null)
+    {
+        <a class="btn btn-sm btn-outline-primary ms-auto" asp-action="Review" asp-route-id="@assignment.Id"
+           asp-route-student="@view.NextWaitingUserId" asp-route-course="@course" asp-route-courseItem="@courseItem">
+            Следващ непроверен <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </a>
+    }
+</div>
+<p class="text-body-secondary mb-3">
+    Предадено на @AssignmentLabels.Time(last.SubmittedOn!.Value)
+    @if (last.LateBySeconds is int late)
+    {
+        <span class="badge text-bg-warning"><i class="bi bi-hourglass-bottom" aria-hidden="true"></i> @AssignmentLabels.Late(late)</span>
+    }
+    @if (last.Number > 1)
+    {
+        <text>· решение @last.Number</text>
+    }
+    · @(view.Waiting == 0 ? "няма други за проверка" : $"общо за проверка: {view.Waiting}")
+</p>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <details class="card card-body mb-3">
+            <summary>Условие</summary>
+            <div class="mt-3"><partial name="_Condition" model="assignment" /></div>
+        </details>
+
+        <section class="card mb-3" aria-labelledby="work-title">
+            <div class="card-body">
+                <h2 class="h5 card-title" id="work-title">Решение</h2>
+                @Html.MarkdownBlock(last.Text)
+                @if (photos.Count > 0)
+                {
+                    <div class="review-photos mt-3">
+                        @foreach (var photo in photos)
+                        {
+                            <a asp-action="WorkFile" asp-route-id="@photo.Id" target="_blank" rel="noopener" title="Отвори в цял размер">
+                                <img src="@Url.Action("WorkFile", new { id = photo.Id })" alt="@photo.FileName" loading="lazy" />
+                            </a>
+                        }
+                    </div>
+                }
+                @if (pdf != null)
+                {
+                    var pdfUrl = Url.Action("WorkFile", new { id = pdf.Id });
+                    <p class="mt-3 mb-2"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                        <a href="@pdfUrl" target="_blank" rel="noopener" class="text-break">@pdf.FileName</a>
+                        <span class="small text-body-secondary">· @FileSizes.Format(pdf.SizeBytes)</span></p>
+                    <div class="sl-viewer sl-pdf-reader">
+                        <div class="sl-viewer-body d-flex flex-column" style="height: 80vh;">
+                            <partial name="~/Views/Resources/_PdfReaderToolbar.cshtml" />
+                            <div id="sl-pdf" class="sl-pdf-stage border rounded flex-grow-1" tabindex="0" aria-label="Страниците на документа"
+                                 data-pdf-url="@pdfUrl" data-pdfjs-base="@Url.Content("~/lib/pdfjs/")" data-pdf-key="pdf-work-@pdf.Id">
+                                <p class="sl-pdf-message text-body-secondary p-3 mb-0" id="sl-pdf-message">
+                                    Документът се зарежда… <a href="@pdfUrl" class="ms-1">Отворете файла</a>, ако не се появи.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        @if (view.Work.Count > 1)
+        {
+            <section class="mb-3" aria-labelledby="history-title">
+                <h2 class="h5" id="history-title">Предишни решения</h2>
+                @foreach (var work in view.Work.SkipLast(1).Reverse())
+                {
+                    <details class="card card-body mb-2" open="@(work == view.Work[^2] && last.Status == SubmissionStatus.Submitted)">
+                        <summary>Решение @work.Number · върнато за поправка</summary>
+                        <div class="mt-3"><partial name="_WorkDone" model="new WorkDoneModel(assignment, work)" /></div>
+                    </details>
+                }
+            </section>
+        }
+    </div>
+
+    <div class="col-lg-4">
+        <section class="card review-panel" id="review" aria-labelledby="review-title">
+            <div class="card-body">
+                <h2 class="h5 card-title" id="review-title">Оценяване</h2>
+                @if (last.Status == SubmissionStatus.Graded)
+                {
+                    <p class="mb-2"><i class="bi bi-award" aria-hidden="true"></i> <strong>@AssignmentLabels.Result(assignment, last.Points ?? 0)</strong></p>
+                }
+                @if (Model.Error != null)
+                {
+                    <div class="alert alert-danger py-2" role="alert">@Model.Error</div>
+                }
+                @if (view.CanReview)
+                {
+                    <form method="post" asp-action="Review" asp-route-id="@assignment.Id">
+                        <partial name="_CoursePathFields" model="coursePath" />
+                        <input type="hidden" name="student" value="@view.StudentUserId" />
+                        <input type="hidden" name="work" value="@last.Id" />
+                        <div class="mb-3">
+                            <label class="form-label" for="review-points">Точки (от @assignment.MaxPoints)</label>
+                            <input class="form-control" id="review-points" name="points" inputmode="decimal" autocomplete="off"
+                                   maxlength="10" style="max-width: 8rem;" value="@Model.Points" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="review-comment">Коментар към ученика</label>
+                            <textarea class="form-control" id="review-comment" name="comment" rows="6"
+                                      maxlength="@AssignmentSubmission.MaxCommentLength">@Model.Comment</textarea>
+                        </div>
+                        <div class="d-grid gap-2">
+                            @if (view.NextWaitingUserId != null)
+                            {
+                                @* First, so Enter in the points goes on with the next one *@
+                                <button type="submit" name="next" value="true" class="btn btn-primary">Запази и следващ</button>
+                            }
+                            <button type="submit" class="btn @(view.NextWaitingUserId == null ? "btn-primary" : "btn-outline-primary")">Запази</button>
+                            <button type="submit" name="giveBack" value="true" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Върни за поправка
+                            </button>
+                        </div>
+                        <p class="form-text mb-0 mt-2">
+                            Ученикът вижда точките и коментара веднага.
+                            @if (!assignment.IsOpen)
+                            {
+                                <span class="text-danger-emphasis">Заданието е затворено: върнатото решение може да се предаде отново, след като го отворите.</span>
+                            }
+                        </p>
+                    </form>
+                }
+                else
+                {
+                    @if (last.Comment != null)
+                    {
+                        <div class="small text-body-secondary">Коментар на учителя</div>
+                        <p class="work-comment">@last.Comment</p>
+                    }
+                    <p class="small text-body-secondary mb-0">@(assignment.Course.ArchivedOn != null ? "Курсът е архивиран." : "Решенията се оценяват от учителите на курса.")</p>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    @if (pdf != null)
+    {
+        <script src="~/js/sl-maximize.js" asp-append-version="true"></script>
+        <script type="module" src="~/js/sl-pdf-reader.js" asp-append-version="true"></script>
+    }
+}

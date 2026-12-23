@@ -493,7 +493,8 @@ public class CourseMembersPageViewModel
 public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Index,
     IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>? Progress = null,
     IReadOnlyList<CourseAnnouncementView>? Announcements = null,
-    IReadOnlyDictionary<int, SchoolLibrary.Services.Assignments.SubmissionState>? Submissions = null)
+    IReadOnlyDictionary<int, SchoolLibrary.Services.Assignments.SubmissionState>? Submissions = null,
+    IReadOnlyDictionary<int, int>? WaitingWork = null)
 {
     /// <summary>How many announcements show at once; the older ones open with a button.</summary>
     public const int ShownAnnouncements = 3;
@@ -507,6 +508,10 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
     /// <summary>The student's state in an assignment, or null (not started, or not a student).</summary>
     public SchoolLibrary.Services.Assignments.SubmissionState? StateOf(CourseItemView item) =>
         item.Kind == CourseItemKind.Assignment && Submissions != null && Submissions.TryGetValue(item.TargetId, out var state) ? state : null;
+
+    /// <summary>How many works of an assignment wait for the teacher; 0 for students.</summary>
+    public int WaitingOf(CourseItemView item) =>
+        item.Kind == CourseItemKind.Assignment ? WaitingWork?.GetValueOrDefault(item.TargetId) ?? 0 : 0;
 
     public bool Edits => Course.CanEditContent && !Course.IsPreview;
 

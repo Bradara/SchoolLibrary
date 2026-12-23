@@ -7,6 +7,7 @@ using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Exams;
 using SchoolLibrary.Services.Markdown;
+using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
 
@@ -35,11 +36,12 @@ namespace SchoolLibrary.Controllers
 
         // GET: Assignments/Details/5
         public async Task<IActionResult> Details(int id, int? course, int? courseItem,
-            [FromServices] ISubmissionService submissions, [FromServices] ICourseService courses)
+            [FromServices] ISubmissionService submissions, [FromServices] ICourseService courses, [FromServices] IReviewService? reviews = null)
         {
             var result = await _assignments.GetAsync(id, Viewer);
             if (result.Succeeded)
             {
+                ViewData[StudentsKey] = reviews == null ? null : (await reviews.GetStudentsAsync(id, Viewer)).Value;
                 await SetCoursePathAsync(courses, id, course, courseItem);
                 return View(result.Value);
             }
@@ -54,6 +56,9 @@ namespace SchoolLibrary.Controllers
             await SetCoursePathAsync(courses, id, course, courseItem);
             return View("Work", own.Value);
         }
+
+        /// <summary>Where the teacher's page finds the students with their work.</summary>
+        public const string StudentsKey = "Students";
 
         // GET: Assignments/Create?topic=12
         [HttpGet]
@@ -199,6 +204,61 @@ namespace SchoolLibrary.Controllers
             }
 
             return Send(result.Value!);
+        }
+
+        // ---------- Reviewing ----------
+
+        // GET: Assignments/Review/5?student=… — a student's handed-in work, for the course's teachers and administrators
+        [HttpGet]
+        public async Task<IActionResult> Review(int id, string? student, int? course, int? courseItem,
+            [FromServices] IReviewService reviews, [FromServices] ICourseService courses)
+        {
+            var view = await reviews.GetAsync(id, student ?? string.Empty, Viewer);
+            if (!view.Succeeded)
+            {
+                return NotFound();
+            }
+
+            await SetCoursePathAsync(courses, id, course, courseItem);
+            return View(ReviewPageModel.From(view.Value!));
+        }
+
+        // POST: Assignments/Review/5 — points or a return. "work" is the work the teacher read; "next" goes on with the
+        // next one that waits. When it is refused the page keeps what was typed
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.Teacher)]
+        public async Task<IActionResult> Review(int id, string? student, int work, string? points, string? comment, bool giveBack,
+            bool next, int? course, int? courseItem, [FromServices] IReviewService reviews, [FromServices] ICourseService courses)
+        {
+            student ??= string.Empty;
+            var given = NumericAnswer.Parse(points);
+            var result = giveBack ? await reviews.ReturnAsync(id, student, work, comment, Viewer)
+                : given == null && !string.IsNullOrWhiteSpace(points)
+                    ? ServiceResult.Failure(ServiceError.Invalid, "Точките трябва да са число, например 7,5.")
+                    : await reviews.GradeAsync(id, student, work, given, comment, Viewer);
+            if (Refusal(result) is { } refusal)
+            {
+                return refusal;
+            }
+
+            var view = await reviews.GetAsync(id, student, Viewer);
+            if (!view.Succeeded)
+            {
+                return NotFound();
+            }
+
+            if (!result.Succeeded)
+            {
+                await SetCoursePathAsync(courses, id, course, courseItem);
+                return View(new ReviewPageModel(view.Value!, points, comment, result.Message));
+            }
+
+            TempData["SuccessMessage"] = giveBack
+                ? $"{view.Value!.StudentName}: решението е върнато за поправка."
+                : $"{view.Value!.StudentName}: {AssignmentLabels.Result(view.Value.Assignment, view.Value.Last.Points ?? 0)}.";
+            return RedirectToAction(nameof(Review),
+                new { id, student = next ? view.Value.NextWaitingUserId ?? student : student, course, courseItem });
         }
 
         // ---------- The student's work ----------
