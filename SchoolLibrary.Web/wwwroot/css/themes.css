@@ -10,6 +10,13 @@ html {
   --sl-primary-rgb: 13, 110, 253;
   --sl-primary-hover: #0b5ed7;
   --sl-on-primary: #fff;
+
+  /* Text and border of the outline buttons; the label turns to --sl-on-outline when filled */
+  --sl-secondary: #5c636a;
+  --sl-danger: #dc3545;
+  --sl-success: #198754;
+  --sl-warning: #8a6100;
+  --sl-on-outline: #fff;
 }
 
 /* ---------- Light: Bootstrap defaults ---------- */
@@ -20,6 +27,11 @@ html[data-theme="light"] {
 /* ---------- Dark: Bootstrap dark defaults ---------- */
 html[data-theme="dark"] {
   --sl-sidebar-bg: #1b1e21;
+  --sl-secondary: #adb5bd;
+  --sl-danger: #ea868f;
+  --sl-success: #75b798;
+  --sl-warning: #ffc107;
+  --sl-on-outline: #212529;
 }
 
 /* ---------- Sand (light base) ---------- */
@@ -50,6 +62,11 @@ html[data-theme="sand"] {
   --sl-primary-rgb: 168, 87, 26;
   --sl-primary-hover: #8f4a15;
   --sl-on-primary: #fff;
+  --sl-secondary: #6b5a45;
+  --sl-danger: #b02a37;
+  --sl-success: #146c43;
+  --sl-warning: #7d5600;
+  --sl-on-outline: #fff;
   --sl-sidebar-bg: #ece0c3;
 }
 
@@ -81,6 +98,11 @@ html[data-theme="dracula"] {
   --sl-primary-rgb: 189, 147, 249;
   --sl-primary-hover: #a97df0;
   --sl-on-primary: #282a36;
+  --sl-secondary: #c3c5d4;
+  --sl-danger: #ff8a8a;
+  --sl-success: #50fa7b;
+  --sl-warning: #ffc107;
+  --sl-on-outline: #282a36;
   --sl-sidebar-bg: #21222c;
 }
 
@@ -111,6 +133,58 @@ html[data-theme="dracula"] {
   --bs-btn-active-bg: var(--sl-primary);
   --bs-btn-active-border-color: var(--sl-primary);
   --bs-btn-focus-shadow-rgb: var(--sl-primary-rgb);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--sl-secondary);
+  --bs-btn-border-color: var(--sl-secondary);
+  --bs-btn-hover-color: var(--sl-on-outline);
+  --bs-btn-hover-bg: var(--sl-secondary);
+  --bs-btn-hover-border-color: var(--sl-secondary);
+  --bs-btn-active-color: var(--sl-on-outline);
+  --bs-btn-active-bg: var(--sl-secondary);
+  --bs-btn-active-border-color: var(--sl-secondary);
+  --bs-btn-disabled-color: var(--sl-secondary);
+  --bs-btn-disabled-border-color: var(--sl-secondary);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--sl-danger);
+  --bs-btn-border-color: var(--sl-danger);
+  --bs-btn-hover-color: var(--sl-on-outline);
+  --bs-btn-hover-bg: var(--sl-danger);
+  --bs-btn-hover-border-color: var(--sl-danger);
+  --bs-btn-active-color: var(--sl-on-outline);
+  --bs-btn-active-bg: var(--sl-danger);
+  --bs-btn-active-border-color: var(--sl-danger);
+  --bs-btn-disabled-color: var(--sl-danger);
+  --bs-btn-disabled-border-color: var(--sl-danger);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--sl-success);
+  --bs-btn-border-color: var(--sl-success);
+  --bs-btn-hover-color: var(--sl-on-outline);
+  --bs-btn-hover-bg: var(--sl-success);
+  --bs-btn-hover-border-color: var(--sl-success);
+  --bs-btn-active-color: var(--sl-on-outline);
+  --bs-btn-active-bg: var(--sl-success);
+  --bs-btn-active-border-color: var(--sl-success);
+  --bs-btn-disabled-color: var(--sl-success);
+  --bs-btn-disabled-border-color: var(--sl-success);
+}
+
+.btn-outline-warning {
+  --bs-btn-color: var(--sl-warning);
+  --bs-btn-border-color: var(--sl-warning);
+  --bs-btn-hover-color: var(--sl-on-outline);
+  --bs-btn-hover-bg: var(--sl-warning);
+  --bs-btn-hover-border-color: var(--sl-warning);
+  --bs-btn-active-color: var(--sl-on-outline);
+  --bs-btn-active-bg: var(--sl-warning);
+  --bs-btn-active-border-color: var(--sl-warning);
+  --bs-btn-disabled-color: var(--sl-warning);
+  --bs-btn-disabled-border-color: var(--sl-warning);
 }
 
 .nav-pills {
