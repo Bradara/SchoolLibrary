@@ -1,8 +1,12 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using SchoolLibrary.Data;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Storage;
 using SchoolLibrary.Services.Users;
 
 namespace SchoolLibrary.Tests.Services;
@@ -10,11 +14,12 @@ namespace SchoolLibrary.Tests.Services;
 public class UserServiceTests
 {
     private readonly ApplicationDbContext _context = TestDbContextFactory.Create();
+    private readonly InMemoryFileStorage _storage = new();
     private readonly UserService _service;
 
     public UserServiceTests()
     {
-        _service = new UserService(_context);
+        _service = new UserService(_context, new AccountFilesService(_context, _storage, NullLogger<AccountFilesService>.Instance));
         foreach (var role in Roles.All)
         {
             _context.Roles.Add(new IdentityRole { Id = role, Name = role });
@@ -272,6 +277,45 @@ public class UserServiceTests
     }
 
     // ---- DeleteAsync ----
+
+    // One handed-in work with a file, in the storage too
+    private async Task AddWorkAsync(string userId, string key)
+    {
+        _context.AssignmentSubmissions.Add(new AssignmentSubmission
+        {
+            Assignment = new Assignment { Course = new Course { Title = "К" }, Title = "Домашно" },
+            UserId = userId, Status = SubmissionStatus.Submitted, SubmittedOn = DateTime.UtcNow,
+            Files = { new SubmissionFile { Order = 1, StorageKey = key, FileName = "a.pdf", ContentType = "application/pdf", SizeBytes = 1 } }
+        });
+        await _context.SaveChangesAsync();
+        await _storage.SaveAsync(key, new MemoryStream([1]));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_RemovesTheFilesOfTheirWork_AndNobodyElses()
+    {
+        await AddUserAsync("u1", roles: Roles.Student);
+        await AddUserAsync("u2", roles: Roles.Student);
+        await AddWorkAsync("u1", "submissions/1.pdf");
+        await AddWorkAsync("u2", "submissions/2.pdf");
+
+        Assert.False((await _service.DeleteAsync("u1", "u1")).Succeeded);
+        Assert.Equal(2, _storage.Files.Count);
+
+        Assert.True((await _service.DeleteAsync("u1", "admin")).Succeeded);
+        Assert.Equal(["submissions/2.pdf"], _storage.Files.Keys);
+    }
+
+    [Fact]
+    public async Task AFileTheStorageCannotDelete_DoesNotStopTheOthers()
+    {
+        var storage = new Mock<IFileStorage>();
+        storage.Setup(s => s.DeleteAsync("1", It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("недостъпно"));
+
+        await new AccountFilesService(_context, storage.Object, NullLogger<AccountFilesService>.Instance).DeleteAsync(["1", "2"]);
+
+        storage.Verify(s => s.DeleteAsync("2", It.IsAny<CancellationToken>()), Times.Once);
+    }
 
     [Fact]
     public async Task DeleteAsync_RemovesTheUserAndTheirRoles_AndReturnsThemAsTheyWere()

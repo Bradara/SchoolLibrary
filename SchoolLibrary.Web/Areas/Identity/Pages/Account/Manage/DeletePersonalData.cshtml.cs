@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Users;
 
 namespace SchoolLibrary.Areas.Identity.Pages.Account.Manage
 {
@@ -15,13 +16,16 @@ namespace SchoolLibrary.Areas.Identity.Pages.Account.Manage
 
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly IAccountFilesService _files;
 
         public DeletePersonalDataModel(
             UserManager<ApplicationUser> userManager,
-            SignInManager<ApplicationUser> signInManager)
+            SignInManager<ApplicationUser> signInManager,
+            IAccountFilesService files)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _files = files;
         }
 
         [BindProperty]
@@ -82,6 +86,8 @@ namespace SchoolLibrary.Areas.Identity.Pages.Account.Manage
                 }
             }
 
+            var fileKeys = await _files.GetKeysAsync(user.Id);
+
             // The database sets Resources.OwnerId to NULL, so the resources stay in the catalog
             var result = await _userManager.DeleteAsync(user);
             if (!result.Succeeded)
@@ -91,6 +97,7 @@ namespace SchoolLibrary.Areas.Identity.Pages.Account.Manage
             }
 
             await _signInManager.SignOutAsync();
+            await _files.DeleteAsync(fileKeys);
             TempData["SuccessMessage"] = "Профилът ви е изтрит.";
             return Redirect("~/");
         }

@@ -351,6 +351,16 @@ public sealed record CoursePathBarModel(CourseView Course, CourseTopicView Topic
         return null;
     }
 
+    /// <summary>
+    /// The bar for something that lives only in this course, found by what it is; null when the viewer does not see
+    /// it in the course (a hidden item for a student).
+    /// </summary>
+    public static CoursePathBarModel? ForTarget(CourseView? course, CourseItemKind kind, int targetId)
+    {
+        var item = course?.Topics.SelectMany(t => t.Items).FirstOrDefault(i => i.Kind == kind && i.TargetId == targetId);
+        return item == null ? null : ForItem(course, item.Id, kind, targetId);
+    }
+
     /// <summary>Loads the course for the viewer and builds the bar (see <see cref="ForItem"/>).</summary>
     public static async Task<CoursePathBarModel?> LoadAsync(ICourseService? courses, int? courseId, int? courseItemId,
         CourseItemKind kind, int targetId, ResourceViewer viewer)

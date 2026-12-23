@@ -30,6 +30,15 @@ namespace SchoolLibrary.Extensions
         /// <summary>Searches of the outside sources (their daily quotas are small).</summary>
         public const string ExternalSearch = "external-search";
 
+        /// <summary>
+        /// Uploading and handing in work on an assignment, and starting a correction (it copies the files). A work has
+        /// up to six files, sent one by one.
+        /// </summary>
+        public const string WorkFiles = "work-files";
+
+        /// <summary>Saving the draft of a work and its live preview: both follow the typing, so there are many.</summary>
+        public const string WorkWriting = "work-writing";
+
         public const int SignInPerAddress = 30;
         public const int ExamEntryPerAddress = 120;
         public const int CourseCodesPerUser = 10;
@@ -37,6 +46,8 @@ namespace SchoolLibrary.Extensions
         public const int CodeRunsPerAddress = 120;
         public const int PostsPerUser = 10;
         public const int SearchesPerUser = 20;
+        public const int WorkFilesPerUser = 30;
+        public const int WorkWritesPerUser = 240;
 
         public static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
 
@@ -56,6 +67,8 @@ namespace SchoolLibrary.Extensions
                 options.AddPolicy(CodeRun, ForCodeRun);
                 options.AddPolicy(Posting, ForPosting);
                 options.AddPolicy(ExternalSearch, ForExternalSearch);
+                options.AddPolicy(WorkFiles, ForWorkFiles);
+                options.AddPolicy(WorkWriting, ForWorkWriting);
             });
 
         public static RateLimitPartition<string> ForSignIn(HttpContext context)
@@ -73,6 +86,12 @@ namespace SchoolLibrary.Extensions
 
         public static RateLimitPartition<string> ForPosting(HttpContext context)
             => IsPost(context) ? ByUserOrAddress(context, PostsPerUser) : NoLimit();
+
+        public static RateLimitPartition<string> ForWorkFiles(HttpContext context)
+            => IsPost(context) ? ByUserOrAddress(context, WorkFilesPerUser) : NoLimit();
+
+        public static RateLimitPartition<string> ForWorkWriting(HttpContext context)
+            => IsPost(context) ? ByUserOrAddress(context, WorkWritesPerUser) : NoLimit();
 
         // Only a search with a topic asks the outside sources; opening the empty page does not
         public static RateLimitPartition<string> ForExternalSearch(HttpContext context)

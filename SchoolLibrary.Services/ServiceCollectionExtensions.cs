@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IResourceCoverService, ResourceCoverService>();
         services.AddScoped<IStatisticsService, StatisticsService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IAccountFilesService, AccountFilesService>();
         services.AddScoped<IResourceDiscoveryService, ResourceDiscoveryService>();
         services.AddScoped<ISectionService, SectionService>();
         services.AddScoped<IQuestionBankService, QuestionBankService>();

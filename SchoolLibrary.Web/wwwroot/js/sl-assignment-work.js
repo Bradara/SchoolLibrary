@@ -79,6 +79,13 @@
                 show(status, 'Черновата е запазена в ' + time() + '.');
                 return;
             }
+            if (response.status === 429 || response.status >= 500) {
+                // Too many requests, or the site is restarting: the text is still here, so it is sent again
+                changed = true;
+                show(status, 'Черновата още не е запазена — ще опитаме пак след малко.', true);
+                timer = setTimeout(save, RETRY_DELAY);
+                return;
+            }
             // Handed in elsewhere, closed, signed out: trying again would not help
             stopped = true;
             changed = true;
@@ -176,6 +183,7 @@
     function showFiles(response) {
         if (!response.ok || response.redirected) {
             throw new Error(response.status === 413 ? 'Файлът е твърде голям.'
+                : response.status === 429 ? 'Твърде много качвания наведнъж. Опитайте отново след минута.'
                 : 'Файлът не може да се качи. Презаредете страницата и опитайте отново.');
         }
         return response.text().then(function (html) {

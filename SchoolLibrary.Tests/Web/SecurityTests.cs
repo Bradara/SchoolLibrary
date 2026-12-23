@@ -160,6 +160,48 @@ public class SecurityTests
     }
 
     [Fact]
+    public void EveryActionThatTakesAFile_LimitsTheSizeOfTheRequest()
+    {
+        static bool TakesFile(Type type) => typeof(IFormFile).IsAssignableFrom(type) || typeof(IEnumerable<IFormFile>).IsAssignableFrom(type);
+
+        var actions = Controllers().SelectMany(Actions)
+            .Where(a => a.GetParameters().Any(p => TakesFile(p.ParameterType)
+                || (p.ParameterType.Assembly == WebAssembly && p.ParameterType.GetProperties().Any(x => TakesFile(x.PropertyType)))))
+            .ToList();
+
+        Assert.True(actions.Count >= 9, "the uploads must be found");
+        Assert.Empty(actions.Where(a => a.GetCustomAttribute<RequestSizeLimitAttribute>() == null)
+            .Select(a => $"{a.DeclaringType!.Name}.{a.Name}"));
+    }
+
+    [Fact]
+    public void Assignments_AreForSignedInUsers_AndOnlyTheStudentsOwnWorkIsChangedWithoutTheTeacherRole()
+    {
+        var actions = Actions(typeof(AssignmentsController)).ToList();
+
+        Assert.Empty(actions.Where(a => a.GetCustomAttribute<AllowAnonymousAttribute>() != null));
+        // The student's actions work on their own draft; everything else that writes is the teacher's
+        Assert.Equal(
+            ["AddWorkFiles", "DiscardWork", "PreviewWork", "RemoveWorkFile", "SaveWork", "StartWork", "SubmitWork"],
+            actions.Where(Writes).Where(a => a.GetCustomAttribute<AuthorizeAttribute>()?.Roles != Roles.Teacher)
+                .Select(a => a.Name).Order());
+    }
+
+    [Fact]
+    public void FilesOfStudentsWork_AreReadOnlyInTheServiceThatChecksWhoAsks()
+    {
+        // The rows hold the storage keys: a new place that reads them must decide who may open the file (or, like the
+        // two services here, only delete it)
+        var readers = Directory.EnumerateFiles(TestFiles.ServicesSource(), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(f => File.ReadAllText(f).Contains(".SubmissionFiles"))
+            .Select(f => Path.GetFileName(f))
+            .Order();
+
+        Assert.Equal(["AccountFilesService.cs", "SubmissionService.cs"], readers);
+    }
+
+    [Fact]
     public void PracticeQuizzes_AreOpenedOnlyThroughPracticeAccess()
     {
         // A course's own practice is open only to those who see the course. A new query that opens a practice by

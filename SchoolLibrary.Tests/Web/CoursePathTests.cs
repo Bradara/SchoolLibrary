@@ -73,6 +73,10 @@ public class CoursePathTests
     [Fact]
     public void PreviousAndNext_GoThroughTheWholeCourse_SkippingWhatCannotBeOpened()
     {
+        Assert.Equal(102, CoursePathBarModel.ForTarget(Course(), CourseItemKind.Quiz, 20)!.Item.Id);
+        Assert.Null(CoursePathBarModel.ForTarget(Course(), CourseItemKind.Assignment, 20));   // same id, other kind
+        Assert.Null(CoursePathBarModel.ForTarget(null, CourseItemKind.Quiz, 20));
+
         var practice = CoursePathBarModel.ForItem(Course(), 102, CourseItemKind.Quiz, 20)!;
         var exam = CoursePathBarModel.ForItem(Course(), 201, CourseItemKind.Exam, 30)!;
         var video = CoursePathBarModel.ForItem(Course(), 101, CourseItemKind.Resource, 10)!;

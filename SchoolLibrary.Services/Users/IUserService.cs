@@ -39,8 +39,8 @@ public interface IUserService
 
     /// <summary>
     /// Deletes another user's account, as when users delete their own: the database keeps their resources, quizzes,
-    /// question sections, classes and grade scales without an owner and removes their favorites, comments and reading
-    /// data. Nobody can delete themselves here, and the last administrator cannot be deleted.
+    /// question sections, classes and grade scales without an owner and removes their favorites, comments, reading
+    /// data and work on assignments (with its stored files). Nobody can delete themselves here, and the last administrator cannot be deleted.
     /// Returns the deleted user as they were.
     /// </summary>
     Task<ServiceResult<UserListItem>> DeleteAsync(string userId, string currentUserId);

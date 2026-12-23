@@ -10,10 +10,12 @@ namespace SchoolLibrary.Services.Users;
 public class UserService : IUserService
 {
     private readonly ApplicationDbContext _context;
+    private readonly IAccountFilesService _files;
 
-    public UserService(ApplicationDbContext context)
+    public UserService(ApplicationDbContext context, IAccountFilesService files)
     {
         _context = context;
+        _files = files;
     }
 
     public async Task<PagedResult<UserListItem>> SearchAsync(UserFilter filter)
@@ -168,10 +170,13 @@ public class UserService : IUserService
             }
         }
 
+        var fileKeys = await _files.GetKeysAsync(userId);
+
         // The roles are removed here as well; everything else follows the foreign keys of the database
         _context.UserRoles.RemoveRange(_context.UserRoles.Where(ur => ur.UserId == userId));
         _context.Users.Remove(user);
         await _context.SaveChangesAsync();
+        await _files.DeleteAsync(fileKeys);
 
         return ServiceResult<UserListItem>.Success(deleted);
     }

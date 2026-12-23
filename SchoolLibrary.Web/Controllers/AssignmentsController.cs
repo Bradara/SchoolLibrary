@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Extensions;
 using SchoolLibrary.Services.Assignments;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
@@ -42,7 +44,7 @@ namespace SchoolLibrary.Controllers
             if (result.Succeeded)
             {
                 ViewData[StudentsKey] = reviews == null ? null : (await reviews.GetStudentsAsync(id, Viewer)).Value;
-                await SetCoursePathAsync(courses, id, course, courseItem);
+                await SetCoursePathAsync(courses, result.Value!.Assignment, course, courseItem);
                 return View(result.Value);
             }
 
@@ -53,7 +55,7 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
-            await SetCoursePathAsync(courses, id, course, courseItem);
+            await SetCoursePathAsync(courses, own.Value!.Assignment, course, courseItem);
             return View("Work", own.Value);
         }
 
@@ -219,7 +221,7 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
-            await SetCoursePathAsync(courses, id, course, courseItem);
+            await SetCoursePathAsync(courses, view.Value!.Assignment, course, courseItem);
             return View(ReviewPageModel.From(view.Value!));
         }
 
@@ -250,7 +252,7 @@ namespace SchoolLibrary.Controllers
 
             if (!result.Succeeded)
             {
-                await SetCoursePathAsync(courses, id, course, courseItem);
+                await SetCoursePathAsync(courses, view.Value!.Assignment, course, courseItem);
                 return View(new ReviewPageModel(view.Value!, points, comment, result.Message));
             }
 
@@ -270,6 +272,7 @@ namespace SchoolLibrary.Controllers
         // POST: Assignments/StartWork/5 — change the handed-in work, or correct the returned one
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.WorkFiles)]
         public async Task<IActionResult> StartWork(int id, int? course, int? courseItem, [FromServices] ISubmissionService submissions) =>
             Back(await submissions.StartAsync(id, Viewer), id, course, courseItem, null, WorkFragment);
 
@@ -282,6 +285,7 @@ namespace SchoolLibrary.Controllers
         // POST: Assignments/SaveWork/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.WorkWriting)]
         public async Task<IActionResult> SaveWork(int id, string? content, int? seen, int? course, int? courseItem,
             [FromServices] ISubmissionService submissions)
         {
@@ -302,6 +306,7 @@ namespace SchoolLibrary.Controllers
         // POST: Assignments/AddWorkFiles/5
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.WorkFiles)]
         [RequestSizeLimit(MaxWorkRequestBytes)]
         public async Task<IActionResult> AddWorkFiles(int id, string? content, List<IFormFile>? files, int? seen, int? course,
             int? courseItem, [FromServices] ISubmissionService submissions, CancellationToken cancellationToken)
@@ -346,6 +351,7 @@ namespace SchoolLibrary.Controllers
         // POST: Assignments/SubmitWork/5 — files chosen but not uploaded yet are part of the work too
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.WorkFiles)]
         [RequestSizeLimit(MaxWorkRequestBytes)]
         public async Task<IActionResult> SubmitWork(int id, string? content, List<IFormFile>? files, int? seen, int? course,
             int? courseItem, [FromServices] ISubmissionService submissions, CancellationToken cancellationToken)
@@ -375,6 +381,7 @@ namespace SchoolLibrary.Controllers
         // POST: Assignments/PreviewWork — the live preview of the text, as the teacher will see it
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting(RateLimits.WorkWriting)]
         public IActionResult PreviewWork(string? markdown, [FromServices] IMarkdownRenderer renderer)
         {
             var text = MarkdownDocument.Normalize(markdown);
@@ -466,9 +473,12 @@ namespace SchoolLibrary.Controllers
             return File(file.Content, file.ContentType, enableRangeProcessing: true);
         }
 
-        private async Task SetCoursePathAsync(ICourseService courses, int id, int? course, int? courseItem) =>
+        // An assignment has one place in one course, so its page has the course bar also when the address does not say
+        // it (after creating or editing it, or from a link someone sent)
+        private async Task SetCoursePathAsync(ICourseService courses, Assignment assignment, int? course, int? courseItem) =>
             ViewData[CoursePathBarModel.ViewDataKey] =
-                await CoursePathBarModel.LoadAsync(courses, course, courseItem, CourseItemKind.Assignment, id, Viewer);
+                await CoursePathBarModel.LoadAsync(courses, course, courseItem, CourseItemKind.Assignment, assignment.Id, Viewer)
+                ?? CoursePathBarModel.ForTarget(await courses.GetAsync(assignment.CourseId, Viewer), CourseItemKind.Assignment, assignment.Id);
 
         // Where the new assignment goes and the scales it may use; a refusal when the topic is not the teacher's to edit
         private async Task<IActionResult?> PlaceAsync(AssignmentFormViewModel vm, ICourseService courses, IGradeScaleService scales)

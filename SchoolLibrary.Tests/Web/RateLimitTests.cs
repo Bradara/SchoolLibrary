@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SchoolLibrary.Areas.Identity.Pages.Account;
 using SchoolLibrary.Controllers;
+using SchoolLibrary.Data.Models;
 using SchoolLibrary.Extensions;
 
 namespace SchoolLibrary.Tests.Web;
@@ -46,7 +47,8 @@ public class RateLimitTests
 
     public static TheoryData<string> Policies => new()
     {
-        RateLimits.SignIn, RateLimits.ExamEntry, RateLimits.CodeRun, RateLimits.Posting, RateLimits.CourseCode
+        RateLimits.SignIn, RateLimits.ExamEntry, RateLimits.CodeRun, RateLimits.Posting, RateLimits.CourseCode,
+        RateLimits.WorkFiles, RateLimits.WorkWriting
     };
 
     private static RateLimitPartition<string> For(string policy, HttpContext context) => policy switch
@@ -56,6 +58,8 @@ public class RateLimitTests
         RateLimits.CodeRun => RateLimits.ForCodeRun(context),
         RateLimits.Posting => RateLimits.ForPosting(context),
         RateLimits.CourseCode => RateLimits.ForCourseCode(context),
+        RateLimits.WorkFiles => RateLimits.ForWorkFiles(context),
+        RateLimits.WorkWriting => RateLimits.ForWorkWriting(context),
         _ => RateLimits.ForExternalSearch(context)
     };
 
@@ -120,6 +124,15 @@ public class RateLimitTests
             Allowed(RateLimits.ForExternalSearch(Request("GET", userId: "teacher-1", query: "?topic=дроби"))));
     }
 
+    [Fact]
+    public void Work_HasRoomForEveryFileTwice_AndForAMinuteOfTyping()
+    {
+        Assert.Equal(RateLimits.WorkFilesPerUser, Allowed(RateLimits.ForWorkFiles(Request(userId: "student-1"))));
+        Assert.True(RateLimits.WorkFilesPerUser >= 2 * SubmissionFile.MaxPerSubmission + 2);
+        // At most a draft every 1.5 s and a preview every 0.5 s
+        Assert.True(RateLimits.WorkWritesPerUser >= 40 + 120);
+    }
+
     // ---------- where the limits apply ----------
 
     private static string? PolicyOf(MemberInfo member) => member.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName;
@@ -136,6 +149,11 @@ public class RateLimitTests
     [InlineData(typeof(CommentsController), nameof(CommentsController.Add), RateLimits.Posting)]
     [InlineData(typeof(CoursesController), nameof(CoursesController.Enroll), RateLimits.CourseCode)]
     [InlineData(typeof(ReportsController), nameof(ReportsController.Create), RateLimits.Posting)]
+    [InlineData(typeof(AssignmentsController), nameof(AssignmentsController.StartWork), RateLimits.WorkFiles)]
+    [InlineData(typeof(AssignmentsController), nameof(AssignmentsController.AddWorkFiles), RateLimits.WorkFiles)]
+    [InlineData(typeof(AssignmentsController), nameof(AssignmentsController.SubmitWork), RateLimits.WorkFiles)]
+    [InlineData(typeof(AssignmentsController), nameof(AssignmentsController.SaveWork), RateLimits.WorkWriting)]
+    [InlineData(typeof(AssignmentsController), nameof(AssignmentsController.PreviewWork), RateLimits.WorkWriting)]
     public void TheActions_HaveTheirLimit(Type controller, string action, string policy)
     {
         Assert.Equal(policy, PolicyOf(Post(controller, action)));
