@@ -110,7 +110,8 @@ namespace SchoolLibrary.Areas.Admin.Controllers
             Id = license.Id,
             Name = license.Name,
             Description = license.Description,
-            Url = license.Url
+            Url = license.Url,
+            AllowsCopying = license.AllowsCopying
         };
 
         // A name that is taken goes on the name field; anything else on the form

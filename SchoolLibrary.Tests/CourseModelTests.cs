@@ -18,6 +18,9 @@ public class CourseModelTests
     private static IForeignKey KeyTo<TDependent>(Type principal) =>
         Entity<TDependent>().GetForeignKeys().Single(k => k.PrincipalEntityType.ClrType == principal);
 
+    private static IForeignKey KeyOf(string property) =>
+        Entity<Course>().GetForeignKeys().Single(k => k.Properties.Single().Name == property);
+
     private static string? Check<T>(string name) =>
         Entity<T>().GetCheckConstraints().SingleOrDefault(c => c.Name == name)?.Sql;
 
@@ -37,7 +40,15 @@ public class CourseModelTests
     [Fact]
     public void ACourse_StaysWhenItsTeacherDeletesTheAccount()
     {
-        Assert.Equal(DeleteBehavior.SetNull, KeyTo<Course>(typeof(ApplicationUser)).DeleteBehavior);
+        Assert.Equal(DeleteBehavior.SetNull, KeyOf(nameof(Course.OwnerId)).DeleteBehavior);
+    }
+
+    [Theory]
+    [InlineData(nameof(Course.BasedOnCourseId))]
+    [InlineData(nameof(Course.BasedOnOwnerId))]
+    public void ACopy_StaysWhenTheOriginalOrItsAuthorIsDeleted(string property)
+    {
+        Assert.Equal(DeleteBehavior.SetNull, KeyOf(property).DeleteBehavior);
     }
 
     [Fact]

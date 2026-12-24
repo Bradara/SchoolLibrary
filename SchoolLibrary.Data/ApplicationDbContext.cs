@@ -734,6 +734,16 @@ namespace SchoolLibrary.Data
                     .HasForeignKey(c => c.LicenseId)
                     .OnDelete(DeleteBehavior.Restrict);
 
+                // The course it was copied from, and that course's author, may be deleted: the copy stays
+                course.HasOne(c => c.BasedOnCourse)
+                    .WithMany()
+                    .HasForeignKey(c => c.BasedOnCourseId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                course.HasOne(c => c.BasedOnOwner)
+                    .WithMany()
+                    .HasForeignKey(c => c.BasedOnOwnerId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 // Subjects and grades, as for bank sections; deleting either side removes only the link
                 course.HasMany(c => c.Categories)
                     .WithMany()

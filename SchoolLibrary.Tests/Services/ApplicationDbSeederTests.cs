@@ -325,4 +325,18 @@ public class ApplicationDbSeederTests : IDisposable
 
         Assert.Null(_db.Resources.Single().NormalizedUrl);
     }
+
+    [Fact]
+    public async Task SeedDataAsync_SaysWhichLicensesLetAnotherTeacherCopy_AsTheMigrationDoes()
+    {
+        await SeedAsync();
+
+        Assert.Equal(new[] { "CC BY-ND 4.0", "С разрешение на автора", "Стандартен лиценз на YouTube" }.Order(),
+            _db.Licenses.Where(l => !l.AllowsCopying).Select(l => l.Name).ToList().Order());
+
+        var migration = File.ReadAllText(Directory.EnumerateFiles(
+            Path.Combine(TestFiles.ServicesSource(), "..", "SchoolLibrary.Data", "Migrations"), "*_AddCourseOriginAndLicenseCopying.cs").Single());
+        Assert.Equal(ApplicationDbSeeder.CopyableLicenseNames.Order(),
+            System.Text.RegularExpressions.Regex.Matches(migration, "'([^']+)'").Select(m => m.Groups[1].Value).Order());
+    }
 }

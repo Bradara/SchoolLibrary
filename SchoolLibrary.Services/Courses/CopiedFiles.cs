@@ -9,9 +9,15 @@ namespace SchoolLibrary.Services.Courses;
 internal sealed class CopiedFiles
 {
     private readonly IFileStorage _storage;
+    private readonly bool _onlyCheck;
     private readonly List<string> _keys = new();
 
-    public CopiedFiles(IFileStorage storage) => _storage = storage;
+    /// <summary>With <paramref name="onlyCheck"/> nothing is written: for a preview, which only finds what is missing.</summary>
+    public CopiedFiles(IFileStorage storage, bool onlyCheck)
+    {
+        _storage = storage;
+        _onlyCheck = onlyCheck;
+    }
 
     /// <summary>What could not be copied because its file is gone from the storage, in words for the teacher.</summary>
     public List<string> Missing { get; } = new();
@@ -19,6 +25,11 @@ internal sealed class CopiedFiles
     /// <summary>The key of the new file, or null when no file is stored under the old key.</summary>
     public async Task<string?> CopyAsync(string key, CancellationToken cancellationToken)
     {
+        if (_onlyCheck)
+        {
+            return await _storage.ExistsAsync(key, cancellationToken) ? key : null;
+        }
+
         await using var stored = await _storage.OpenReadAsync(key, cancellationToken);
         if (stored == null)
         {

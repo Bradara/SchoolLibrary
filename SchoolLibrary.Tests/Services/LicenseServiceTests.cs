@@ -153,11 +153,11 @@ public class LicenseServiceTests
         context.Licenses.Add(license);
         await context.SaveChangesAsync();
 
-        var result = await new LicenseService(context).UpdateAsync(license.Id, Input("Нов", null, null));
+        var result = await new LicenseService(context).UpdateAsync(license.Id, Input("Нов", null, null) with { AllowsCopying = true });
 
         Assert.True(result.Succeeded);
         var saved = context.Licenses.Single();
-        Assert.Equal("Нов", saved.Name);
+        Assert.Equal(("Нов", true), (saved.Name, saved.AllowsCopying));
         Assert.Null(saved.Description);
         Assert.Null(saved.Url);
     }

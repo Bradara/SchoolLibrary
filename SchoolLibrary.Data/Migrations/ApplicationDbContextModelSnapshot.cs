@@ -840,6 +840,16 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<DateTime?>("ArchivedOn")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("BasedOnCourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BasedOnOwnerId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("BasedOnTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -871,6 +881,10 @@ namespace SchoolLibrary.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Access");
+
+                    b.HasIndex("BasedOnCourseId");
+
+                    b.HasIndex("BasedOnOwnerId");
 
                     b.HasIndex("EnrollCode")
                         .IsUnique();
@@ -1397,6 +1411,9 @@ namespace SchoolLibrary.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AllowsCopying")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Description")
                         .HasMaxLength(300)
@@ -2581,6 +2598,16 @@ namespace SchoolLibrary.Data.Migrations
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.Course", b =>
                 {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "BasedOnCourse")
+                        .WithMany()
+                        .HasForeignKey("BasedOnCourseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "BasedOnOwner")
+                        .WithMany()
+                        .HasForeignKey("BasedOnOwnerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SchoolLibrary.Data.Models.License", "License")
                         .WithMany()
                         .HasForeignKey("LicenseId")
@@ -2590,6 +2617,10 @@ namespace SchoolLibrary.Data.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("BasedOnCourse");
+
+                    b.Navigation("BasedOnOwner");
 
                     b.Navigation("License");
 

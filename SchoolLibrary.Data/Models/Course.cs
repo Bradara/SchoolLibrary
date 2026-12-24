@@ -53,6 +53,19 @@ namespace SchoolLibrary.Data.Models
         public string? OwnerId { get; set; }
         public ApplicationUser? Owner { get; set; }
 
+        /// <summary>
+        /// The course of another teacher this one was copied from, shown as "По курса на …". The title stays when that
+        /// course is deleted, and the author while their profile exists.
+        /// </summary>
+        public int? BasedOnCourseId { get; set; }
+        public Course? BasedOnCourse { get; set; }
+
+        [MaxLength(MaxTitleLength)]
+        public string? BasedOnTitle { get; set; }
+
+        public string? BasedOnOwnerId { get; set; }
+        public ApplicationUser? BasedOnOwner { get; set; }
+
         public ICollection<CourseMember> Members { get; set; } = new List<CourseMember>();
 
         public ICollection<CourseTopic> Topics { get; set; } = new List<CourseTopic>();

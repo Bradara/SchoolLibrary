@@ -71,6 +71,12 @@ public static class ApplicationDbSeeder
         ("Лиценз на GeoGebra", "Свободно ползване в училище и за обучение без търговска цел, според условията на GeoGebra.", "https://www.geogebra.org/license")
     };
 
+    // The permission is for one person, the work may not be changed, or the video stays with YouTube
+    private static readonly string[] NoCopyingLicenses = { "С разрешение на автора", "CC BY-ND 4.0", "Стандартен лиценз на YouTube" };
+
+    /// <summary>Names of the seeded licenses that let another teacher copy and change the material.</summary>
+    public static IReadOnlyList<string> CopyableLicenseNames => StandardLicenseNames.Except(NoCopyingLicenses).ToList();
+
     private static readonly (string Name, string Description, string Url, string Icon)[] OnlineLibrarySeed =
     {
         ("Читанка", "Свободна електронна библиотека с произведения на български и чужди автори, достъпни за четене онлайн и за изтегляне.", "https://chitanka.info", "bi-book"),
@@ -145,7 +151,13 @@ public static class ApplicationDbSeeder
 
         var missing = LicenseSeed
             .Where(l => !existing.Contains(l.Name))
-            .Select(l => new License { Name = l.Name, Description = l.Description, Url = l.Url })
+            .Select(l => new License
+            {
+                Name = l.Name,
+                Description = l.Description,
+                Url = l.Url,
+                AllowsCopying = !NoCopyingLicenses.Contains(l.Name)
+            })
             .ToList();
 
         if (missing.Count == 0)

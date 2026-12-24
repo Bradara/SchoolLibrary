@@ -162,6 +162,7 @@ public class LicenseService : ILicenseService
         license.Name = input.Name.Trim();
         license.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
         license.Url = string.IsNullOrWhiteSpace(input.Url) ? null : input.Url.Trim();
+        license.AllowsCopying = input.AllowsCopying;
     }
 
     // Names are compared ignoring case, as for subjects

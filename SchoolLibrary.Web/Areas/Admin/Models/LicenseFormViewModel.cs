@@ -21,6 +21,9 @@ namespace SchoolLibrary.Areas.Admin.Models
         [Display(Name = "Текст на лиценза (уеб адрес)")]
         public string? Url { get; set; }
 
-        public LicenseInput ToInput() => new(Name, Description, Url);
+        [Display(Name = "Друг учител може да копира и променя материала")]
+        public bool AllowsCopying { get; set; }
+
+        public LicenseInput ToInput() => new(Name, Description, Url, AllowsCopying);
     }
 }

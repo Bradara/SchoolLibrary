@@ -23,6 +23,7 @@ else
                 <tr>
                     <th>Име</th>
                     <th>Описание</th>
+                    <th>Копиране</th>
                     <th>Брой ресурси</th>
                     <th class="text-end">Операции</th>
                 </tr>
@@ -40,6 +41,7 @@ else
                             }
                         </td>
                         <td class="text-muted">@item.License.Description</td>
+                        <td>@(item.License.AllowsCopying ? "Да" : "Не")</td>
                         <td>@item.ResourceCount</td>
                         <td class="text-end text-nowrap">
                             <div class="d-inline-flex gap-1">

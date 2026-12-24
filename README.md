@@ -266,7 +266,7 @@ Forms are bound to view models, not to entities, so a request cannot set fields 
 | `Highlight` | A marked passage in an EPUB book: location, a copy of the text, color (four allowed, check constraint), optional note |
 | `Category` | A subject with an icon and a color from a closed list (check constraints). Many-to-many with `Resource` |
 | `GradeLevel` | A grade, 5 to 12. Many-to-many with `Resource` |
-| `License` | Name (unique), description, text URL. Restricted delete while resources use it |
+| `License` | Name (unique), description, text URL. `AllowsCopying` lets another teacher copy a public course or an uploaded file under it. Restricted delete while resources use it |
 | `Favorite` | Composite key (user, resource) |
 | `Comment` | Text up to 500 characters, author, resource |
 | `Report` | Reported resource or comment, reason, description, status, a copy of the reported text |

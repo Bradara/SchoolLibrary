@@ -20,5 +20,12 @@ namespace SchoolLibrary.Data.Models
         [MaxLength(500, ErrorMessage = "Уеб адресът не може да бъде по-дълъг от 500 символа")]
         [Display(Name = "Текст на лиценза")]
         public string? Url { get; set; }
+
+        /// <summary>
+        /// Whether another teacher may take a copy and change it: a public course under this license can be copied,
+        /// and so can the uploaded files in it. Links are not affected, they copy nothing.
+        /// </summary>
+        [Display(Name = "Позволява копиране и промяна от други учители")]
+        public bool AllowsCopying { get; set; }
     }
 }

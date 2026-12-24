@@ -4,6 +4,7 @@ using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Reading;
+using SchoolLibrary.Services.Resources;
 
 namespace SchoolLibrary.Services.Courses;
 
@@ -19,19 +20,22 @@ internal sealed class CourseWorkCopier
     private readonly Course _source;
     private readonly Course _course;
     private readonly DateTime _now;
+    private readonly bool _onlyPublic;
 
     private readonly Dictionary<int, Question> _bankQuestions = new();
     private readonly Dictionary<int, GradeScale> _scales = new();
     private readonly HashSet<string> _codes = new();
     private Section? _section;
 
-    public CourseWorkCopier(ApplicationDbContext context, CopiedFiles files, Course source, Course course, DateTime now)
+    public CourseWorkCopier(
+        ApplicationDbContext context, CopiedFiles files, Course source, Course course, DateTime now, bool onlyPublic)
     {
         _context = context;
         _files = files;
         _source = source;
         _course = course;
         _now = now;
+        _onlyPublic = onlyPublic;
     }
 
     /// <summary>The copies by the id of the original.</summary>
@@ -45,8 +49,19 @@ internal sealed class CourseWorkCopier
     /// <summary>The new section with copies of another teacher's questions, or null when none were needed.</summary>
     public string? SectionName => _section?.Name;
 
+    /// <summary>
+    /// Everything of the course, or only the practices a guest can open now: the exams and the assignments are for the
+    /// course's own students.
+    /// </summary>
     public async Task CopyAsync(CancellationToken cancellationToken)
     {
+        if (_onlyPublic)
+        {
+            await CopyQuizzesAsync(
+                _context.Quizzes.PractisableBy(ResourceViewer.Anonymous).Where(q => q.CourseId == _source.Id), cancellationToken);
+            return;
+        }
+
         var exams = await _context.ExamAssignments
             .Where(e => e.CourseId == _source.Id)
             .OrderBy(e => e.Id)
@@ -55,20 +70,8 @@ internal sealed class CourseWorkCopier
         // The course's own practices, and those of other teachers given as its exams: with a link, their owner could
         // delete the new exam together with the quiz
         var examQuizIds = exams.Select(e => e.QuizId).ToList();
-        var quizzes = await _context.Quizzes
-            .Where(q => q.CourseId == _source.Id || (examQuizIds.Contains(q.Id) && q.OwnerId != _course.OwnerId))
-            .Include(q => q.Questions).ThenInclude(q => q.Options)
-            .Include(q => q.Questions).ThenInclude(q => q.TestCases)
-            .Include(q => q.Items).ThenInclude(i => i.Section)
-            .Include(q => q.Items).ThenInclude(i => i.Question).ThenInclude(q => q!.Section)
-            .Include(q => q.Items).ThenInclude(i => i.Question).ThenInclude(q => q!.Options)
-            .Include(q => q.Items).ThenInclude(i => i.Question).ThenInclude(q => q!.TestCases)
-            .OrderBy(q => q.Id)
-            .ToListAsync(cancellationToken);
-        foreach (var quiz in quizzes)
-        {
-            Quizzes.Add(quiz.Id, await CopyQuizAsync(quiz, cancellationToken));
-        }
+        await CopyQuizzesAsync(_context.Quizzes.Where(q => q.CourseId == _source.Id
+            || (examQuizIds.Contains(q.Id) && q.OwnerId != _course.OwnerId)), cancellationToken);
 
         foreach (var exam in exams)
         {
@@ -87,6 +90,23 @@ internal sealed class CourseWorkCopier
     }
 
     // ---------- Practices ----------
+
+    private async Task CopyQuizzesAsync(IQueryable<Quiz> query, CancellationToken cancellationToken)
+    {
+        var quizzes = await query
+            .Include(q => q.Questions).ThenInclude(q => q.Options)
+            .Include(q => q.Questions).ThenInclude(q => q.TestCases)
+            .Include(q => q.Items).ThenInclude(i => i.Section)
+            .Include(q => q.Items).ThenInclude(i => i.Question).ThenInclude(q => q!.Section)
+            .Include(q => q.Items).ThenInclude(i => i.Question).ThenInclude(q => q!.Options)
+            .Include(q => q.Items).ThenInclude(i => i.Question).ThenInclude(q => q!.TestCases)
+            .OrderBy(q => q.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var quiz in quizzes)
+        {
+            Quizzes.Add(quiz.Id, await CopyQuizAsync(quiz, cancellationToken));
+        }
+    }
 
     private async Task<Quiz> CopyQuizAsync(Quiz original, CancellationToken cancellationToken)
     {

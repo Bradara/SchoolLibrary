@@ -17,3 +17,8 @@
     <input asp-for="Url" class="form-control" placeholder="https://" />
     <span asp-validation-for="Url" class="text-danger"></span>
 </div>
+<div class="form-check mb-3">
+    <input asp-for="AllowsCopying" class="form-check-input" aria-describedby="copying-help" />
+    <label asp-for="AllowsCopying" class="form-check-label"></label>
+    <div id="copying-help" class="form-text">Публичен курс с такъв лиценз и качените файлове в него могат да се копират от друг учител. Връзките се копират винаги.</div>
+</div>

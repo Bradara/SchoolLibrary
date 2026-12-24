@@ -28,6 +28,12 @@ public enum CourseItemKind
 /// <summary>Something to put in a topic.</summary>
 public sealed record CourseTarget(CourseItemKind Kind, int Id);
 
+/// <summary>
+/// The course of another teacher that this one was copied from. <paramref name="CourseId"/> is set only when the viewer
+/// may open it; <paramref name="AuthorName"/> is null once the author's profile is deleted.
+/// </summary>
+public sealed record CourseOrigin(string Title, string? AuthorName, int? CourseId);
+
 /// <summary>A course as one viewer sees it: the settings they may know, what they may do, and the topics they may see.</summary>
 public sealed record CourseView(
     int Id,
@@ -48,7 +54,8 @@ public sealed record CourseView(
     bool CanJoin,
     IReadOnlyList<CourseTopicView> Topics,
     bool IsPreview = false,
-    int PendingCount = 0)
+    int PendingCount = 0,
+    CourseOrigin? BasedOn = null)
 {
     public bool SeesHidden => CourseRights.SeesHidden(Role);
 

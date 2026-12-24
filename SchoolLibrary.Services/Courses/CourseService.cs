@@ -54,6 +54,8 @@ public class CourseService : ICourseService
             .AsNoTracking()
             .Include(c => c.Owner)
             .Include(c => c.License)
+            .Include(c => c.BasedOnCourse)
+            .Include(c => c.BasedOnOwner)
             .Include(c => c.Categories)
             .Include(c => c.GradeLevels)
             .FirstOrDefaultAsync(c => c.Id == courseId);
@@ -102,7 +104,21 @@ public class CourseService : ICourseService
             CourseRights.CanJoinFreely(course, role),
             topics,
             preview,
-            pending);
+            pending,
+            await OriginAsync(course, viewer));
+    }
+
+    private async Task<CourseOrigin?> OriginAsync(Course course, ResourceViewer viewer)
+    {
+        if (course.BasedOnTitle == null)
+        {
+            return null;
+        }
+
+        // The original may have become private since: then its name is shown without a link
+        var opens = course.BasedOnCourse != null
+            && CourseRights.CanSeeCourse(await CourseChecks.RoleAsync(_context, course.BasedOnCourse, viewer));
+        return new CourseOrigin(course.BasedOnTitle, course.BasedOnOwner?.FullName, opens ? course.BasedOnCourseId : null);
     }
 
     private static readonly System.Globalization.CultureInfo BulgarianCulture = new("bg-BG");

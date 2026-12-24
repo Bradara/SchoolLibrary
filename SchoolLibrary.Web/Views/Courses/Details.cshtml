@@ -67,6 +67,17 @@
     {
         @(" · ")@Model.LicenseName
     }
+    @if (Model.BasedOn is { } origin)
+    {
+        <span class="d-block">
+            По курса @if (origin.CourseId != null)
+            {<a asp-action="Details" asp-route-id="@origin.CourseId">„@origin.Title“</a>}
+            else
+            {<text>„@origin.Title“</text>}
+            @if (origin.AuthorName != null)
+            {<text> на @origin.AuthorName</text>}
+        </span>
+    }
 </p>
 
 @* What the viewer can do with the course as a whole *@

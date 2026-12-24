@@ -647,8 +647,242 @@ public class CourseCopyServiceTests
         AssertSameColumns(_course, course, nameof(Course.Title), nameof(Course.Access), nameof(Course.EnrollCode), nameof(Course.CreatedOn));
     }
 
+    // ---------- Another teacher ----------
+
+    private const string Stranger = "stranger";
+
+    private void AllowCopying()
+    {
+        _license.AllowsCopying = true;
+        _context.SaveChanges();
+    }
+
     [Fact]
-    public async Task OnlyTheCoursesTeachers_MayCopy()
+    public async Task AnotherTeacher_GetsOnlyWhatEverybodySees()
+    {
+        AllowCopying();
+        AddItem(AddResource("shown"));
+        AddItem(AddResource("hidden"), hidden: true);
+        AddItem(AddResource("later"), from: DateTime.UtcNow.AddDays(1));
+        AddItem(AddResource("already"), from: DateTime.UtcNow.AddDays(-1));
+        AddItem(AddResource("teachers", own: false, audience: ResourceAudience.Students));
+        AddItem(AddResource("catalog", own: false));
+        AddResource("aside");
+        var practice = AddQuiz(own: true);
+        AddQuestion(practice);
+        AddItem(quiz: practice);
+        var draft = AddQuiz(own: true);
+        draft.IsPublished = false;
+        AddItem(quiz: draft);
+        AddExam(AddQuiz(own: true));
+        AddAssignment();
+        _context.CourseTopics.Add(new CourseTopic { CourseId = _course.Id, Order = 3, Title = "Скрита", IsHidden = true });
+        await _context.SaveChangesAsync();
+
+        var (result, copy) = await CopyAsync(Stranger);
+
+        Assert.Equal(new[] { "Новини", "Събиране" }, copy.Topics.Select(t => t.Title));
+        var items = copy.Topics.Last().Items.ToList();
+        Assert.Equal(new[] { "shown", "already", "catalog", null }, items.Select(i => i.Resource?.Title));
+        Assert.Equal(new[] { 1, 2, 3, 4 }, items.Select(i => i.Order));
+        Assert.All(items, i => Assert.False(i.IsHidden));
+        Assert.Equal(2, await _context.Resources.CountAsync(r => r.CourseId == copy.Id));
+        var quiz = await _context.Quizzes.SingleAsync(q => q.CourseId == copy.Id);
+        Assert.Equal((Stranger, true), (quiz.OwnerId, quiz.IsPublished));
+        Assert.False(await _context.ExamAssignments.AnyAsync(e => e.CourseId == copy.Id));
+        Assert.False(await _context.Assignments.AnyAsync(a => a.CourseId == copy.Id));
+        // The numbers would tell what the course hides
+        Assert.Equal((0, 0), (result.Unavailable, result.ClassExams));
+        Assert.Equal((Stranger, CourseAccess.Private, _license.Id), (copy.OwnerId, copy.Access, copy.LicenseId!.Value));
+    }
+
+    [Fact]
+    public async Task AStepOfAShownLesson_GoesAlong()
+    {
+        AllowCopying();
+        var lesson = AddResource("lesson", kind: ResourceKind.Lesson);
+        var step = AddResource("step");
+        var quiz = AddQuiz(own: true);
+        _context.LessonItems.AddRange(
+            new LessonItem { LessonId = lesson.Id, Order = 1, ResourceId = step.Id },
+            new LessonItem { LessonId = lesson.Id, Order = 2, QuizId = quiz.Id },
+            new LessonItem { LessonId = lesson.Id, Order = 3, ExamAssignmentId = AddExam(quiz, inTopic: false).Id });
+        AddItem(lesson);
+
+        var (_, copy) = await CopyAsync(Stranger);
+
+        var steps = await _context.LessonItems.Include(s => s.Resource).Include(s => s.Quiz)
+            .Where(s => s.LessonId == copy.Topics.Last().Items.Single().ResourceId).OrderBy(s => s.Order).ToListAsync();
+        Assert.Equal(2, steps.Count);
+        Assert.Equal((copy.Id, copy.Id), (steps[0].Resource!.CourseId!.Value, steps[1].Quiz!.CourseId!.Value));
+    }
+
+    [Fact]
+    public async Task AFileUnderAStricterLicense_IsLeftOutAndNamed_ButALinkGoesAlong()
+    {
+        AllowCopying();
+        var strict = new License { Name = "С разрешение" };
+        var (file, unlicensed, link) = (AddUpload("strict"), AddUpload("none"), AddResource("link"));
+        (file.License, unlicensed.LicenseId, link.License) = (strict, null, strict);
+        AddItem(file);
+        AddItem(unlicensed);
+        AddItem(link);
+
+        var (result, copy) = await CopyAsync(Stranger);
+
+        Assert.Equal(new[] { "strict", "none" }, result.NotAllowed);
+        Assert.Equal("link", Assert.Single(copy.Topics.Last().Items).Resource!.Title);
+        Assert.Equal(2, _storage.Files.Count);
+
+        // The course's own teachers are not stopped by it
+        Assert.Empty((await CopyAsync(CoTeacher)).Result.NotAllowed);
+    }
+
+    [Fact]
+    public async Task AHiddenAnnouncementsTopic_IsReplacedByAnEmptyOne()
+    {
+        AllowCopying();
+        var announcements = _course.Topics.Single(t => t.IsAnnouncements);
+        (announcements.IsHidden, announcements.Title, announcements.Summary) = (true, "Тайни новини", "Не за всички");
+        await _context.SaveChangesAsync();
+
+        var (_, copy) = await CopyAsync(Stranger);
+
+        var topic = copy.Topics.Single(t => t.IsAnnouncements);
+        Assert.Equal((CourseTopic.AnnouncementsTitle, null, false, 1), (topic.Title, topic.Summary, topic.IsHidden, topic.Order));
+    }
+
+    [Fact]
+    public async Task ACourseThatIsNotPublic_OrWhoseLicenseDoesNotAllowIt_IsRefused()
+    {
+        async Task<ServiceResult<CourseCopy>> TryAsync()
+        {
+            await _context.SaveChangesAsync();
+            var preview = await Service().PreviewAsync(_course.Id, TestViewers.Teacher(Stranger));
+            var copy = await Service().CopyAsync(_course.Id, TestViewers.Teacher(Stranger));
+            Assert.Equal((copy.Error, copy.Message), (preview.Error, preview.Message));
+            return copy;
+        }
+
+        var refused = await TryAsync();
+        Assert.Equal(ServiceError.Forbidden, refused.Error);
+        Assert.Contains("CC BY 4.0", refused.Message);
+
+        _license.AllowsCopying = true;
+        _course.Access = CourseAccess.Open;
+        Assert.Contains("публичен", (await TryAsync()).Message);
+
+        // A student of the course who is a teacher in the library is still another teacher
+        _context.CourseMembers.Add(new CourseMember { CourseId = _course.Id, UserId = Stranger, Role = CourseRole.Student, JoinedOn = DateTime.UtcNow });
+        _course.Access = CourseAccess.Private;
+        Assert.Equal(ServiceError.Forbidden, (await TryAsync()).Error);
+
+        _course.Access = CourseAccess.Public;
+        _course.IsHiddenByAdmin = true;
+        Assert.Equal(ServiceError.NotFound, (await TryAsync()).Error);
+
+        _course.IsHiddenByAdmin = false;
+        Assert.True((await TryAsync()).Succeeded);
+    }
+
+    [Fact]
+    public async Task AnAdministratorWhoTeaches_CopiesAsAnyOtherTeacher()
+    {
+        AllowCopying();
+        AddItem(AddResource("hidden"), hidden: true);
+        AddItem(AddResource("only-me", own: false, audience: ResourceAudience.None));
+        var viewer = new ResourceViewer("admin", ResourceAudience.Guests | ResourceAudience.Teachers, true);
+
+        var copied = (await Service().CopyAsync(_course.Id, viewer)).Value!;
+
+        Assert.False(await _context.CourseItems.AnyAsync(i => i.Topic.CourseId == copied.CourseId));
+    }
+
+    [Fact]
+    public async Task TheCopyNamesTheOriginal_AndCopiesOfTheCopyKeepIt()
+    {
+        AllowCopying();
+
+        var (_, foreign) = await CopyAsync(Stranger);
+        Assert.Equal((_course.Id, "Дроби", Owner), (foreign.BasedOnCourseId!.Value, foreign.BasedOnTitle, foreign.BasedOnOwnerId));
+
+        var again = (await Service().CopyAsync(foreign.Id, TestViewers.Teacher(Stranger))).Value!;
+        var second = await _context.Courses.AsNoTracking().SingleAsync(c => c.Id == again.CourseId);
+        Assert.Equal((_course.Id, "Дроби", Owner), (second.BasedOnCourseId!.Value, second.BasedOnTitle, second.BasedOnOwnerId));
+
+        Assert.Equal(_course.Id, (await CopyAsync(CoTeacher)).Course.BasedOnCourseId);
+        Assert.Null((await CopyAsync(Owner)).Course.BasedOnTitle);
+    }
+
+    [Fact]
+    public async Task TheOrigin_IsALink_OnlyForThoseWhoMayOpenTheOriginal()
+    {
+        AllowCopying();
+        _context.Users.Add(new ApplicationUser { Id = Owner, UserName = "o", FirstName = "Олга", LastName = "Учителска" });
+        await _context.SaveChangesAsync();
+        var (_, copy) = await CopyAsync(Stranger);
+        var courses = new CourseService(_context);
+
+        Assert.Equal(new CourseOrigin("Дроби", "Олга Учителска", _course.Id),
+            (await courses.GetAsync(copy.Id, TestViewers.Teacher(Stranger)))!.BasedOn);
+
+        (await _context.Courses.SingleAsync(c => c.Id == _course.Id)).Access = CourseAccess.Private;
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(new CourseOrigin("Дроби", "Олга Учителска", null),
+            (await courses.GetAsync(copy.Id, TestViewers.Teacher(Stranger)))!.BasedOn);
+        Assert.Null((await courses.GetAsync(_course.Id, TestViewers.Teacher(Owner)))!.BasedOn);
+    }
+
+    // ---------- The preview ----------
+
+    [Theory]
+    [InlineData(CoTeacher, false)]
+    [InlineData(Stranger, true)]
+    public async Task ThePreview_SaysWhatTheCopyWillHave_AndWritesNothing(string userId, bool byOther)
+    {
+        AllowCopying();
+        var strict = AddUpload("strict");
+        strict.License = new License { Name = "С разрешение" };
+        AddItem(strict);
+        AddItem(AddUpload("book", cover: true));
+        AddItem(AddUpload("gone"));
+        _storage.Files.Remove("resources/gone.pdf");
+        AddItem(AddResource("catalog", own: false));
+        var quiz = AddQuiz(own: true);
+        var section = AddSection(Owner);
+        AddQuizItem(quiz, AddQuestion(section: section));
+        AddQuizItem(quiz, section: section);
+        AddItem(quiz: quiz);
+        AddExam(quiz, Scale(Owner));
+        AddAssignment();
+        var files = _storage.Files.Keys.Order().ToList();
+        _context.ChangeTracker.Clear();
+
+        var preview = (await Service().PreviewAsync(_course.Id, TestViewers.Teacher(userId))).Value!;
+        Assert.False(_context.ChangeTracker.HasChanges());
+        Assert.Equal(files, _storage.Files.Keys.Order());
+        Assert.Equal(1, await _context.Courses.CountAsync());
+
+        var (result, copy) = await CopyAsync(userId);
+
+        Assert.Equal((byOther, "Дроби", "CC BY 4.0"), (preview.ByOther, preview.SourceTitle, preview.LicenseName));
+        var items = copy.Topics.SelectMany(t => t.Items).ToList();
+        Assert.Equal((1, items.Count(i => i.ResourceId != null), items.Count(i => i.QuizId != null),
+                items.Count(i => i.ExamAssignmentId != null), items.Count(i => i.AssignmentId != null)),
+            (preview.Topics, preview.Materials, preview.Practices, preview.Exams, preview.Assignments));
+        Assert.Equal(byOther ? (1, 2, 1, 0, 0) : (1, 3, 1, 1, 1),
+            (preview.Topics, preview.Materials, preview.Practices, preview.Exams, preview.Assignments));
+        Assert.Equal((result.Title, 0), (preview.Copy.Title, preview.Copy.CourseId));
+        Assert.Equal(new[] { "gone" }, preview.Copy.MissingFiles);
+        Assert.Equal(result.MissingFiles, preview.Copy.MissingFiles);
+        Assert.Equal(result.NotAllowed, preview.Copy.NotAllowed);
+        Assert.Equal(result.SkippedDraws, preview.Copy.SkippedDraws);
+        Assert.Equal(result.BankSection, preview.Copy.BankSection);
+    }
+
+    [Fact]
+    public async Task StudentsAndAdministrators_MayNotCopy()
     {
         var service = Service();
 

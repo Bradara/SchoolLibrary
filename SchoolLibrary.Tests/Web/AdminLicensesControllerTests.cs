@@ -105,12 +105,12 @@ public class AdminLicensesControllerTests
     [Fact]
     public async Task Edit_Get_FillsTheFormWithTheLicense()
     {
-        _service.Setup(s => s.GetByIdAsync(3)).ReturnsAsync(new License { Id = 3, Name = "MIT", Description = "d", Url = "https://e.com" });
+        _service.Setup(s => s.GetByIdAsync(3)).ReturnsAsync(new License { Id = 3, Name = "MIT", Description = "d", Url = "https://e.com", AllowsCopying = true });
 
         var result = await Controller().Edit(3);
 
         var form = Assert.IsType<LicenseFormViewModel>(Assert.IsType<ViewResult>(result).Model);
-        Assert.Equal((3, "MIT", "d", "https://e.com"), (form.Id, form.Name, form.Description, form.Url));
+        Assert.Equal((3, "MIT", "d", "https://e.com", true), (form.Id, form.Name, form.Description, form.Url, form.AllowsCopying));
     }
 
     [Fact]
