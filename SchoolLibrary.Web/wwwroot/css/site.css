@@ -2442,3 +2442,22 @@ a.lesson-step:focus-visible {
     max-width: 7.5rem;
   }
 }
+
+/* The student's own page in a course */
+.progress-summary dt {
+  font-size: .875rem;
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+}
+
+.progress-summary dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.progress-name {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

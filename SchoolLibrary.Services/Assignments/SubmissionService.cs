@@ -49,7 +49,7 @@ public class SubmissionService : ISubmissionService
             assignment,
             own.FirstOrDefault(s => s.Status == SubmissionStatus.Draft),
             work,
-            Refusal(assignment, work.LastOrDefault(), DateTime.UtcNow)));
+            AssignmentAccess.Refusal(assignment, assignment.Course.ArchivedOn != null, work.LastOrDefault()?.Status, DateTime.UtcNow)));
     }
 
     public async Task<IReadOnlyDictionary<int, SubmissionState>> GetStatesAsync(string userId, IReadOnlyCollection<int> assignmentIds)
@@ -270,30 +270,6 @@ public class SubmissionService : ISubmissionService
         || (work.Status != SubmissionStatus.Draft
             && CourseRights.SeesHidden(await CourseChecks.RoleAsync(_context, work.Assignment.Course, viewer)));
 
-    // Why the student cannot work on the assignment now, or null. The teacher asked for returned work to be
-    // corrected, so the deadline does not stop that
-    private static string? Refusal(Assignment assignment, AssignmentSubmission? last, DateTime now)
-    {
-        if (assignment.Course.ArchivedOn != null)
-        {
-            return "Курсът е архивиран и не приема решения.";
-        }
-
-        if (!assignment.IsOpen)
-        {
-            return "Заданието е затворено и не приема решения.";
-        }
-
-        var isPast = assignment.DueOn < now;
-        return last?.Status switch
-        {
-            SubmissionStatus.Graded => "Решението вече е оценено.",
-            SubmissionStatus.Submitted when isPast => "Срокът мина и предаденото решение вече не може да се смени.",
-            null when isPast && !assignment.AllowLate => "Срокът за предаване мина.",
-            _ => null
-        };
-    }
-
     // ---------- Helpers ----------
 
     private sealed record OpenDraft(Assignment Assignment, AssignmentSubmission Draft, AssignmentSubmission? Last);
@@ -338,7 +314,7 @@ public class SubmissionService : ISubmissionService
             .Where(s => s.Status != SubmissionStatus.Draft)
             .OrderByDescending(s => s.Number)
             .FirstOrDefaultAsync();
-        if (Refusal(assignment, last, DateTime.UtcNow) is { } refusal)
+        if (AssignmentAccess.Refusal(assignment, assignment.Course.ArchivedOn != null, last?.Status, DateTime.UtcNow) is { } refusal)
         {
             return ServiceResult<OpenDraft>.Failure(ServiceError.Conflict, refusal);
         }

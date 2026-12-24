@@ -47,4 +47,31 @@ internal static class AssignmentAccess
         var seconds = Math.Ceiling((submittedOn - due).TotalSeconds);
         return seconds >= int.MaxValue ? int.MaxValue : (int)seconds;
     }
+
+    /// <summary>
+    /// Why the student cannot work on the assignment now, or null. The teacher asked for returned work to be
+    /// corrected, so the deadline does not stop that.
+    /// </summary>
+    /// <param name="last">The status of the last work handed in; null before the first.</param>
+    public static string? Refusal(Assignment assignment, bool isArchived, SubmissionStatus? last, DateTime now)
+    {
+        if (isArchived)
+        {
+            return "Курсът е архивиран и не приема решения.";
+        }
+
+        if (!assignment.IsOpen)
+        {
+            return "Заданието е затворено и не приема решения.";
+        }
+
+        var isPast = assignment.DueOn < now;
+        return last switch
+        {
+            SubmissionStatus.Graded => "Решението вече е оценено.",
+            SubmissionStatus.Submitted when isPast => "Срокът мина и предаденото решение вече не може да се смени.",
+            null when isPast && !assignment.AllowLate => "Срокът за предаване мина.",
+            _ => null
+        };
+    }
 }

@@ -1,0 +1,148 @@
+@* The student's own page in a course: what is still to be done, the results of exams and assignments, and practice *@
+@model SchoolLibrary.Services.Courses.CourseProgress
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.Services.Quizzes
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.Course;
+    var now = DateTime.UtcNow;
+    ViewData["Title"] = "Моят напредък — " + course.Title;
+    string Icon(CourseProgressWork work) => work.Column.Kind == GradebookColumnKind.Exam
+        ? SchoolLibrary.Services.Lessons.LessonStepLooks.ExamIcon : SchoolLibrary.Services.Assignments.AssignmentLooks.Icon;
+    string Kind(CourseProgressWork work) => work.Column.Kind == GradebookColumnKind.Exam ? "Изпит" : "Задание";
+}
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id">@course.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Моят напредък</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Моят напредък</h1>
+
+@if (Model.Works.Count == 0 && Model.Practices.Count == 0)
+{
+    <div class="alert alert-info">В курса още няма изпити, задания и упражнения.</div>
+}
+else
+{
+    <dl class="row row-cols-1 row-cols-sm-3 g-2 mb-4 progress-summary">
+        @if (Model.Works.Count > 0)
+        {
+            <div class="col">
+                <div class="card card-body h-100">
+                    <dt>Средна оценка</dt>
+                    <dd>@(Model.Average is { } average ? GradebookText.Average(average) : "—")</dd>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card card-body h-100">
+                    <dt>Предадени изпити и задания</dt>
+                    <dd>@Model.Works.Count(w => w.IsHandedIn) от @Model.Works.Count</dd>
+                </div>
+            </div>
+        }
+        @if (Model.Practices.Count > 0)
+        {
+            <div class="col">
+                <div class="card card-body h-100">
+                    <dt>Решени упражнения</dt>
+                    <dd>@Model.Practices.Count(p => p.IsSolved) от @Model.Practices.Count</dd>
+                </div>
+            </div>
+        }
+    </dl>
+
+    @if (Model.ToDo.Count > 0)
+    {
+        <section aria-labelledby="todo-title" class="mb-4">
+            <h2 class="section-title" id="todo-title">Предстои</h2>
+            <ul class="list-group">
+                @foreach (var work in Model.ToDo)
+                {
+                    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                        <span class="progress-name"><i class="bi @Icon(work)" aria-hidden="true"></i> <span class="visually-hidden">@Kind(work):</span> <a href="@CourseProgressLabels.Link(Url, course.Id, work)">@work.Column.Title</a></span>
+                        <span class="small">@CourseProgressLabels.ToDo(work, now)</span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (Model.Works.Count > 0)
+    {
+        <section aria-labelledby="works-title" class="mb-4">
+            <h2 class="section-title" id="works-title">Изпити и задания</h2>
+            <ul class="list-group">
+                @foreach (var work in Model.Works)
+                {
+                    var cell = work.Cell;
+                    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                        <span class="progress-name">
+                            <i class="bi @Icon(work)" aria-hidden="true"></i> <span class="visually-hidden">@Kind(work):</span> <a href="@CourseProgressLabels.Link(Url, course.Id, work)">@work.Column.Title</a>
+                            @if (work.Column.TopicTitle != null)
+                            {
+                                <span class="small text-body-secondary">· @work.Column.TopicTitle</span>
+                            }
+                        </span>
+                        @if (cell.IsLate)
+                        {
+                            <span class="small text-body-secondary"><i class="bi bi-clock-history" aria-hidden="true"></i> закъсняло</span>
+                        }
+                        @if (CourseProgressLabels.State(work) is { } state)
+                        {
+                            <span class="badge @CourseProgressLabels.StateClass(work) fw-normal">@state</span>
+                        }
+                        else
+                        {
+                            <span class="small">@GradebookLabels.Points(cell) т.</span>
+                            if (cell.Mark is { } mark)
+                            {
+                                <span class="badge @(ExamGrading.Whole(mark) >= 3 ? "text-bg-success" : "text-bg-danger")"><span class="visually-hidden">Оценка </span>@work.Column.Grading!.Format(mark)</span>
+                            }
+                        }
+                    </li>
+                }
+            </ul>
+            <p class="small text-body-secondary mt-2 mb-0">
+                Средната е само за ориентир: включва поставените оценки, без непредаденото и заданията само с точки. Срочната оценка я поставя учителят.
+            </p>
+        </section>
+    }
+
+    @if (Model.Practices.Count > 0)
+    {
+        <section aria-labelledby="practices-title">
+            <h2 class="section-title" id="practices-title">Упражнения</h2>
+            <ul class="list-group">
+                @foreach (var practice in Model.Practices)
+                {
+                    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                        <span class="progress-name">
+                            <i class="bi @SchoolLibrary.Services.Lessons.LessonStepLooks.QuizIcon" aria-hidden="true"></i> <a asp-controller="Quizzes" asp-action="Solve" asp-route-id="@practice.QuizId" asp-route-course="@course.Id" asp-route-courseItem="@practice.ItemId">@practice.Title</a>
+                            <span class="small text-body-secondary">· @practice.TopicTitle</span>
+                        </span>
+                        @if (practice.Progress is not { } progress)
+                        {
+                            <span class="badge text-bg-light border fw-normal">не е започнато</span>
+                        }
+                        else
+                        {
+                            if (progress.InProgress)
+                            {
+                                <span class="badge text-bg-warning fw-normal">започнато</span>
+                            }
+                            if (progress.LastPercent is { } last)
+                            {
+                                <span class="small">последно @last%@(progress.BestPercent > last ? $" · най-добро {progress.BestPercent}%" : null)</span>
+                            }
+                        }
+                    </li>
+                }
+            </ul>
+            <p class="small text-body-secondary mt-2 mb-0">Учителят не вижда резултатите от упражненията.</p>
+        </section>
+    }
+}

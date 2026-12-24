@@ -95,6 +95,12 @@
             <i class="bi bi-journal-check" aria-hidden="true"></i> Дневник
         </a>
     }
+    @if (Model.Role == CourseViewerRole.Student && !Model.IsPreview)
+    {
+        <a asp-controller="CourseProgress" asp-action="Index" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Моят напредък
+        </a>
+    }
     @if (Model.CanEditSettings && !Model.IsPreview)
     {
         <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear" aria-hidden="true"></i> Настройки</a>
