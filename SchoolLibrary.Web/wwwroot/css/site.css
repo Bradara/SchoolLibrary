@@ -2948,6 +2948,20 @@ a.lesson-step:focus-visible {
   color: inherit;
 }
 
+/* Lines of their own are links to hit with a finger: at least 24 px high */
+.lesson-path-title,
+.course-path-topic,
+.course-item-text > a,
+.progress-name > a {
+  display: inline-block;
+  max-width: 100%;
+  padding-block: .25rem;
+}
+
+details.card > summary {
+  padding-block: .15rem;
+}
+
 .course-path .lesson-path-nav {
   margin-top: .5rem;
 }

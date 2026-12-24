@@ -11,8 +11,9 @@ html {
   --sl-primary-hover: #0b5ed7;
   --sl-on-primary: #fff;
 
-  /* Text and border of the outline buttons; the label turns to --sl-on-outline when filled */
-  --sl-outline-primary: var(--sl-primary);
+  /* Text and border of the outline buttons; the label turns to --sl-on-outline when filled. A little darker than the
+     primary color, so that it is readable on the gray panels as well */
+  --sl-outline-primary: color-mix(in srgb, var(--sl-primary) 86%, #000);
   --sl-secondary: #5c636a;
   --sl-danger: #dc3545;
   --sl-success: #198754;
@@ -75,6 +76,7 @@ html[data-theme="sand"] {
 
 /* ---------- Dracula (dark base) ---------- */
 html[data-theme="dracula"] {
+  --sl-outline-primary: var(--sl-primary);
   --bs-body-bg: #282a36;
   --bs-body-bg-rgb: 40, 42, 54;
   --bs-body-color: #f8f8f2;
@@ -208,8 +210,17 @@ html[data-theme="dracula"] {
 }
 
 .dropdown-menu {
+  --bs-dropdown-header-color: var(--bs-secondary-color);
   --bs-dropdown-link-active-bg: var(--sl-primary);
   --bs-dropdown-link-active-color: var(--sl-on-primary);
+}
+
+/* The keyboard focus of a button: Bootstrap's ring is half transparent and hard to see */
+.btn:focus-visible,
+.btn-check:focus-visible + .btn {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 .form-control:focus,
