@@ -1,5 +1,6 @@
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Resources;
 
 namespace SchoolLibrary.Services.Quizzes;
@@ -21,12 +22,13 @@ public static class PracticeAccess
         }
 
         var userId = viewer.UserId;
+        var shown = CourseVisibility.ShownItem();
         if (userId == null)
         {
             return query.Where(q => q.CourseId == null
                 || (!q.Course!.IsHiddenByAdmin && q.Course.Access == CourseAccess.Public
-                    && q.Course.Topics.Any(t => !t.IsHidden && t.Items.Any(i => !i.IsHidden
-                        && (i.QuizId == q.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.QuizId == q.Id)))))));
+                    && q.Course.Topics.SelectMany(t => t.Items).AsQueryable().Where(shown).Any(i =>
+                        i.QuizId == q.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.QuizId == q.Id)))));
         }
 
         return query.Where(q => q.CourseId == null
@@ -36,8 +38,8 @@ public static class PracticeAccess
             || (!q.Course.IsHiddenByAdmin
                 && (q.Course.Access == CourseAccess.Public
                     || q.Course.Members.Any(m => m.UserId == userId && m.Status == CourseMemberStatus.Active))
-                && q.Course.Topics.Any(t => !t.IsHidden && t.Items.Any(i => !i.IsHidden
-                    && (i.QuizId == q.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.QuizId == q.Id)))))));
+                && q.Course.Topics.SelectMany(t => t.Items).AsQueryable().Where(shown).Any(i =>
+                    i.QuizId == q.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.QuizId == q.Id)))));
     }
 
     /// <summary>The viewer of a signed-in user known only by id (the practice runs are per user).</summary>

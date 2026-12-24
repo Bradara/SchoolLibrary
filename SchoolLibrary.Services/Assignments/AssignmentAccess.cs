@@ -28,7 +28,7 @@ internal static class AssignmentAccess
             return false;
         }
 
-        return await context.CourseItems.AnyAsync(i => i.AssignmentId == assignment.Id && !i.IsHidden && !i.Topic.IsHidden)
+        return await context.CourseItems.Where(CourseVisibility.ShownItem()).AnyAsync(i => i.AssignmentId == assignment.Id)
             || await context.AssignmentSubmissions.AnyAsync(s => s.AssignmentId == assignment.Id
                 && s.UserId == viewer.UserId && s.Status != SubmissionStatus.Draft);
     }

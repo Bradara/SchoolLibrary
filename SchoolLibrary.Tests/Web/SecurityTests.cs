@@ -219,4 +219,20 @@ public class SecurityTests
 
         Assert.Empty(offenders);
     }
+
+    [Fact]
+    public void WhatACourseShows_IsDecidedOnlyInCourseVisibility()
+    {
+        // A second copy of "not hidden" would miss the next condition for showing a topic or an item
+        var pattern = new System.Text.RegularExpressions.Regex(@"!\s*\w+(\.\w+)*\.IsHidden\b|\.Topic!?\.IsHidden\b|\bIsHidden\s*==");
+        var offenders = Directory.EnumerateFiles(TestFiles.ServicesSource(), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(f => Path.GetFileName(f) != "CourseVisibility.cs")
+            .SelectMany(f => File.ReadLines(f).Select(line => (File: Path.GetFileName(f), Line: line)))
+            .Where(x => pattern.IsMatch(x.Line))
+            .Select(x => $"{x.File}: {x.Line.Trim()}")
+            .ToList();
+
+        Assert.Empty(offenders);
+    }
 }

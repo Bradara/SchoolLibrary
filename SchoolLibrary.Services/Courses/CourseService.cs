@@ -110,9 +110,8 @@ public class CourseService : ICourseService
     private async Task<IReadOnlyList<CourseTopicView>> LoadTopicsAsync(Course course, ResourceViewer viewer, CourseViewerRole role)
     {
         var seesHidden = CourseRights.SeesHidden(role);
-        var topics = await _context.CourseTopics
-            .AsNoTracking()
-            .Where(t => t.CourseId == course.Id && (seesHidden || !t.IsHidden))
+        var query = _context.CourseTopics.AsNoTracking().Where(t => t.CourseId == course.Id);
+        var topics = await (seesHidden ? query : query.Where(CourseVisibility.ShownTopic()))
             .Include(t => t.Items).ThenInclude(i => i.Resource).ThenInclude(r => r!.File)
             .Include(t => t.Items).ThenInclude(i => i.Quiz)
             .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.Quiz)
@@ -142,7 +141,7 @@ public class CourseService : ICourseService
     private static CourseItemView? ToItem(CourseItem item, Course course, ResourceViewer viewer, CourseViewerRole role)
     {
         var seesHidden = CourseRights.SeesHidden(role);
-        if (item.IsHidden && !seesHidden)
+        if (!seesHidden && !CourseVisibility.IsShown(item))
         {
             return null;
         }

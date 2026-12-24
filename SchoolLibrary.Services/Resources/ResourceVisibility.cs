@@ -2,6 +2,7 @@ using System.Security.Claims;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Courses;
 
 namespace SchoolLibrary.Services.Resources;
 
@@ -72,13 +73,14 @@ public static class ResourceVisibility
 
         var audience = viewer.Audience;
         var userId = viewer.UserId;
+        var shown = CourseVisibility.ShownItem();
         if (userId == null)
         {
             return query.Where(r => r.CourseId == null
                 ? (r.Audience & audience) != ResourceAudience.None
                 : !r.Course!.IsHiddenByAdmin && r.Course.Access == CourseAccess.Public
-                    && r.Course.Topics.Any(t => !t.IsHidden && t.Items.Any(i => !i.IsHidden
-                        && (i.ResourceId == r.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.ResourceId == r.Id))))));
+                    && r.Course.Topics.SelectMany(t => t.Items).AsQueryable().Where(shown).Any(i =>
+                        i.ResourceId == r.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.ResourceId == r.Id))));
         }
 
         return query.Where(r => r.OwnerId == userId || (r.CourseId == null
@@ -88,8 +90,8 @@ public static class ResourceVisibility
                 || (!r.Course.IsHiddenByAdmin
                     && (r.Course.Access == CourseAccess.Public
                         || r.Course.Members.Any(m => m.UserId == userId && m.Status == CourseMemberStatus.Active))
-                    && r.Course.Topics.Any(t => !t.IsHidden && t.Items.Any(i => !i.IsHidden
-                        && (i.ResourceId == r.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.ResourceId == r.Id))))))));
+                    && r.Course.Topics.SelectMany(t => t.Items).AsQueryable().Where(shown).Any(i =>
+                        i.ResourceId == r.Id || (i.Resource != null && i.Resource.Steps.Any(s => s.ResourceId == r.Id))))));
     }
 
     /// <summary>Only catalog resources: a course's own content is reached through the course.</summary>

@@ -62,7 +62,7 @@ internal static class CourseWorks
         var items = await context.CourseItems.AsNoTracking()
             .Where(i => i.Topic.CourseId == courseId && (i.ExamAssignmentId != null || i.AssignmentId != null))
             .OrderByDescending(i => i.Topic.IsAnnouncements).ThenBy(i => i.Topic.Order).ThenBy(i => i.Order).ThenBy(i => i.Id)
-            .Select(i => new { i.ExamAssignmentId, i.AssignmentId, i.Topic.Title, IsHidden = i.IsHidden || i.Topic.IsHidden })
+            .Include(i => i.Topic)
             .ToListAsync();
         var exams = await context.ExamAssignments.AsNoTracking()
             .Where(e => e.CourseId == courseId)
@@ -76,15 +76,15 @@ internal static class CourseWorks
             {
                 var at = items.Where(i => i.ExamAssignmentId == e.Id).ToList();
                 return (Index: at.Count == 0 ? int.MaxValue : items.IndexOf(at[0]), Place: new CoursePlace(
-                    new GradebookColumn(GradebookColumnKind.Exam, e.Id, e.Quiz.Title, at.FirstOrDefault()?.Title,
-                        at.All(i => i.IsHidden), ExamGrading.For(e), null, e.ResultsReleased, null, 0), e.IsOpen, 0, null));
+                    new GradebookColumn(GradebookColumnKind.Exam, e.Id, e.Quiz.Title, at.FirstOrDefault()?.Topic.Title,
+                        !at.Any(CourseVisibility.IsShown), ExamGrading.For(e), null, e.ResultsReleased, null, 0), e.IsOpen, 0, null));
             })
             .Concat(assignments.Select(a =>
             {
                 var at = items.Where(i => i.AssignmentId == a.Id).ToList();
                 return (Index: at.Count == 0 ? int.MaxValue : items.IndexOf(at[0]), Place: new CoursePlace(
-                    new GradebookColumn(GradebookColumnKind.Assignment, a.Id, a.Title, at.FirstOrDefault()?.Title,
-                        at.All(i => i.IsHidden), ExamGrading.ForAssignment(a), a.DueOn, true, null, 0), a.IsOpen, a.MaxPoints, a));
+                    new GradebookColumn(GradebookColumnKind.Assignment, a.Id, a.Title, at.FirstOrDefault()?.Topic.Title,
+                        !at.Any(CourseVisibility.IsShown), ExamGrading.ForAssignment(a), a.DueOn, true, null, 0), a.IsOpen, a.MaxPoints, a));
             }));
         return places.OrderBy(p => p.Index).ThenBy(p => p.Place.Column.Kind).ThenBy(p => p.Place.Column.Id).Select(p => p.Place).ToList();
     }

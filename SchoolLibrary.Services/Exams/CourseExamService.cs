@@ -133,8 +133,8 @@ public class CourseExamService : ICourseExamService
             .FirstOrDefaultAsync(a => a.ExamAssignmentId == examId && a.UserId == userId);
         if (attempt == null)
         {
-            var reachable = await _context.CourseItems.AnyAsync(i => i.ExamAssignmentId == examId
-                && !i.IsHidden && !i.Topic.IsHidden && i.Topic.CourseId == exam.CourseId);
+            var reachable = await _context.CourseItems.Where(CourseVisibility.ShownItem())
+                .AnyAsync(i => i.ExamAssignmentId == examId && i.Topic.CourseId == exam.CourseId);
             if (!reachable)
             {
                 return NotFound();
