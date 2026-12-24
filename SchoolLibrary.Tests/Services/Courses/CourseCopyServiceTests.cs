@@ -834,6 +834,49 @@ public class CourseCopyServiceTests
         Assert.Null((await courses.GetAsync(_course.Id, TestViewers.Teacher(Owner)))!.BasedOn);
     }
 
+    [Fact]
+    public async Task TheCoursePage_OffersCopying_ExactlyWhenTheCopyIsAllowed()
+    {
+        var courses = new CourseService(_context);
+        async Task CheckAsync(bool expected, ResourceViewer viewer)
+        {
+            _context.ChangeTracker.Clear();
+            Assert.Equal(expected, (await courses.GetAsync(_course.Id, viewer))!.CanCopy);
+            Assert.Equal(expected, (await Service().PreviewAsync(_course.Id, viewer)).Succeeded);
+        }
+
+        await CheckAsync(true, TestViewers.Teacher(Owner));
+        await CheckAsync(true, TestViewers.Teacher(CoTeacher));
+        await CheckAsync(false, TestViewers.Teacher(Stranger));
+
+        (await _context.Licenses.SingleAsync()).AllowsCopying = true;
+        await _context.SaveChangesAsync();
+        await CheckAsync(true, TestViewers.Teacher(Stranger));
+        await CheckAsync(false, TestViewers.Student(Student));
+        await CheckAsync(false, ResourceViewer.Anonymous);
+        Assert.False((await courses.GetAsync(_course.Id, TestViewers.Teacher(Owner), asStudent: true))!.CanCopy);
+
+        (await _context.Courses.SingleAsync()).ArchivedOn = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        await CheckAsync(true, TestViewers.Teacher(Owner));
+    }
+
+    [Fact]
+    public async Task ThePreview_OffersArchiving_OnlyToWhoMayArchive_WhileItIsNotArchived()
+    {
+        AllowCopying();
+        async Task<bool> CanArchiveAsync(string userId) =>
+            (await Service().PreviewAsync(_course.Id, TestViewers.Teacher(userId))).Value!.CanArchive;
+
+        Assert.True(await CanArchiveAsync(Owner));
+        Assert.False(await CanArchiveAsync(CoTeacher));
+        Assert.False(await CanArchiveAsync(Stranger));
+
+        _course.ArchivedOn = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        Assert.False(await CanArchiveAsync(Owner));
+    }
+
     // ---------- The preview ----------
 
     [Theory]

@@ -279,4 +279,85 @@ public class CoursesControllerTests
 
         Assert.Equal(expected, new CourseCardModel(item).PlainDescription);
     }
+
+    // ---------- Copying ----------
+
+    private readonly Mock<ICourseCopyService> _copies = new();
+
+    private static CourseCopy Copied(int unavailable = 0, string? section = null, params string[] notAllowed) =>
+        new(9, "Копие на Дроби", Array.Empty<string>(), unavailable, 0, Array.Empty<string>(), section, notAllowed);
+
+    private void CopyGives(ServiceResult<CourseCopy> result) =>
+        _copies.Setup(c => c.CopyAsync(5, It.IsAny<ResourceViewer>(), It.IsAny<CancellationToken>())).ReturnsAsync(result);
+
+    [Fact]
+    public async Task Copy_Get_ShowsThePreview_AndCopiesNothing()
+    {
+        var preview = new CourseCopyPreview(5, "Дроби", true, "Олга", "CC BY 4.0", 1, 2, 3, 0, 0, Copied());
+        _copies.Setup(c => c.PreviewAsync(5, It.IsAny<ResourceViewer>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<CourseCopyPreview>.Success(preview));
+
+        var result = await Controller("t1", Roles.Teacher).Copy(5, _copies.Object, default);
+
+        Assert.Same(preview, Assert.IsType<ViewResult>(result).Model);
+        _copies.Verify(c => c.CopyAsync(It.IsAny<int>(), It.IsAny<ResourceViewer>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Copy_Refused_TellsWhyOnTheCoursePage_AndAnUnseenCourseIsNotFound()
+    {
+        CopyGives(ServiceResult<CourseCopy>.Failure(ServiceError.Forbidden, "Лицензът не позволява."));
+        _copies.Setup(c => c.PreviewAsync(5, It.IsAny<ResourceViewer>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<CourseCopyPreview>.Failure(ServiceError.NotFound, "Няма."));
+        var controller = Controller("t1", Roles.Teacher);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.CopyConfirmed(5, _copies.Object, archive: true));
+
+        Assert.Equal(("Details", 5), (redirect.ActionName, redirect.RouteValues!["id"]));
+        Assert.Equal("Лицензът не позволява.", controller.TempData["ErrorMessage"]);
+        _courses.Verify(c => c.SetArchivedAsync(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<ResourceViewer>()), Times.Never);
+        Assert.IsType<NotFoundResult>(await controller.Copy(5, _copies.Object, default));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Copy_Post_OpensTheNewCourse_AndArchivesTheOldOneOnlyWhenAsked(bool archive)
+    {
+        CopyGives(ServiceResult<CourseCopy>.Success(Copied()));
+        _courses.Setup(c => c.SetArchivedAsync(5, true, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        var controller = Controller("t1", Roles.Teacher);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.CopyConfirmed(5, _copies.Object, archive));
+
+        Assert.Equal(("Details", 9), (redirect.ActionName, redirect.RouteValues!["id"]));
+        Assert.Equal(archive, ((string)controller.TempData["SuccessMessage"]!).Contains("архивиран"));
+        _courses.Verify(c => c.SetArchivedAsync(5, true, It.IsAny<ResourceViewer>()), archive ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public async Task Copy_Post_WhenTheOldCourseCannotBeArchived_TheCopyStillOpens()
+    {
+        CopyGives(ServiceResult<CourseCopy>.Success(Copied()));
+        _courses.Setup(c => c.SetArchivedAsync(5, true, It.IsAny<ResourceViewer>()))
+            .ReturnsAsync(ServiceResult.Failure(ServiceError.Forbidden, "Нямате право."));
+        var controller = Controller("t1", Roles.Teacher);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.CopyConfirmed(5, _copies.Object, archive: true));
+
+        Assert.Equal(9, redirect.RouteValues!["id"]);
+        Assert.Contains("Нямате право.", (string)controller.TempData["ErrorMessage"]!);
+        Assert.StartsWith("Курсът е копиран.", (string)controller.TempData["SuccessMessage"]!);
+    }
+
+    [Fact]
+    public void TheMessageAfterCopying_NamesTheBankSection_AndCountsWhatWasLeftOut()
+    {
+        Assert.DoesNotContain("Не са копирани", CourseCopyLabels.Done(Copied()));
+        Assert.EndsWith("Не са копирани: 1 елемент.", CourseCopyLabels.Done(Copied(notAllowed: "Файл")));
+
+        var message = CourseCopyLabels.Done(Copied(unavailable: 2, section: "Въпроси от „Дроби“", notAllowed: "Файл"));
+        Assert.Contains("раздел Въпроси от „Дроби“.", message);
+        Assert.EndsWith("Не са копирани: 3 елемента.", message);
+    }
 }

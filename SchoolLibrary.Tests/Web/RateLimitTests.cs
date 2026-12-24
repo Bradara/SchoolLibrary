@@ -48,7 +48,7 @@ public class RateLimitTests
     public static TheoryData<string> Policies => new()
     {
         RateLimits.SignIn, RateLimits.ExamEntry, RateLimits.CodeRun, RateLimits.Posting, RateLimits.CourseCode,
-        RateLimits.WorkFiles, RateLimits.WorkWriting
+        RateLimits.WorkFiles, RateLimits.WorkWriting, RateLimits.CourseCopy
     };
 
     private static RateLimitPartition<string> For(string policy, HttpContext context) => policy switch
@@ -58,6 +58,7 @@ public class RateLimitTests
         RateLimits.CodeRun => RateLimits.ForCodeRun(context),
         RateLimits.Posting => RateLimits.ForPosting(context),
         RateLimits.CourseCode => RateLimits.ForCourseCode(context),
+        RateLimits.CourseCopy => RateLimits.ForCourseCopy(context),
         RateLimits.WorkFiles => RateLimits.ForWorkFiles(context),
         RateLimits.WorkWriting => RateLimits.ForWorkWriting(context),
         _ => RateLimits.ForExternalSearch(context)
@@ -76,6 +77,12 @@ public class RateLimitTests
         Assert.Equal(RateLimits.CourseCodesPerUser, Allowed(RateLimits.ForCourseCode(Request(userId: "student-1"))));
         Assert.NotEqual(RateLimits.ForCourseCode(Request(userId: "student-1")).PartitionKey,
             RateLimits.ForCourseCode(Request(userId: "student-2")).PartitionKey);
+    }
+
+    [Fact]
+    public void CourseCopy_IsAFewPerTeacher()
+    {
+        Assert.Equal(RateLimits.CourseCopiesPerUser, Allowed(RateLimits.ForCourseCopy(Request(userId: "teacher-1"))));
     }
 
     [Fact]
@@ -148,6 +155,7 @@ public class RateLimitTests
     [InlineData(typeof(QuizzesController), nameof(QuizzesController.CheckExamCode), RateLimits.CodeRun)]
     [InlineData(typeof(CommentsController), nameof(CommentsController.Add), RateLimits.Posting)]
     [InlineData(typeof(CoursesController), nameof(CoursesController.Enroll), RateLimits.CourseCode)]
+    [InlineData(typeof(CoursesController), nameof(CoursesController.CopyConfirmed), RateLimits.CourseCopy)]
     [InlineData(typeof(ReportsController), nameof(ReportsController.Create), RateLimits.Posting)]
     [InlineData(typeof(AssignmentsController), nameof(AssignmentsController.StartWork), RateLimits.WorkFiles)]
     [InlineData(typeof(AssignmentsController), nameof(AssignmentsController.AddWorkFiles), RateLimits.WorkFiles)]

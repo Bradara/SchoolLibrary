@@ -40,8 +40,14 @@ public class LicenseService : ILicenseService
             .Select(g => new { LicenseId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.LicenseId, g => g.Count);
 
+        var courses = await _context.Courses
+            .Where(c => c.LicenseId != null)
+            .GroupBy(c => c.LicenseId!.Value)
+            .Select(g => new { LicenseId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.LicenseId, g => g.Count);
+
         return licenses
-            .Select(l => new LicenseListItem(l, counts.GetValueOrDefault(l.Id)))
+            .Select(l => new LicenseListItem(l, counts.GetValueOrDefault(l.Id), courses.GetValueOrDefault(l.Id)))
             .ToList();
     }
 
@@ -106,12 +112,24 @@ public class LicenseService : ILicenseService
             return ServiceResult<License>.Failure(ServiceError.NotFound, "Лицензът не е намерен.");
         }
 
-        var used = await _context.Resources.CountAsync(r => r.LicenseId == id);
-        if (used > 0)
+        var resources = await _context.Resources.CountAsync(r => r.LicenseId == id);
+        var courses = await _context.Courses.CountAsync(c => c.LicenseId == id);
+        if (resources + courses > 0)
         {
+            var uses = new List<string>();
+            if (resources > 0)
+            {
+                uses.Add(resources == 1 ? "1 ресурс" : $"{resources} ресурса");
+            }
+
+            if (courses > 0)
+            {
+                uses.Add(courses == 1 ? "1 курс" : $"{courses} курса");
+            }
+
             return ServiceResult<License>.Failure(
                 ServiceError.Conflict,
-                $"Лицензът {license.Name} не може да бъде изтрит — използват го {used} ресурса.");
+                $"Лицензът {license.Name} не може да бъде изтрит — използва се от {string.Join(" и ", uses)}.");
         }
 
         _context.Licenses.Remove(license);

@@ -40,6 +40,8 @@ public record CourseCopy(
 /// <summary>What the teacher reads before confirming; the counts are of the items in the topics of the copy.</summary>
 /// <param name="ByOther">The viewer is not a teacher of the course, so only its public content is copied.</param>
 /// <param name="Copy">The same result the copy will have, still without a course id.</param>
+/// <param name="CanArchive">The viewer may archive the old course once the new one is there.</param>
 public record CourseCopyPreview(
     int SourceId, string SourceTitle, bool ByOther, string? AuthorName, string? LicenseName,
-    int Topics, int Materials, int Practices, int Exams, int Assignments, CourseCopy Copy);
+    int Topics, int Materials, int Practices, int Exams, int Assignments, CourseCopy Copy,
+    bool CanArchive = false);

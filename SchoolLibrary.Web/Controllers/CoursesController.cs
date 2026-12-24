@@ -302,6 +302,51 @@ namespace SchoolLibrary.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // GET: Courses/Copy/5 — what the copy will have and what will be left out, before the teacher confirms
+        [Authorize(Roles = Roles.Teacher)]
+        public async Task<IActionResult> Copy(int id, [FromServices] ICourseCopyService copies, CancellationToken cancellationToken)
+        {
+            var preview = await copies.PreviewAsync(id, Viewer, cancellationToken);
+            return preview.Succeeded ? View(preview.Value) : CopyRefused(preview, id);
+        }
+
+        // POST: Courses/Copy/5 — makes the copy; with "archive" the old course is archived after that
+        [HttpPost, ActionName(nameof(Copy))]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.Teacher)]
+        [EnableRateLimiting(RateLimits.CourseCopy)]
+        public async Task<IActionResult> CopyConfirmed(int id, [FromServices] ICourseCopyService copies, bool archive = false,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await copies.CopyAsync(id, Viewer, cancellationToken);
+            if (!result.Succeeded)
+            {
+                return CopyRefused(result, id);
+            }
+
+            var message = CourseCopyLabels.Done(result.Value!);
+            if (archive)
+            {
+                // The copy is there already, so a refusal here is only told
+                var archived = await _courses.SetArchivedAsync(id, true, Viewer);
+                if (archived.Succeeded)
+                {
+                    message += " Старият курс е архивиран.";
+                }
+                else
+                {
+                    TempData["ErrorMessage"] = "Старият курс не е архивиран: " + archived.Message;
+                }
+            }
+
+            TempData["SuccessMessage"] = message;
+            return RedirectToAction(nameof(Details), new { id = result.Value!.CourseId });
+        }
+
+        // The teacher sees the course, so the reason (its license, for example) is told on its page
+        private IActionResult CopyRefused(ServiceResult result, int id) =>
+            result.Error == ServiceError.NotFound ? NotFound() : Message(result.Message!, id);
+
         // POST: Courses/Join/5 — a signed-in visitor joins an open or public course
         [HttpPost]
         [ValidateAntiForgeryToken]

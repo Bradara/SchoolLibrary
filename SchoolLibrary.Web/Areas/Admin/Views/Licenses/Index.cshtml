@@ -25,6 +25,7 @@ else
                     <th>Описание</th>
                     <th>Копиране</th>
                     <th>Брой ресурси</th>
+                    <th>Брой курсове</th>
                     <th class="text-end">Операции</th>
                 </tr>
             </thead>
@@ -43,6 +44,7 @@ else
                         <td class="text-muted">@item.License.Description</td>
                         <td>@(item.License.AllowsCopying ? "Да" : "Не")</td>
                         <td>@item.ResourceCount</td>
+                        <td>@item.CourseCount</td>
                         <td class="text-end text-nowrap">
                             <div class="d-inline-flex gap-1">
                                 <a asp-action="Edit" asp-route-id="@item.License.Id" class="btn btn-sm btn-outline-primary"

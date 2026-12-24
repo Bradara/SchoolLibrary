@@ -105,7 +105,8 @@ public class CourseService : ICourseService
             topics,
             preview,
             pending,
-            await OriginAsync(course, viewer));
+            await OriginAsync(course, viewer),
+            !preview && CourseRights.CanCopy(course, role, viewer));
     }
 
     private async Task<CourseOrigin?> OriginAsync(Course course, ResourceViewer viewer)

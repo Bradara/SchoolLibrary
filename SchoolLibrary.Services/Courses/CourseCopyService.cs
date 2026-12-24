@@ -37,7 +37,8 @@ public class CourseCopyService : ICourseCopyService
 
         // Built exactly as the copy is, but no file is written and nothing is added to the database, so what the
         // teacher reads before confirming is what they get
-        var (source, byOther) = allowed.Value!;
+        var (source, role) = allowed.Value!;
+        var byOther = allowed.Value!.ByOther;
         var draft = await BuildAsync(source, byOther, viewer, new CopiedFiles(_storage, onlyCheck: true), cancellationToken);
         var items = draft.Course.Topics.SelectMany(t => t.Items).ToList();
         return ServiceResult<CourseCopyPreview>.Success(new CourseCopyPreview(
@@ -47,7 +48,8 @@ public class CourseCopyService : ICourseCopyService
             items.Count(i => i.Quiz != null),
             items.Count(i => i.ExamAssignment != null),
             items.Count(i => i.Assignment != null),
-            draft.Result(0)));
+            draft.Result(0),
+            CanArchive: source.ArchivedOn == null && CourseRights.CanManage(role)));
     }
 
     public async Task<ServiceResult<CourseCopy>> CopyAsync(
@@ -82,7 +84,11 @@ public class CourseCopyService : ICourseCopyService
 
     // ---------- Who may copy ----------
 
-    private sealed record Source(Course Course, bool ByOther);
+    private sealed record Source(Course Course, CourseViewerRole Role)
+    {
+        // Not a teacher of the course: gets only what everybody sees
+        public bool ByOther => !CourseRights.EditsContent(Role);
+    }
 
     // The course's teachers copy everything; another teacher only a public course whose license allows it
     private async Task<ServiceResult<Source>> LoadAsync(int courseId, ResourceViewer viewer, CancellationToken cancellationToken)
@@ -102,27 +108,17 @@ public class CourseCopyService : ICourseCopyService
             return ServiceResult<Source>.Failure(ServiceError.NotFound, CourseChecks.CourseNotFound);
         }
 
-        // The copy is a new course, and only teachers have courses of their own
-        if (viewer.UserId == null || !viewer.Audience.HasFlag(ResourceAudience.Teachers))
+        if (CourseRights.CanCopy(course!, role, viewer))
         {
-            return ServiceResult<Source>.Failure(ServiceError.Forbidden, "Само учители могат да създават курсове.");
+            // An archived course may be copied: that is how last year's course starts again
+            return ServiceResult<Source>.Success(new Source(course!, role));
         }
 
-        // An archived course may be copied: that is how last year's course starts again
-        if (CourseRights.EditsContent(role))
-        {
-            return ServiceResult<Source>.Success(new Source(course!, ByOther: false));
-        }
-
-        if (course!.Access != CourseAccess.Public || course.IsHiddenByAdmin)
-        {
-            return ServiceResult<Source>.Failure(ServiceError.Forbidden, "Курс на друг учител може да се копира само ако е публичен.");
-        }
-
-        return course.License is { AllowsCopying: true }
-            ? ServiceResult<Source>.Success(new Source(course, ByOther: true))
-            : ServiceResult<Source>.Failure(ServiceError.Forbidden,
-                $"Лицензът на курса ({course.License?.Name ?? "не е посочен"}) не позволява копиране от друг учител.");
+        var refusal = !CourseRights.IsTeacher(viewer) ? "Само учители могат да създават курсове."
+            : course!.Access != CourseAccess.Public || course.IsHiddenByAdmin
+                ? "Курс на друг учител може да се копира само ако е публичен."
+                : $"Лицензът на курса ({course.License?.Name ?? "не е посочен"}) не позволява копиране от друг учител.";
+        return ServiceResult<Source>.Failure(ServiceError.Forbidden, refusal);
     }
 
     // ---------- Building the copy ----------

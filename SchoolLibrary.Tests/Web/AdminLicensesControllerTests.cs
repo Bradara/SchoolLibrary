@@ -24,7 +24,7 @@ public class AdminLicensesControllerTests
     [Fact]
     public async Task Index_ListsTheLicensesWithTheirResourceCounts()
     {
-        var items = new List<LicenseListItem> { new(new License { Name = "А" }, 2), new(new License { Name = "Б" }, 0) };
+        var items = new List<LicenseListItem> { new(new License { Name = "А" }, 2, 1), new(new License { Name = "Б" }, 0, 0) };
         _service.Setup(s => s.GetAllAsync()).ReturnsAsync(items);
 
         var result = await Controller().Index();

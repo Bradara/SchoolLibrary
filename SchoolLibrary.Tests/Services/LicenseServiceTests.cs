@@ -242,8 +242,38 @@ public class LicenseServiceTests
         var result = await new LicenseService(context).DeleteAsync(license.Id);
 
         Assert.Equal(ServiceError.Conflict, result.Error);
-        Assert.Contains("1 ресурса", result.Message);
+        Assert.Contains("използва се от 1 ресурс.", result.Message);
         Assert.Single(context.Licenses);
+    }
+
+    [Theory]
+    [InlineData(0, 1, "използва се от 1 курс.")]
+    [InlineData(2, 3, "използва се от 2 ресурса и 3 курса.")]
+    public async Task DeleteAsync_ALicenseOfACourse_IsAConflict_AndTheListCountsBoth(int resources, int courses, string expected)
+    {
+        using var context = TestDbContextFactory.Create();
+        var license = new License { Name = "MIT" };
+        context.Licenses.Add(license);
+        for (var i = 0; i < resources; i++)
+        {
+            context.Resources.Add(new Resource { Title = "r", Author = "x", Url = "https://e.com/" + i, License = license });
+        }
+
+        for (var i = 0; i < courses; i++)
+        {
+            context.Courses.Add(new Course { Title = "c", License = license });
+        }
+
+        await context.SaveChangesAsync();
+        var service = new LicenseService(context);
+
+        var result = await service.DeleteAsync(license.Id);
+
+        Assert.Equal(ServiceError.Conflict, result.Error);
+        Assert.EndsWith(expected, result.Message);
+        Assert.Single(context.Licenses);
+        var item = Assert.Single(await service.GetAllAsync());
+        Assert.Equal((resources, courses), (item.ResourceCount, item.CourseCount));
     }
 
     [Fact]

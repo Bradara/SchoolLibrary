@@ -1,0 +1,133 @@
+@* Before a course is copied: what the new course will have, what stays behind and why. The counts and the names come
+   from the same code that makes the copy *@
+@model SchoolLibrary.Services.Courses.CourseCopyPreview
+@using SchoolLibrary.ViewModels
+@{
+    ViewData["Title"] = "Копиране на курс";
+    var copy = Model.Copy;
+    var parts = new (int Count, string Icon, string One, string Many)[]
+    {
+        (Model.Topics, "bi-list-ol", "тема", "теми"),
+        (Model.Materials, "bi-journal-text", "материал", "материала"),
+        (Model.Practices, "bi-ui-checks", "упражнение", "упражнения"),
+        (Model.Exams, "bi-clipboard-check", "изпит", "изпита"),
+        (Model.Assignments, "bi-pencil-square", "задание", "задания")
+    };
+}
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@Model.SourceId">@Model.SourceTitle</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Копиране</li>
+    </ol>
+</nav>
+
+<h1 class="h2 mb-3">Копиране на курс</h1>
+
+<p>Ще се създаде нов курс <strong>„@copy.Title“</strong>. Той е ваш и частен, докато не промените достъпа му.</p>
+
+@if (Model.ByOther)
+{
+    <div class="alert alert-info" id="copy-other">
+        <p class="mb-1">Курсът е на друг учител@(Model.AuthorName == null ? "" : $" — {Model.AuthorName}"). Копира се само това, което виждат всички, без изпитите и заданията.</p>
+        <p class="mb-0">На страницата на новия курс ще пише по кой курс е направен. Лицензът му остава @Model.LicenseName — спазвайте условията му, ако споделите курса.</p>
+    </div>
+}
+
+<h2 class="section-title">Какво се копира</h2>
+<ul class="list-unstyled d-flex flex-wrap gap-2" id="copy-parts">
+    @foreach (var part in parts.Where(p => p.Count > 0))
+    {
+        <li class="border rounded px-3 py-2"><i class="bi @part.Icon" aria-hidden="true"></i> @CourseCopyLabels.Count(part.Count, part.One, part.Many)</li>
+    }
+    @if (parts.All(p => p.Count == 0))
+    {
+        <li class="text-body-secondary">Курсът още няма теми. Копират се описанието, предметите и класовете.</li>
+    }
+</ul>
+<ul class="small text-body-secondary">
+    <li>Създаденото в курса се копира и новият курс има свои файлове; материалите от каталога остават връзки.</li>
+    @if (Model.Exams > 0)
+    {
+        <li>Изпитите са затворени, докато не ги отворите.</li>
+    }
+    @if (Model.Assignments > 0)
+    {
+        <li>Заданията са без срок — задайте нов.</li>
+    }
+    @if (!Model.ByOther)
+    {
+        <li>Темите и елементите, които са имали дата на показване, са скрити в новия курс.</li>
+    }
+    @if (copy.BankSection != null)
+    {
+        <li>Въпросите от банката на друг учител се копират във вашата, в нов раздел @(copy.BankSection).</li>
+    }
+</ul>
+
+<h2 class="section-title">Какво не се копира</h2>
+<ul class="mb-3" id="copy-left-out">
+    <li>Участниците, обявленията, решенията на учениците, коментарите и кодът за записване.</li>
+    @if (copy.NotAllowed.Count > 0)
+    {
+        <li>
+            Качени материали, чийто лиценз не позволява копиране:
+            <ul>
+                @foreach (var name in copy.NotAllowed)
+                {
+                    <li>@name</li>
+                }
+            </ul>
+        </li>
+    }
+    @if (copy.MissingFiles.Count > 0)
+    {
+        <li>
+            Файлове, които вече не се намират:
+            <ul>
+                @foreach (var name in copy.MissingFiles)
+                {
+                    <li>@name</li>
+                }
+            </ul>
+        </li>
+    }
+    @if (copy.SkippedDraws.Count > 0)
+    {
+        <li>
+            Случайните въпроси от банката на друг учител. Добавете свои въпроси в:
+            <ul>
+                @foreach (var name in copy.SkippedDraws)
+                {
+                    <li>@name</li>
+                }
+            </ul>
+        </li>
+    }
+    @if (copy.ClassExams > 0)
+    {
+        <li>@CourseCopyLabels.Count(copy.ClassExams, "изпит", "изпита") за клас с код — остават при класа си.</li>
+    }
+    @if (copy.Unavailable > 0)
+    {
+        <li>@CourseCopyLabels.Count(copy.Unavailable, "елемент", "елемента") от каталога, до които вече нямате достъп.</li>
+    }
+</ul>
+
+<form method="post" asp-action="Copy" asp-route-id="@Model.SourceId" data-submit-once>
+    @if (Model.CanArchive)
+    {
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="archive" value="true" id="copy-archive" aria-describedby="copy-archive-hint" />
+            <label class="form-check-label" for="copy-archive">Архивирай стария курс</label>
+            <div class="form-text mt-0" id="copy-archive-hint">За нова учебна година: старият курс остава само за четене, с решенията и дневника.</div>
+        </div>
+    }
+    <button type="submit" class="btn btn-primary"><i class="bi bi-copy" aria-hidden="true"></i> Копирай курса</button>
+    <a asp-action="Details" asp-route-id="@Model.SourceId" class="btn btn-link">Отказ</a>
+</form>
+
+@section Scripts {
+    <script src="~/js/sl-submit-once.js" asp-append-version="true"></script>
+}

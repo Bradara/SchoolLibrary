@@ -36,12 +36,16 @@ namespace SchoolLibrary.Extensions
         /// </summary>
         public const string WorkFiles = "work-files";
 
+        /// <summary>Copying a course (POST): every copy stores the files of the course again.</summary>
+        public const string CourseCopy = "course-copy";
+
         /// <summary>Saving the draft of a work and its live preview: both follow the typing, so there are many.</summary>
         public const string WorkWriting = "work-writing";
 
         public const int SignInPerAddress = 30;
         public const int ExamEntryPerAddress = 120;
         public const int CourseCodesPerUser = 10;
+        public const int CourseCopiesPerUser = 5;
         public const int CodeRunsPerUser = 20;
         public const int CodeRunsPerAddress = 120;
         public const int PostsPerUser = 10;
@@ -64,6 +68,7 @@ namespace SchoolLibrary.Extensions
                 options.AddPolicy(SignIn, ForSignIn);
                 options.AddPolicy(ExamEntry, ForExamEntry);
                 options.AddPolicy(CourseCode, ForCourseCode);
+                options.AddPolicy(CourseCopy, ForCourseCopy);
                 options.AddPolicy(CodeRun, ForCodeRun);
                 options.AddPolicy(Posting, ForPosting);
                 options.AddPolicy(ExternalSearch, ForExternalSearch);
@@ -79,6 +84,9 @@ namespace SchoolLibrary.Extensions
 
         public static RateLimitPartition<string> ForCourseCode(HttpContext context)
             => IsPost(context) ? ByUserOrAddress(context, CourseCodesPerUser) : NoLimit();
+
+        public static RateLimitPartition<string> ForCourseCopy(HttpContext context)
+            => IsPost(context) ? ByUserOrAddress(context, CourseCopiesPerUser) : NoLimit();
 
         public static RateLimitPartition<string> ForCodeRun(HttpContext context)
             => !IsPost(context) ? NoLimit()

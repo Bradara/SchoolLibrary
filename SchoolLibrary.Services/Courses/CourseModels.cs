@@ -55,7 +55,8 @@ public sealed record CourseView(
     IReadOnlyList<CourseTopicView> Topics,
     bool IsPreview = false,
     int PendingCount = 0,
-    CourseOrigin? BasedOn = null)
+    CourseOrigin? BasedOn = null,
+    bool CanCopy = false)
 {
     public bool SeesHidden => CourseRights.SeesHidden(Role);
 

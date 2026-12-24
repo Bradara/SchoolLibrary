@@ -132,6 +132,20 @@ public static class CourseRights
         role == CourseViewerRole.Visitor && course.ArchivedOn == null && course.Access != CourseAccess.Private;
 
     /// <summary>
+    /// Whether the viewer may make a course of their own from this one. Only teachers have courses. The course's
+    /// teachers may always, also from an archived course; another teacher only while the course is public and its
+    /// license (it must be loaded) allows copying.
+    /// </summary>
+    public static bool CanCopy(Course course, CourseViewerRole role, ResourceViewer viewer) =>
+        IsTeacher(viewer)
+        && (EditsContent(role)
+            || (CanSeeCourse(role) && course is { Access: CourseAccess.Public, IsHiddenByAdmin: false, License.AllowsCopying: true }));
+
+    /// <summary>Whether the viewer's account is a teacher's (an administrator may be a teacher too).</summary>
+    public static bool IsTeacher(ResourceViewer viewer) =>
+        viewer.UserId != null && viewer.Audience.HasFlag(ResourceAudience.Teachers);
+
+    /// <summary>
     /// The courses the viewer sees at all, in SQL. Mirrors <see cref="RoleOf"/> + <see cref="CanSeeCourse"/>:
     /// owners and teacher members always, other members and visitors only while the course is not hidden.
     /// </summary>

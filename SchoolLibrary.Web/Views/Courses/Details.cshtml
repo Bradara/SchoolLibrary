@@ -116,6 +116,10 @@
     {
         <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear" aria-hidden="true"></i> Настройки</a>
     }
+    @if (Model.CanCopy)
+    {
+        <a asp-action="Copy" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-copy" aria-hidden="true"></i> Копирай курса</a>
+    }
     @if (Model.CanManage && !Model.IsPreview)
     {
         <form method="post" asp-action="Archive" asp-route-id="@Model.Id" class="d-inline"
