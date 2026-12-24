@@ -102,7 +102,38 @@ namespace SchoolLibrary.Controllers
             return Back(result, id, "Курсът е прехвърлен. Предишният собственик остава учител в курса.");
         }
 
-        private IActionResult Back(ServiceResult result, int id, string success)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddGroup(int id, string? name, [FromServices] ICourseGroupService groups) =>
+            Back(await groups.AddAsync(id, name, Viewer), id, "Групата е създадена. Изберете учениците ѝ от списъка.", "groups");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RenameGroup(int id, int groupId, string? name, [FromServices] ICourseGroupService groups) =>
+            Back(await groups.RenameAsync(groupId, name, Viewer), id, "Името на групата е сменено.", "groups");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteGroup(int id, int groupId, [FromServices] ICourseGroupService groups) =>
+            Back(await groups.DeleteAsync(groupId, Viewer), id, "Групата е изтрита. Учениците ѝ остават в курса.", "groups");
+
+        // groups[user id] = group id, or empty for none
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetGroups(int id, [Bind(Prefix = "groups")] Dictionary<string, int?>? chosen, [FromServices] ICourseGroupService groups)
+        {
+            var result = ModelState.IsValid
+                ? await groups.SetStudentsAsync(id, chosen ?? new(), Viewer)
+                : ServiceResult<int>.Failure(ServiceError.Invalid, "Изберете група от курса.");
+            return Back(result, id, result.Value switch
+            {
+                0 => "Няма промени в групите.",
+                1 => "Групата на 1 ученик е сменена.",
+                var n => $"Групите на {n} ученици са сменени."
+            }, "students");
+        }
+
+        private IActionResult Back(ServiceResult result, int id, string success, string? fragment = null)
         {
             if (result.Error == ServiceError.NotFound && result.Message == CourseService.CourseNotFound)
             {
@@ -115,7 +146,7 @@ namespace SchoolLibrary.Controllers
             }
 
             TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded ? success : result.Message;
-            return RedirectToAction(nameof(Index), new { id });
+            return RedirectToAction(nameof(Index), null, new { id }, fragment);
         }
     }
 }

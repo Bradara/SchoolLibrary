@@ -59,7 +59,7 @@ public class CourseEditorControllersTests
     [Fact]
     public async Task Details_PassesThePreview()
     {
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), true)).ReturnsAsync(View() with { IsPreview = true });
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), new CoursePreview(null))).ReturnsAsync(View() with { IsPreview = true });
 
         var result = await Courses().Details(5, preview: true);
 
@@ -80,7 +80,7 @@ public class CourseEditorControllersTests
         var progress = new Dictionary<int, PracticeProgress> { [3] = new(false, 80, 90, 2) };
         practice.Setup(p => p.GetProgressAsync("s1", It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 3 }))))
             .ReturnsAsync(progress);
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false))
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null))
             .ReturnsAsync(View(role: CourseViewerRole.Student, topics: TopicWithPractice()));
 
         var result = Assert.IsType<ViewResult>(await Courses("s1", Roles.Student).Details(5, practice: practice.Object));
@@ -92,11 +92,11 @@ public class CourseEditorControllersTests
     public async Task Details_AsksNoProgress_ForTheCoursesTeachers_OrAGuest()
     {
         var practice = new Mock<IPracticeService>(MockBehavior.Strict);
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false))
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null))
             .ReturnsAsync(View(topics: TopicWithPractice()));
 
         await Courses().Details(5, practice: practice.Object);
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false))
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null))
             .ReturnsAsync(View(role: CourseViewerRole.Guest, topics: TopicWithPractice()));
         var guest = Assert.IsType<ViewResult>(await Courses(null).Details(5, practice: practice.Object));
 
@@ -180,7 +180,7 @@ public class CourseEditorControllersTests
     [Fact]
     public async Task Delete_Get_OnlyForThoseWhoManage()
     {
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View(role: CourseViewerRole.Teacher) with { CanManage = false });
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View(role: CourseViewerRole.Teacher) with { CanManage = false });
 
         Assert.IsType<ForbidResult>(await Courses().Delete(5));
     }
@@ -188,7 +188,7 @@ public class CourseEditorControllersTests
     [Fact]
     public async Task Delete_Get_ShowsWhatGoesWithTheCourse()
     {
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View());
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View());
         _courses.Setup(c => c.GetOwnContentAsync(5, It.IsAny<ResourceViewer>()))
             .ReturnsAsync(ServiceResult<CourseOwnContent>.Success(new CourseOwnContent(2, 1, false)));
 
@@ -385,7 +385,7 @@ public class CourseEditorControllersTests
     [Fact]
     public async Task Pick_TopicOfAnotherCourse_IsNotFound()
     {
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View());
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View());
 
         Assert.IsType<NotFoundResult>(await Content().Pick(99, 5));
     }
@@ -394,7 +394,7 @@ public class CourseEditorControllersTests
     public async Task Pick_ShowsTheTab()
     {
         var topic = new CourseTopicView(12, 1, "Тема", null, false, new List<CourseItemView>());
-        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(View(5, CourseViewerRole.Owner, topic));
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View(5, CourseViewerRole.Owner, topic));
         _courses.Setup(c => c.GetCandidatesAsync(12, CourseItemSource.Quizzes, "дроби", true, 2, It.IsAny<ResourceViewer>()))
             .ReturnsAsync(ServiceResult<PagedResult<CourseItemCandidate>>.Success(
                 new PagedResult<CourseItemCandidate>(new List<CourseItemCandidate>(), 0, 2, 10)));
@@ -409,11 +409,66 @@ public class CourseEditorControllersTests
         Assert.False(model.RouteValues(CourseItemSource.Lessons).ContainsKey("search"));
     }
 
+    // ---------- Groups ----------
+
+    [Fact]
+    public async Task Details_PreviewsAsAStudentOfAGroup_OnlyInAPreview()
+    {
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), new CoursePreview(3))).ReturnsAsync(View() with { IsPreview = true });
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View());
+
+        Assert.True(Assert.IsType<CourseView>(Assert.IsType<ViewResult>(await Courses().Details(5, true, 3)).Model).IsPreview);
+        Assert.False(Assert.IsType<CourseView>(Assert.IsType<ViewResult>(await Courses().Details(5, false, 3)).Model).IsPreview);
+    }
+
+    [Fact]
+    public async Task TheGroupsOfATopicAndAnItem_AreSaved_AndAWrongValueIsNotForEverybody()
+    {
+        var groups = new Mock<ICourseGroupService>(MockBehavior.Strict);
+        groups.Setup(g => g.SetTopicGroupsAsync(12, new List<int> { 3 }, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        groups.Setup(g => g.SetItemGroupsAsync(7, new List<int>(), It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        var (topic, item, wrong) = (Content(), Content(), Content());
+        wrong.ModelState.AddModelError("groupIds", "x");
+
+        AssertBackTo(await topic.SetTopicGroups(12, 5, new List<int> { 3 }, groups.Object), 5, "topic-12");
+        AssertBackTo(await item.SetItemGroups(7, 5, null, groups.Object), 5, "item-7");
+        AssertBackTo(await wrong.SetItemGroups(7, 5, new List<int>(), groups.Object), 5, "item-7");
+
+        Assert.Equal("Темата е само за избраните групи.", topic.TempDataText("SuccessMessage"));
+        Assert.Equal("Елементът е за всички, които виждат темата.", item.TempDataText("SuccessMessage"));
+        Assert.Equal("Изберете група от курса.", wrong.TempDataText("ErrorMessage"));
+        groups.Verify(g => g.SetItemGroupsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<ResourceViewer>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TheMembersPage_ChangesTheGroups_AndGoesBackToThem()
+    {
+        var groups = new Mock<ICourseGroupService>(MockBehavior.Strict);
+        var chosen = new Dictionary<string, int?> { ["s1"] = 3, ["s2"] = null };
+        groups.Setup(g => g.AddAsync(5, "А", It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult<int>.Success(3));
+        groups.Setup(g => g.RenameAsync(3, "Б", It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Failure(ServiceError.Conflict, "Има такава."));
+        groups.Setup(g => g.DeleteAsync(3, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Failure(ServiceError.Forbidden, "Не."));
+        groups.Setup(g => g.SetStudentsAsync(5, chosen, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult<int>.Success(1));
+        var (add, rename, set, wrong) = (Members(), Members(), Members(), Members());
+        wrong.ModelState.AddModelError("groups", "x");
+
+        Assert.Equal("groups", Assert.IsType<RedirectToActionResult>(await add.AddGroup(5, "А", groups.Object)).Fragment);
+        Assert.IsType<RedirectToActionResult>(await rename.RenameGroup(5, 3, "Б", groups.Object));
+        Assert.IsType<ForbidResult>(await Members().DeleteGroup(5, 3, groups.Object));
+        Assert.Equal("students", Assert.IsType<RedirectToActionResult>(await set.SetGroups(5, chosen, groups.Object)).Fragment);
+        await wrong.SetGroups(5, chosen, groups.Object);
+
+        Assert.Equal("Има такава.", rename.TempDataText("ErrorMessage"));
+        Assert.Equal("Групата на 1 ученик е сменена.", set.TempDataText("SuccessMessage"));
+        Assert.Equal("Изберете група от курса.", wrong.TempDataText("ErrorMessage"));
+        groups.Verify(g => g.SetStudentsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyDictionary<string, int?>>(), It.IsAny<ResourceViewer>()), Times.Once);
+    }
+
     // ---------- Members ----------
 
     private static CourseMembersView MembersView(bool manageStudents = true, bool manageTeachers = true, bool transfer = false, string? code = null) =>
         new(5, "Курс", CourseViewerRole.Owner, "t1", "Учител", code, false, false, manageStudents, manageTeachers, transfer,
-            new List<CourseMemberView>(), new List<CourseMemberView>(), new List<CourseMemberView>());
+            new List<CourseMemberView>(), new List<CourseMemberView>(), new List<CourseMemberView>(), new List<CourseGroupView>());
 
     [Fact]
     public async Task Members_SearchesOnlyWithText()

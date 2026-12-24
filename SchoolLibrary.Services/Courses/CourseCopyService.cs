@@ -49,7 +49,7 @@ public class CourseCopyService : ICourseCopyService
             items.Count(i => i.ExamAssignment != null),
             items.Count(i => i.Assignment != null),
             draft.Result(0),
-            CanArchive: source.ArchivedOn == null && CourseRights.CanManage(role)));
+            CanArchive: source.ArchivedOn == null && CourseRights.CanManage(role), Groups: draft.Course.Groups.Count));
     }
 
     public async Task<ServiceResult<CourseCopy>> CopyAsync(

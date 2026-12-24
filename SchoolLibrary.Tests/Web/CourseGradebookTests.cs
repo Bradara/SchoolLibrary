@@ -62,6 +62,53 @@ public class CourseGradebookTests
         Assert.Equal([2, 1, 1], new[] { model.CountOf(null), model.CountOf(GradebookColumnKind.Exam), model.CountOf(GradebookColumnKind.Assignment) });
     }
 
+    private static CourseGradebook GroupBook()
+    {
+        var (a, b) = (new CourseGroupView(1, "А", 1), new CourseGroupView(2, "Б", 1));
+        var none = new GradebookCell(GradebookState.NotForStudent);
+        return new(new Course { Id = 5, Title = "Курс" }, [Exam, Homework],
+        [
+            new GradebookRow("a", "Ана", true, [Graded(9, 6), Graded(5, 4)], 5, a),
+            new GradebookRow("b", "Борис", true, [none, Graded(3, 3)], 3, b),
+            new GradebookRow("c", "Вяра", true, [none, new GradebookCell(GradebookState.Waiting, 4)], null)
+        ], [a, b]);
+    }
+
+    [Theory]
+    [InlineData(null, null, "a b c", 2, null)]
+    [InlineData(1, 1, "a", 2, 4.0)]
+    [InlineData(2, 2, "b", 1, 3.0)]
+    [InlineData(CourseGradebook.NoGroup, 0, "c", 1, null)]
+    [InlineData(99, null, "a b c", 2, null)]
+    public async Task Index_ShowsOneGroup_WithoutWhatIsNotForIt(int? group, int? expected, string rows, int columns, double? average)
+    {
+        var view = Assert.IsType<ViewResult>(await Controller(ServiceResult<CourseGradebook>.Success(GroupBook())).Index(5, null, group));
+
+        var model = Assert.IsType<GradebookPageViewModel>(view.Model);
+        Assert.Equal((expected, rows, columns), (model.Group, string.Join(' ', model.Shown.Rows.Select(r => r.UserId)), model.Shown.Columns.Count));
+        Assert.Equal(columns, model.CountOf(null));
+        if (expected != null)
+        {
+            Assert.Equal((decimal?)average, model.Shown.Columns[^1].Average);
+            Assert.Equal(expected == 0 ? 1 : 0, model.Shown.Columns[^1].Waiting);
+        }
+    }
+
+    [Fact]
+    public void ACourseWithoutGroups_HasNoGroupToChoose() => Assert.Null(Book().KnownGroup(CourseGradebook.NoGroup));
+
+    [Fact]
+    public async Task Export_IsOfTheChosenGroup()
+    {
+        var file = Assert.IsType<FileContentResult>(
+            await Controller(ServiceResult<CourseGradebook>.Success(GroupBook())).Export(5, GradebookColumnKind.Exam, 1));
+
+        var text = System.Text.Encoding.UTF8.GetString(file.FileContents);
+        Assert.StartsWith("Изпити - Курс - група А - ", file.FileDownloadName);
+        Assert.Contains("Ана;А;", text);
+        Assert.DoesNotContain("Борис", text);
+    }
+
     [Fact]
     public async Task Export_IsNotFoundOrForbidden_AsTheServiceSays()
     {

@@ -31,7 +31,10 @@ public enum GradebookState
     Graded,
 
     /// <summary>Nothing handed in by the deadline, or before the exam was closed. Does not count as a 2.</summary>
-    Missing
+    Missing,
+
+    /// <summary>Only for groups the student is not in, and nothing was handed in.</summary>
+    NotForStudent
 }
 
 /// <summary>An exam or assignment of the course.</summary>
@@ -43,6 +46,7 @@ public enum GradebookState
 /// <param name="ResultsReleased">Whether the students see their points (always for assignments).</param>
 /// <param name="Average">The average mark of the current students, or null without marks.</param>
 /// <param name="Waiting">How many works wait for the teacher.</param>
+/// <param name="Groups">The names of the only groups it is for; null when it is for everybody.</param>
 public sealed record GradebookColumn(
     GradebookColumnKind Kind,
     int Id,
@@ -54,7 +58,8 @@ public sealed record GradebookColumn(
     bool ResultsReleased,
     decimal? Average,
     int Waiting,
-    DateTime? ShownFrom = null);
+    DateTime? ShownFrom = null,
+    IReadOnlyList<string>? Groups = null);
 
 /// <summary>One student and one column.</summary>
 /// <param name="WorkId">The attempt or the submission shown; null when there is none.</param>
@@ -67,8 +72,9 @@ public sealed record GradebookCell(
 /// <summary>One student; the cells are in the order of the columns.</summary>
 /// <param name="IsMember">False for a student who handed in work and left the course.</param>
 /// <param name="Average">The average of the marks, or null without marks.</param>
+/// <param name="Group">The group of a current student, or null.</param>
 public sealed record GradebookRow(
-    string UserId, string StudentName, bool IsMember, IReadOnlyList<GradebookCell> Cells, decimal? Average)
+    string UserId, string StudentName, bool IsMember, IReadOnlyList<GradebookCell> Cells, decimal? Average, CourseGroupView? Group = null)
 {
     /// <summary>The average of the marks among the cells, with two decimals; null when there is no mark.</summary>
     public static decimal? AverageOf(IEnumerable<GradebookCell> cells)
@@ -79,21 +85,64 @@ public sealed record GradebookRow(
 }
 
 /// <summary>The marks and points of a course: current students by name, then those who left.</summary>
-public sealed record CourseGradebook(Course Course, IReadOnlyList<GradebookColumn> Columns, IReadOnlyList<GradebookRow> Rows)
+/// <param name="Groups">The groups of the course, by name.</param>
+/// <param name="ShownGroup">Set when only one group is left: "група А" or "без група".</param>
+public sealed record CourseGradebook(
+    Course Course, IReadOnlyList<GradebookColumn> Columns, IReadOnlyList<GradebookRow> Rows,
+    IReadOnlyList<CourseGroupView>? Groups = null, string? ShownGroup = null)
 {
-    /// <summary>Only the exams or only the assignments; each student's average is of what is left. Null keeps everything.</summary>
-    public CourseGradebook Only(GradebookColumnKind? kind)
+    /// <summary>Stands for the students in no group where a group id is expected.</summary>
+    public const int NoGroup = 0;
+
+    public IReadOnlyList<CourseGroupView> Groups { get; init; } = Groups ?? [];
+
+    /// <summary>The columns with the average of the current students and the number of works that wait.</summary>
+    public static IReadOnlyList<GradebookColumn> Summed(IReadOnlyList<GradebookColumn> columns, IReadOnlyList<GradebookRow> rows) =>
+        columns.Select((column, index) => column with
+        {
+            Average = GradebookRow.AverageOf(rows.Where(r => r.IsMember).Select(r => r.Cells[index])),
+            Waiting = rows.Count(r => r.Cells[index].State == GradebookState.Waiting)
+        }).ToList();
+
+    /// <summary>The value when it is a group of the course (or <see cref="NoGroup"/> in a course with groups); otherwise null.</summary>
+    public int? KnownGroup(int? group) =>
+        Groups is { Count: > 0 } && (group == NoGroup || Groups.FirstOrDefault(g => g.Id == group) != null) ? group : null;
+
+    /// <summary>
+    /// Only the current students of a group, or of none (<see cref="NoGroup"/>), without the columns that are for none of
+    /// them. Null keeps everything.
+    /// </summary>
+    public CourseGradebook ForGroup(int? group)
     {
-        if (kind == null)
+        if (KnownGroup(group) is not { } known)
         {
             return this;
         }
 
-        var kept = Enumerable.Range(0, Columns.Count).Where(i => Columns[i].Kind == kind).ToList();
-        return new CourseGradebook(Course, kept.Select(i => Columns[i]).ToList(), Rows.Select(row =>
+        var rows = Rows.Where(r => r.IsMember && (r.Group?.Id ?? NoGroup) == known).ToList();
+        var name = Groups.FirstOrDefault(g => g.Id == known)?.Name;
+        return (this with
         {
-            var cells = kept.Select(i => row.Cells[i]).ToList();
-            return row with { Cells = cells, Average = GradebookRow.AverageOf(cells) };
-        }).ToList());
+            Columns = Summed(Columns, rows),
+            Rows = rows,
+            ShownGroup = name == null ? "без група" : "група " + name
+        }).Keep(i => rows.Count == 0 || rows.Any(r => r.Cells[i].State != GradebookState.NotForStudent));
+    }
+
+    /// <summary>Only the exams or only the assignments; each student's average is of what is left. Null keeps everything.</summary>
+    public CourseGradebook Only(GradebookColumnKind? kind) => kind == null ? this : Keep(i => Columns[i].Kind == kind);
+
+    private CourseGradebook Keep(Func<int, bool> keep)
+    {
+        var kept = Enumerable.Range(0, Columns.Count).Where(keep).ToList();
+        return this with
+        {
+            Columns = kept.Select(i => Columns[i]).ToList(),
+            Rows = Rows.Select(row =>
+            {
+                var cells = kept.Select(i => row.Cells[i]).ToList();
+                return row with { Cells = cells, Average = GradebookRow.AverageOf(cells) };
+            }).ToList()
+        };
     }
 }

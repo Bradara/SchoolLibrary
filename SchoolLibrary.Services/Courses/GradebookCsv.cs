@@ -16,7 +16,8 @@ public static class GradebookCsv
     public const string ContentType = "text/csv; charset=utf-8";
 
     // Together with the date the name stays under the 255 bytes a file system allows for Cyrillic text
-    private const int MaxTitleLength = 80;
+    private const int MaxTitleLength = 60;
+    private const int MaxGroupLength = 30;
 
     private static readonly CsvConfiguration Format = new(CultureInfo.InvariantCulture)
     {
@@ -36,7 +37,8 @@ public static class GradebookCsv
             _ => "Дневник"
         };
         var title = FileNames.Clean(book.Course.Title, MaxTitleLength);
-        return $"{what} - {(title.Length == 0 ? "курс" : title)} - {date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv";
+        var group = book.ShownGroup == null ? null : " - " + FileNames.Clean(book.ShownGroup, MaxGroupLength);
+        return $"{what} - {(title.Length == 0 ? "курс" : title)}{group} - {date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv";
     }
 
     /// <summary>One line for each student. A column with marks takes two: the mark (or the state) and the points.</summary>
@@ -50,6 +52,7 @@ public static class GradebookCsv
         using (var csv = new CsvWriter(text, Format))
         {
             csv.WriteField("Ученик");
+            WriteGroup("Група");
             for (var i = 0; i < book.Columns.Count; i++)
             {
                 var column = book.Columns[i];
@@ -69,6 +72,7 @@ public static class GradebookCsv
             {
                 var row = book.Rows[r];
                 csv.WriteField(row.StudentName);
+                WriteGroup(row.Group?.Name);
                 for (var i = 0; i < book.Columns.Count; i++)
                 {
                     WriteCell(csv, book.Columns[i], row.Cells[i], maxima[i]);
@@ -77,6 +81,14 @@ public static class GradebookCsv
                 csv.WriteField(row.Average is { } average ? GradebookText.Average(average) : null);
                 WriteNote(notes[r]);
                 csv.NextRecord();
+            }
+
+            void WriteGroup(string? group)
+            {
+                if (book.Groups is { Count: > 0 })
+                {
+                    csv.WriteField(group);
+                }
             }
 
             void WriteNote(string note)

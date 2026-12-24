@@ -9,7 +9,8 @@ public record CourseMemberView(
     string? Email,
     CourseRole Role,
     CourseMemberStatus Status,
-    DateTime JoinedOn);
+    DateTime JoinedOn,
+    int? GroupId = null);
 
 /// <summary>The members of a course with what the viewer may do with them.</summary>
 public record CourseMembersView(
@@ -26,7 +27,8 @@ public record CourseMembersView(
     bool CanTransfer,
     IReadOnlyList<CourseMemberView> Teachers,
     IReadOnlyList<CourseMemberView> Students,
-    IReadOnlyList<CourseMemberView> Pending);
+    IReadOnlyList<CourseMemberView> Pending,
+    IReadOnlyList<CourseGroupView> Groups);
 
 /// <summary>A user who can be added to a course, found by name or e-mail.</summary>
 public record CourseCandidate(string UserId, string FullName, string? Email, bool IsTeacher);

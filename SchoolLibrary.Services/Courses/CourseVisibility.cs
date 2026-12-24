@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
@@ -61,6 +62,32 @@ public static class CourseVisibility
     /// <summary>Whether the item is shown now to everybody or to some group; it comes with its topic.</summary>
     public static bool IsPublished(CourseItem item) =>
         !item.IsHidden && Upcoming(item.VisibleFrom) == null && IsPublished(item.Topic);
+
+    /// <summary>
+    /// The groups an item is for, of those its topic is for; null when it is for everybody, and none when the two have no
+    /// group in common: then no student sees it. The item comes with its topic.
+    /// </summary>
+    public static IReadOnlyList<CourseGroup>? GroupsOf(CourseItem item) =>
+        item.Groups.Count == 0 ? item.Topic.Groups.Count == 0 ? null : ByName(item.Topic.Groups)
+        : ByName(item.Groups.Where(g => IsFor(item.Topic.Groups, g.Id)));
+
+    /// <summary>
+    /// The groups that something in several places of a course is for; null when it is for everybody. The places the
+    /// students do not see yet matter only when they see none of them.
+    /// </summary>
+    public static IReadOnlyList<CourseGroup>? GroupsOf(IReadOnlyCollection<CourseItem> places)
+    {
+        var published = places.Where(IsPublished).ToList();
+        var groups = (published.Count > 0 ? published : places).Select(GroupsOf).ToList();
+        return groups.Count == 0 || groups.Contains(null) ? null : ByName(groups.SelectMany(g => g!).DistinctBy(g => g.Id));
+    }
+
+    /// <summary>Whether a student of the group (null: of none) is among those that <c>GroupsOf</c> gave.</summary>
+    public static bool Includes(IReadOnlyList<CourseGroup>? groups, int? groupId) =>
+        groups == null || groups.Any(g => g.Id == groupId);
+
+    private static List<CourseGroup> ByName(IEnumerable<CourseGroup> groups) =>
+        groups.OrderBy(g => g.Name, StringComparer.Create(new CultureInfo("bg-BG"), true)).ToList();
 
     private static bool IsFor(ICollection<CourseGroup> groups, int? groupId) =>
         groups.Count == 0 || groups.Any(g => g.Id == groupId);

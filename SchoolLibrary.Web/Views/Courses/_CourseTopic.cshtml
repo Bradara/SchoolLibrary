@@ -25,6 +25,10 @@
                 {
                     <small class="fs-6"><partial name="_ShownFromBadge" model="topicFrom" /></small>
                 }
+                @if (topic.Groups.Count > 0)
+                {
+                    <small class="fs-6"><partial name="_GroupsBadge" model="topic.Groups" /></small>
+                }
             </h2>
             @if (edits)
             {
@@ -46,7 +50,7 @@
                                 data-sl-tip="@(topic.IsHidden ? "Покажи на учениците" : "Скрий от учениците")" data-sl-placement="top"><i class="bi @(topic.IsHidden ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i></button>
                     </form>
                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#topic-edit-@topic.Id"
-                            aria-expanded="false" aria-controls="topic-edit-@topic.Id" aria-label="Редактирай темата" data-sl-tip="Име, описание, показване" data-sl-placement="top"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                            aria-expanded="false" aria-controls="topic-edit-@topic.Id" aria-label="Редактирай темата" data-sl-tip="Име, описание, показване@(course.Groups.Count > 0 ? ", групи" : null)" data-sl-placement="top"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                     @if (!topic.IsAnnouncements)
                     {
                     <form method="post" asp-controller="CourseContent" asp-action="DeleteTopic" class="d-inline"
@@ -68,6 +72,7 @@
         {
             <div class="collapse border rounded p-2 mb-2" id="topic-edit-@topic.Id">
             <partial name="_VisibleFromForm" model="VisibleFromModel.For(course, topic)" />
+            <partial name="_GroupsForm" model="CourseGroupsModel.For(course, topic)" />
             <form method="post" asp-controller="CourseContent" asp-action="UpdateTopic">
                 <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" />
                 <label class="form-label small mb-1" for="topic-title-input-@topic.Id">Име на темата</label>
@@ -155,6 +160,14 @@
                                 {
                                     <partial name="_ShownFromBadge" model="itemFrom" />
                                 }
+                                @if (item.Groups.Count > 0)
+                                {
+                                    <partial name="_GroupsBadge" model="item.Groups" />
+                                }
+                                @if (item.IsForNobody)
+                                {
+                                    <span class="badge text-bg-warning fw-normal text-wrap text-start">темата е за други групи — никой ученик не го вижда</span>
+                                }
                                 @if (course.SeesHidden && item.NotForStudents)
                                 {
                                     <span class="badge text-bg-warning fw-normal">учениците не го виждат</span>
@@ -210,6 +223,7 @@
                                     <button type="submit" class="btn btn-sm btn-primary">Запази</button>
                                 </form>
                                 <partial name="_VisibleFromForm" model="VisibleFromModel.For(course, item)" />
+                                <partial name="_GroupsForm" model="CourseGroupsModel.For(course, topic, item)" />
                                 @if (course.Topics.Count > 1)
                                 {
                                     <form method="post" asp-controller="CourseContent" asp-action="MoveItemToTopic" class="d-flex flex-wrap gap-2 align-items-end">

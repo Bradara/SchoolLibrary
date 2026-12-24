@@ -125,6 +125,31 @@ public class CourseGradebookServiceTests
     }
 
     [Fact]
+    public async Task WorkForAGroup_IsMissingOnlyForItsStudents_AndHandedInWorkStays()
+    {
+        var (first, second) = (new CourseGroup { CourseId = _course.Id, Name = "А" }, new CourseGroup { CourseId = _course.Id, Name = "Б" });
+        _context.AddRange(first, second);
+        _course.Members.Single(m => m.UserId == "a").Group = first;
+        var past = DateTime.UtcNow.AddDays(-1);
+        var (forA, forB, all) = (Homework("За А", due: past), Homework("За Б", due: past), Homework("За всички", due: past));
+        Place(_topic, 1, assignment: forA);
+        Place(_topic, 2, assignment: forB);
+        Place(_topic, 3, assignment: all);
+        _topic.Items.Single(i => i.AssignmentId == forA.Id).Groups.Add(first);
+        _topic.Items.Single(i => i.AssignmentId == forB.Id).Groups.Add(second);
+        _context.SaveChanges();
+        Work(forB, "a", SubmissionStatus.Graded, 10);
+
+        var book = await GetAsync();
+
+        Assert.Equal([GradebookState.Missing, GradebookState.Graded, GradebookState.Missing], RowOf(book, "a").Cells.Select(c => c.State));
+        Assert.Equal([GradebookState.NotForStudent, GradebookState.NotForStudent, GradebookState.Missing], RowOf(book, "v").Cells.Select(c => c.State));
+        Assert.Equal(["А", "Б", null], book.Columns.Select(c => c.Groups?.Single()));
+        Assert.Equal(("А", null), (RowOf(book, "a").Group?.Name, RowOf(book, "v").Group?.Name));
+        Assert.Equal([("А", 1), ("Б", 0)], book.Groups.Select(g => (g.Name, g.Students)));
+    }
+
+    [Fact]
     public async Task ColumnsAreInTheOrderOfTheCourse_WithTheUnplacedLast()
     {
         var unplaced = Exam("Извън темите");

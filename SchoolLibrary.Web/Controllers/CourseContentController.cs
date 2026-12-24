@@ -153,6 +153,21 @@ namespace SchoolLibrary.Controllers
         public async Task<IActionResult> RemoveItem(int id, int courseId) =>
             Back(await _courses.RemoveItemAsync(id, Viewer), courseId, null, "Елементът е премахнат от темата.");
 
+        // No ticked group: for everybody. A value that is not a number is refused, not taken as "for everybody"
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetTopicGroups(int id, int courseId, List<int>? groupIds, [FromServices] ICourseGroupService groups) =>
+            Back(ModelState.IsValid ? await groups.SetTopicGroupsAsync(id, groupIds ?? new(), Viewer) : WrongGroup, courseId, $"topic-{id}",
+                groupIds is { Count: > 0 } ? "Темата е само за избраните групи." : "Темата е за всички.");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetItemGroups(int id, int courseId, List<int>? groupIds, [FromServices] ICourseGroupService groups) =>
+            Back(ModelState.IsValid ? await groups.SetItemGroupsAsync(id, groupIds ?? new(), Viewer) : WrongGroup, courseId, $"item-{id}",
+                groupIds is { Count: > 0 } ? "Елементът е само за избраните групи." : "Елементът е за всички, които виждат темата.");
+
+        private static ServiceResult WrongGroup => ServiceResult.Failure(ServiceError.Invalid, "Изберете група от курса.");
+
         private static ServiceResult NoTime => ServiceResult.Failure(ServiceError.Invalid, "Изберете дата и час.");
 
         private static string ShownFromMessage(string what, DateTime from) =>

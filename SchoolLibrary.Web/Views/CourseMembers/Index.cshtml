@@ -99,7 +99,7 @@
             </div>
         </section>
 
-        <section class="card mb-3" aria-labelledby="students-heading">
+        <section class="card mb-3" id="students" aria-labelledby="students-heading">
             <div class="card-body">
                 <h2 class="h6" id="students-heading">Ученици (@m.Students.Count)</h2>
                 @if (m.Students.Count == 0)
@@ -111,9 +111,25 @@
                     <ol class="mb-0 ps-3">
                         @foreach (var s in m.Students)
                         {
+                            var ownGroup = m.Groups.FirstOrDefault(g => g.Id == s.GroupId);
                             <li class="py-1">
                                 <div class="d-flex flex-wrap align-items-center gap-2">
                                     <span class="me-auto">@s.FullName <span class="small text-body-secondary">@s.Email</span></span>
+                                    <span class="d-flex align-items-center gap-2 mw-100">
+                                    @if (m.CanManageStudents && m.Groups.Count > 0)
+                                    {
+                                        <select class="form-select form-select-sm w-auto mw-100" name="groups[@s.UserId]" form="student-groups" aria-label="Група на @s.FullName">
+                                            <option value="">без група</option>
+                                            @foreach (var g in m.Groups)
+                                            {
+                                                <option value="@g.Id" selected="@(g.Id == s.GroupId)">@g.Name</option>
+                                            }
+                                        </select>
+                                    }
+                                    else if (ownGroup != null)
+                                    {
+                                        <span class="badge text-bg-light border fw-normal">@ownGroup.Name</span>
+                                    }
                                     @if (m.CanManageStudents)
                                     {
                                         <form method="post" asp-action="Remove" asp-route-id="@m.CourseId" class="d-inline" data-confirm="Да се махне ли @s.FullName от курса?">
@@ -121,10 +137,17 @@
                                             <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Махни @s.FullName"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                         </form>
                                     }
+                                    </span>
                                 </div>
                             </li>
                         }
                     </ol>
+                    @if (m.CanManageStudents && m.Groups.Count > 0)
+                    {
+                        <form method="post" asp-action="SetGroups" asp-route-id="@m.CourseId" id="student-groups" class="mt-2">
+                            <button type="submit" class="btn btn-sm btn-primary">Запази групите</button>
+                        </form>
+                    }
                 }
             </div>
         </section>
@@ -165,6 +188,53 @@
                         <p class="small mb-1">@(m.RequireApproval ? "Записаните с код чакат вашето одобрение." : "Записаните с код влизат веднага.")</p>
                         <button type="submit" class="btn btn-sm btn-outline-secondary">@(m.RequireApproval ? "Пускай ги веднага" : "Искай одобрение")</button>
                     </form>
+                </div>
+            </section>
+        }
+
+        @if (m.CanManageStudents || m.Groups.Count > 0)
+        {
+            <section class="card mb-3" id="groups" aria-labelledby="groups-heading">
+                <div class="card-body">
+                    <h2 class="h6" id="groups-heading"><i class="bi bi-diagram-3" aria-hidden="true"></i> Групи@(m.Groups.Count > 0 ? $" ({m.Groups.Count})" : null)</h2>
+                    <p class="small text-body-secondary">Тема или елемент от курса може да е само за избрани групи. Ученикът е най-много в една.</p>
+                    @if (m.Groups.Count > 0)
+                    {
+                        <ul class="list-unstyled mb-2">
+                            @foreach (var g in m.Groups)
+                            {
+                                <li class="d-flex flex-wrap align-items-center gap-2 py-1">
+                                    @if (m.CanManageStudents)
+                                    {
+                                        <form method="post" asp-action="RenameGroup" asp-route-id="@m.CourseId" class="input-group input-group-sm flex-grow-1 w-auto">
+                                            <input type="hidden" name="groupId" value="@g.Id" />
+                                            <input class="form-control" name="name" value="@g.Name" maxlength="100" required aria-label="Име на група @g.Name" />
+                                            <button type="submit" class="btn btn-outline-secondary" aria-label="Запази името на група @g.Name" title="Запази името"><i class="bi bi-check-lg" aria-hidden="true"></i></button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="me-auto">@g.Name</span>
+                                    }
+                                    <span class="small text-body-secondary">@(g.Students == 1 ? "1 ученик" : $"{g.Students} ученици")</span>
+                                    @if (m.CanManageStudents)
+                                    {
+                                        <form method="post" asp-action="DeleteGroup" asp-route-id="@m.CourseId" class="d-inline" data-confirm="Да се изтрие ли група „@g.Name“? Учениците ѝ остават в курса.">
+                                            <input type="hidden" name="groupId" value="@g.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Изтрий група @g.Name"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                        </form>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (m.CanManageStudents)
+                    {
+                        <form method="post" asp-action="AddGroup" asp-route-id="@m.CourseId" class="input-group input-group-sm">
+                            <input class="form-control" name="name" maxlength="100" required placeholder="напр. Първа група" aria-label="Име на нова група" />
+                            <button type="submit" class="btn btn-primary">Добави група</button>
+                        </form>
+                    }
                 </div>
             </section>
         }

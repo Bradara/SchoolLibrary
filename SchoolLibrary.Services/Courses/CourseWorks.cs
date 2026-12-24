@@ -6,8 +6,12 @@ using SchoolLibrary.Services.Quizzes;
 
 namespace SchoolLibrary.Services.Courses;
 
-/// <summary>An exam or assignment of a course, with what decides a cell; <paramref name="Assignment"/> is null for an exam.</summary>
-internal sealed record CoursePlace(GradebookColumn Column, bool IsOpen, decimal MaxPoints, Assignment? Assignment);
+/// <summary>
+/// An exam or assignment of a course, with what decides a cell; <paramref name="Assignment"/> is null for an exam,
+/// <paramref name="Groups"/> when it is for everybody.
+/// </summary>
+internal sealed record CoursePlace(
+    GradebookColumn Column, bool IsOpen, decimal MaxPoints, Assignment? Assignment, IReadOnlyList<CourseGroup>? Groups);
 
 /// <summary>
 /// The work one student handed in (or an exam being taken). <paramref name="MaxPoints"/> is only for an exam attempt:
@@ -75,19 +79,23 @@ internal static class CourseWorks
         var places = exams.Select(e =>
             {
                 var at = items.Where(i => i.ExamAssignmentId == e.Id).ToList();
+                var groups = CourseVisibility.GroupsOf(at);
                 return (Index: at.Count == 0 ? int.MaxValue : items.IndexOf(at[0]), Place: new CoursePlace(
                     new GradebookColumn(GradebookColumnKind.Exam, e.Id, e.Quiz.Title, at.FirstOrDefault()?.Topic.Title,
-                        !at.Any(CourseVisibility.IsPublished), ExamGrading.For(e), null, e.ResultsReleased, null, 0, ShownFrom(at)), e.IsOpen, 0, null));
+                        !at.Any(CourseVisibility.IsPublished), ExamGrading.For(e), null, e.ResultsReleased, null, 0, ShownFrom(at), Names(groups)), e.IsOpen, 0, null, groups));
             })
             .Concat(assignments.Select(a =>
             {
                 var at = items.Where(i => i.AssignmentId == a.Id).ToList();
+                var groups = CourseVisibility.GroupsOf(at);
                 return (Index: at.Count == 0 ? int.MaxValue : items.IndexOf(at[0]), Place: new CoursePlace(
                     new GradebookColumn(GradebookColumnKind.Assignment, a.Id, a.Title, at.FirstOrDefault()?.Topic.Title,
-                        !at.Any(CourseVisibility.IsPublished), ExamGrading.ForAssignment(a), a.DueOn, true, null, 0, ShownFrom(at)), a.IsOpen, a.MaxPoints, a));
+                        !at.Any(CourseVisibility.IsPublished), ExamGrading.ForAssignment(a), a.DueOn, true, null, 0, ShownFrom(at), Names(groups)), a.IsOpen, a.MaxPoints, a, groups));
             }));
         return places.OrderBy(p => p.Index).ThenBy(p => p.Place.Column.Kind).ThenBy(p => p.Place.Column.Id).Select(p => p.Place).ToList();
     }
+
+    private static List<string>? Names(IReadOnlyList<CourseGroup>? groups) => groups?.Select(g => g.Name).ToList();
 
     // The first time one of its places in the course is shown; null when one is shown already
     private static DateTime? ShownFrom(IReadOnlyCollection<CourseItem> items) =>

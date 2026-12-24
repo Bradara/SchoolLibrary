@@ -17,6 +17,7 @@ public static class GradebookText
         GradebookState.Checking => "програмите се проверяват",
         GradebookState.Returned => "върнато",
         GradebookState.Missing => "липсва",
+        GradebookState.NotForStudent => "—",
         _ => null
     };
 }

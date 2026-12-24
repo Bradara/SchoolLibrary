@@ -534,6 +534,25 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
     public bool IsLast => Index == Course.Topics.Count - 1;
 }
 
+/// <summary>The form that chooses the groups of students a topic or an item is for.</summary>
+/// <param name="OfTopic">For an item: the groups its topic is for; empty when it is for everybody.</param>
+public record CourseGroupsModel(bool IsTopic, int CourseId, int Id, IReadOnlyList<CourseGroupView> All,
+    IReadOnlyList<CourseGroupView> Chosen, IReadOnlyList<CourseGroupView> OfTopic)
+{
+    public static CourseGroupsModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, course.Groups, topic.Groups, []);
+
+    public static CourseGroupsModel For(CourseView course, CourseTopicView topic, CourseItemView item) =>
+        new(false, course.Id, item.Id, course.Groups, item.Groups, topic.Groups);
+
+    public string Action => IsTopic ? "SetTopicGroups" : "SetItemGroups";
+
+    public string InputId => (IsTopic ? "topic-groups-" : "item-groups-") + Id.ToString(CultureInfo.InvariantCulture);
+
+    public string OfTopicNames => string.Join(", ", OfTopic.Select(g => g.Name));
+
+    public bool Has(CourseGroupView group) => Chosen.Any(g => g.Id == group.Id);
+}
+
 /// <summary>The form that chooses from when the students see a topic or an item.</summary>
 public record VisibleFromModel(bool IsTopic, int CourseId, int Id, bool IsHidden, DateTime? ShownFrom)
 {

@@ -6,7 +6,11 @@
 @{
     var cell = Model.Cell;
 }
-@if (cell.WorkId == null)
+@if (cell.State == GradebookState.NotForStudent)
+{
+    <span class="text-body-secondary" title="Не е за групата на ученика">—<span class="visually-hidden"> не е за групата на ученика</span></span>
+}
+else if (cell.WorkId == null)
 {
     if (GradebookText.State(cell.State) is { } text)
     {
@@ -14,7 +18,7 @@
     }
     else
     {
-        <span class="text-body-secondary" title="Не е започнал">—</span>
+        <span class="small text-body-secondary">не е започнал</span>
     }
 }
 else

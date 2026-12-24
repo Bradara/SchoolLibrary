@@ -31,8 +31,21 @@
 @if (Model.IsPreview)
 {
     <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
-        <span class="me-auto"><i class="bi bi-eye" aria-hidden="true"></i> Така курса го вижда записан ученик: без скритите теми и елементи и без материалите, които не са за ученици.</span>
+        <span class="me-auto"><i class="bi bi-eye" aria-hidden="true"></i> Така курса го вижда записан ученик@(Model.PreviewGroup != null ? $" от група „{Model.PreviewGroup.Name}“" : Model.Groups.Count > 0 ? " без група" : null): без скритите теми и елементи и без материалите, които не са за ученици.</span>
         <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm btn-primary">Обратно към редакцията</a>
+        @if (Model.Groups.Count > 0)
+        {
+            <nav class="chip-row w-100" aria-label="Преглед като ученик от група">
+                <a class="chip @(Model.PreviewGroup == null ? "active" : null)" aria-current="@(Model.PreviewGroup == null ? "page" : null)"
+                   asp-action="Details" asp-route-id="@Model.Id" asp-route-preview="true">Без група</a>
+                @foreach (var g in Model.Groups)
+                {
+                    var current = g.Id == Model.PreviewGroup?.Id;
+                    <a class="chip @(current ? "active" : null)" aria-current="@(current ? "page" : null)"
+                       asp-action="Details" asp-route-id="@Model.Id" asp-route-preview="true" asp-route-group="@g.Id">@g.Name</a>
+                }
+            </nav>
+        }
     </div>
 }
 

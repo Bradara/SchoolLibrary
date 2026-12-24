@@ -137,8 +137,10 @@ public class ReviewService : IReviewService
     {
         var students = await _context.CourseMembers.AsNoTracking()
             .Where(m => m.CourseId == assignment.CourseId && m.Role == CourseRole.Student && m.Status == CourseMemberStatus.Active)
-            .Select(m => new { m.UserId, m.User.FirstName, m.User.LastName })
+            .Select(m => new { m.UserId, m.User.FirstName, m.User.LastName, m.GroupId })
             .ToListAsync();
+        var groups = CourseVisibility.GroupsOf(await _context.CourseItems.AsNoTracking()
+            .Where(i => i.AssignmentId == assignment.Id).Include(i => i.Topic).ToListAsync());
         var work = await HandedIn(assignment.Id).AsNoTracking()
             .Select(s => new
             {
@@ -159,7 +161,9 @@ public class ReviewService : IReviewService
             .ToListAsync();
         var last = work.GroupBy(s => s.Work.UserId).ToDictionary(g => g.Key, g => g.MaxBy(s => s.Work.Number)!);
         var members = students.Select(s => s.UserId).ToHashSet();
+        // Whoever it is not for has nothing to hand in; work from before the groups were changed stays in the list
         return students
+            .Where(s => last.ContainsKey(s.UserId) || CourseVisibility.Includes(groups, s.GroupId))
             .Select(s => new StudentWorkRow(s.UserId, $"{s.FirstName} {s.LastName}", true, last.GetValueOrDefault(s.UserId)?.Work))
             .Concat(last.Values.Where(s => !members.Contains(s.Work.UserId))
                 .Select(s => new StudentWorkRow(s.Work.UserId, $"{s.FirstName} {s.LastName}", false, s.Work)))

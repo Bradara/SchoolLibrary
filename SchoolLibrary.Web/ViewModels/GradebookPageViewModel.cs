@@ -7,21 +7,29 @@ namespace SchoolLibrary.ViewModels
     /// <summary>The gradebook page: the whole gradebook for the counts, and the part that is shown.</summary>
     public class GradebookPageViewModel
     {
-        public GradebookPageViewModel(CourseGradebook all, GradebookColumnKind? show)
+        public GradebookPageViewModel(CourseGradebook all, GradebookColumnKind? show, int? group = null)
         {
             All = all;
             Show = show;
-            Shown = all.Only(show);
+            Group = all.KnownGroup(group);
+            OfGroup = all.ForGroup(Group);
+            Shown = OfGroup.Only(show);
         }
 
         public CourseGradebook All { get; }
 
+        /// <summary>The chosen group with both kinds of columns: for the counts.</summary>
+        public CourseGradebook OfGroup { get; }
+
         public CourseGradebook Shown { get; }
+
+        /// <summary>The id of the chosen group, <see cref="CourseGradebook.NoGroup"/>, or null for everybody.</summary>
+        public int? Group { get; }
 
         public GradebookColumnKind? Show { get; }
 
         public int CountOf(GradebookColumnKind? kind) =>
-            kind == null ? All.Columns.Count : All.Columns.Count(c => c.Kind == kind);
+            kind == null ? OfGroup.Columns.Count : OfGroup.Columns.Count(c => c.Kind == kind);
     }
 
     /// <summary>A cell of the gradebook with the student and the column it belongs to.</summary>

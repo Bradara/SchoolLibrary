@@ -333,6 +333,7 @@ Forms are bound to view models, not to entities, so a request cannot set fields 
 | `IPracticeService` | A signed-in student's practice runs: start or go on, save, submit, start over (archive, only the hard questions), the list of own runs and the progress shown on a course page |
 | `ICourseService` | A course as one viewer sees it (topics and items, hidden ones only for its teachers); create, settings, archive, hide (administrator), delete with its own content; topics and items: add, move, hide, note, remove; where content "created in the course" goes |
 | `ICourseCopyService` | A preview and a copy of a course: topics, own materials with their files, practices, exams and assignments; for another teacher only the public part, when the license allows it |
+| `ICourseGroupService` | The groups of a course for its teachers: add, rename, delete (refused while a topic or an item is only for the group), put students in a group, choose the groups of a topic or an item |
 | `ICourseMembershipService` | Members: the list (teachers only), search for users to add by name or e-mail, add, remove, approve, the course code and approval setting, join with a code or freely, leave, transfer to another teacher (administrator) |
 | `ICourseAnnouncementService` | Announcements of a course: post, change, delete (its teachers), read (whoever sees the announcements topic) |
 | `ICourseCatalogService` | The course list for a viewer: scopes, search, subject and grade filters, sorting, paging, counts per scope and subject — all starting from the courses the viewer may see |

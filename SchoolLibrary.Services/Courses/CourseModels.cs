@@ -34,6 +34,9 @@ public sealed record CourseTarget(CourseItemKind Kind, int Id);
 /// </summary>
 public sealed record CourseOrigin(string Title, string? AuthorName, int? CourseId);
 
+/// <summary>The course as its student: of a group, or of none (also when the group is not of the course).</summary>
+public sealed record CoursePreview(int? GroupId = null);
+
 /// <summary>A course as one viewer sees it: the settings they may know, what they may do, and the topics they may see.</summary>
 public sealed record CourseView(
     int Id,
@@ -56,8 +59,14 @@ public sealed record CourseView(
     bool IsPreview = false,
     int PendingCount = 0,
     CourseOrigin? BasedOn = null,
-    bool CanCopy = false)
+    bool CanCopy = false,
+    IReadOnlyList<CourseGroupView>? Groups = null,
+    CourseGroupView? PreviewGroup = null)
 {
+    /// <summary>The groups of the course by name, only for its teachers (in a preview as well).</summary>
+    public IReadOnlyList<CourseGroupView> Groups { get; init; } = Groups ?? [];
+
+
     public bool SeesHidden => CourseRights.SeesHidden(Role);
 
     /// <summary>A member (not the owner) may leave; also a student waiting for approval.</summary>
@@ -70,7 +79,8 @@ public sealed record CourseView(
 
 /// <summary>
 /// A topic as the viewer sees it. The announcements topic is first and has no number; the others count from 1.
-/// <see cref="ShownFrom"/> is only for the course's teachers: when the students will start to see it (UTC).
+/// <see cref="ShownFrom"/> (when the students will start to see it, UTC) and <see cref="Groups"/> (the only ones it is
+/// for; empty for everybody) are only for the course's teachers.
 /// </summary>
 public sealed record CourseTopicView(
     int Id,
@@ -80,8 +90,12 @@ public sealed record CourseTopicView(
     bool IsHidden,
     IReadOnlyList<CourseItemView> Items,
     bool IsAnnouncements = false,
-    DateTime? ShownFrom = null)
+    DateTime? ShownFrom = null,
+    IReadOnlyList<CourseGroupView>? Groups = null)
 {
+    public IReadOnlyList<CourseGroupView> Groups { get; init; } = Groups ?? [];
+
+
     /// <summary>Hidden, or waiting for its time: the students do not see it now.</summary>
     public bool IsNotShown => IsHidden || ShownFrom != null;
 
@@ -94,7 +108,8 @@ public sealed record CourseTopicView(
 
 /// <summary>
 /// One item as the viewer sees it. The flags after <see cref="Note"/> matter only to the course's teachers:
-/// why students may not see an item although it is not hidden, and from when they will (<see cref="ShownFrom"/>, UTC).
+/// why students may not see an item although it is not hidden, from when they will (<see cref="ShownFrom"/>, UTC), the
+/// groups chosen for it (empty: everybody its topic is for) and whether they have none in common with the topic's.
 /// </summary>
 public sealed record CourseItemView(
     int Id,
@@ -112,8 +127,13 @@ public sealed record CourseItemView(
     string? ClassName = null,
     bool IsCourseExam = false,
     DateTime? DueOn = null,
-    DateTime? ShownFrom = null)
+    DateTime? ShownFrom = null,
+    IReadOnlyList<CourseGroupView>? Groups = null,
+    bool IsForNobody = false)
 {
+    public IReadOnlyList<CourseGroupView> Groups { get; init; } = Groups ?? [];
+
+
     /// <summary>Hidden, or waiting for its time (its topic may be hidden as well).</summary>
     public bool IsNotShown => IsHidden || ShownFrom != null;
 }

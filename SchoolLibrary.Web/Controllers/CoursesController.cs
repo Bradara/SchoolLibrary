@@ -107,10 +107,10 @@ namespace SchoolLibrary.Controllers
         // GET: Courses/Details/5 — the course as the viewer sees it; a course they may not see is "not found".
         // ?preview=true shows its teachers the course as a student sees it.
         [AllowAnonymous]
-        public async Task<IActionResult> Details(int id, bool preview = false, [FromServices] IPracticeService? practice = null,
+        public async Task<IActionResult> Details(int id, bool preview = false, int? group = null, [FromServices] IPracticeService? practice = null,
             [FromServices] ICourseAnnouncementService? announcements = null, [FromServices] ISubmissionService? submissions = null, [FromServices] IReviewService? reviews = null)
         {
-            var course = await _courses.GetAsync(id, Viewer, preview);
+            var course = await _courses.GetAsync(id, Viewer, preview ? new CoursePreview(group) : null);
             if (course == null)
             {
                 return NotFound();

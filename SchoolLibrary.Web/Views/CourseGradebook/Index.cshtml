@@ -38,18 +38,42 @@ else
             @foreach (var tab in tabs)
             {
                 var active = tab.Kind == Model.Show;
-                <a asp-action="Index" asp-route-id="@course.Id" asp-route-show="@tab.Kind"
+                <a asp-action="Index" asp-route-id="@course.Id" asp-route-show="@tab.Kind" asp-route-group="@Model.Group"
                    class="@(active ? "active" : null)" aria-current="@(active ? "page" : null)">@tab.Label<span class="count">@Model.CountOf(tab.Kind)</span></a>
             }
         </nav>
         @if (book.Columns.Count > 0)
         {
-            <a class="btn btn-sm btn-outline-secondary ms-sm-auto" asp-action="Export" asp-route-id="@course.Id" asp-route-show="@Model.Show"
+            <a class="btn btn-sm btn-outline-secondary ms-sm-auto" asp-action="Export" asp-route-id="@course.Id" asp-route-show="@Model.Show" asp-route-group="@Model.Group"
                title="CSV файл с това, което се вижда в таблицата"><i class="bi bi-download" aria-hidden="true"></i> Свали за Excel</a>
         }
     </div>
 
-    if (book.Columns.Count == 0)
+    if (book.Groups.Count > 0)
+    {
+        var groups = new List<(int? Id, string Name)> { (null, "Всички ученици") };
+        groups.AddRange(book.Groups.Select(g => ((int?)g.Id, g.Name)));
+        groups.Add((CourseGradebook.NoGroup, "Без група"));
+        <nav class="chip-row mb-3" id="gradebook-groups" aria-label="Група">
+            @foreach (var g in groups)
+            {
+                var active = g.Id == Model.Group;
+                <a class="chip @(active ? "active" : null)" aria-current="@(active ? "page" : null)"
+                   asp-action="Index" asp-route-id="@course.Id" asp-route-show="@Model.Show" asp-route-group="@g.Id">@g.Name</a>
+            }
+        </nav>
+    }
+
+    if (book.Rows.Count == 0)
+    {
+        <div class="alert alert-info">@(Model.Group == CourseGradebook.NoGroup ? "Всички ученици са в група." : "В тази група още няма ученици.")
+            Групите се избират от <a asp-controller="CourseMembers" asp-action="Index" asp-route-id="@course.Id" asp-fragment="students">Участници</a>.</div>
+    }
+    else if (book.Columns.Count == 0 && Model.Group != null)
+    {
+        <div class="alert alert-info">@(Model.Show == GradebookColumnKind.Exam ? "Няма изпити за тези ученици." : Model.Show == GradebookColumnKind.Assignment ? "Няма задания за тези ученици." : "Няма изпити и задания за тези ученици.")</div>
+    }
+    else if (book.Columns.Count == 0)
     {
         <div class="alert alert-info">@(Model.Show == GradebookColumnKind.Exam ? "В курса още няма изпити." : "В курса още няма задания.")</div>
     }
@@ -79,6 +103,10 @@ else
                                     {
                                         <span title="Учениците не го виждат в темите"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрито</span>
                                     }
+                                    @if (column.Groups != null)
+                                    {
+                                        <span><i class="bi bi-people" aria-hidden="true"></i> @(column.Groups.Count > 0 ? "за " + string.Join(", ", column.Groups) : "за никоя група")</span>
+                                    }
                                     @if (!column.ResultsReleased)
                                     {
                                         <span title="Учениците още не виждат резултатите си">неактивирани резултати</span>
@@ -99,6 +127,10 @@ else
                         <tr>
                             <th scope="row" class="gradebook-name">
                                 @row.StudentName
+                                @if (row.Group != null && Model.Group == null)
+                                {
+                                    <span class="gradebook-note">@row.Group.Name</span>
+                                }
                                 @if (!row.IsMember)
                                 {
                                     <span class="gradebook-note">вече не е в курса</span>
@@ -106,7 +138,7 @@ else
                             </th>
                             @for (var i = 0; i < book.Columns.Count; i++)
                             {
-                                <td class="text-center"><partial name="_Cell" model="new GradebookCellModel(book.Columns[i], row.Cells[i], row)" /></td>
+                                <td class="text-center @(row.Cells[i].State == GradebookState.NotForStudent ? "is-not-for" : null)"><partial name="_Cell" model="new GradebookCellModel(book.Columns[i], row.Cells[i], row)" /></td>
                             }
                             <td class="text-center fw-semibold">@(row.Average is { } average ? GradebookText.Average(average) : "—")</td>
                         </tr>
@@ -126,6 +158,10 @@ else
         </div>
         <p class="small text-body-secondary mt-2 mb-0">
             Средната е само за ориентир: включва поставените оценки, а „липсва“ и заданията само с точки не се броят.
+            @if (book.Groups.Count > 0)
+            {
+                <text>„—“ на сив фон значи, че изпитът или заданието не е за групата на ученика.</text>
+            }
             Упражненията не са в дневника. Учениците, които вече не са в курса, не влизат в средната по колони.
         </p>
     }

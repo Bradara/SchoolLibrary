@@ -123,7 +123,7 @@ public class CoursePathTests
     public async Task LoadAsync_NoBar_ForACourseTheViewerCannotSee()
     {
         var courses = new Mock<ICourseService>();
-        courses.Setup(c => c.GetAsync(7, It.IsAny<ResourceViewer>(), false)).ReturnsAsync((CourseView?)null);
+        courses.Setup(c => c.GetAsync(7, It.IsAny<ResourceViewer>(), null)).ReturnsAsync((CourseView?)null);
 
         Assert.Null(await CoursePathBarModel.LoadAsync(courses.Object, 7, 102, CourseItemKind.Quiz, 20, ResourceViewer.Anonymous));
     }
@@ -135,7 +135,7 @@ public class CoursePathTests
 
     public CoursePathTests()
     {
-        _courses.Setup(c => c.GetAsync(7, It.IsAny<ResourceViewer>(), false)).ReturnsAsync(Course());
+        _courses.Setup(c => c.GetAsync(7, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(Course());
     }
 
     private QuizzesController Quizzes(string? userId = null) => new QuizzesController(_quizzes.Object).WithUser(userId);

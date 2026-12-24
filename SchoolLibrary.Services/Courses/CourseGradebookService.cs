@@ -40,15 +40,20 @@ public class CourseGradebookService : ICourseGradebookService
         var works = await CourseWorks.WorksAsync(_context, courseId);
         var members = await _context.CourseMembers.AsNoTracking()
             .Where(m => m.CourseId == courseId && m.Role == CourseRole.Student && m.Status == CourseMemberStatus.Active)
-            .Select(m => new Student(m.UserId, m.User.FirstName + " " + m.User.LastName))
+            .Select(m => new Student(m.UserId, m.User.FirstName + " " + m.User.LastName, m.GroupId))
             .ToListAsync();
         var memberIds = members.Select(m => m.UserId).ToHashSet();
         var leftIds = works.Where(w => w.State != GradebookState.InProgress && !memberIds.Contains(w.UserId))
             .Select(w => w.UserId).Distinct().ToList();
         var left = await _context.Users.AsNoTracking()
             .Where(u => leftIds.Contains(u.Id))
-            .Select(u => new Student(u.Id, u.FirstName + " " + u.LastName))
+            .Select(u => new Student(u.Id, u.FirstName + " " + u.LastName, null))
             .ToListAsync();
+        var groups = (await _context.CourseGroups.AsNoTracking()
+                .Where(g => g.CourseId == courseId)
+                .Select(g => new CourseGroupView(g.Id, g.Name, g.Members.Count(m => m.Status == CourseMemberStatus.Active)))
+                .ToListAsync())
+            .OrderBy(g => g.Name, BulgarianNames).ToList();
 
         var now = DateTime.UtcNow;
         var held = works.Where(w => w.Kind == GradebookColumnKind.Exam && w.State != GradebookState.InProgress)
@@ -56,25 +61,24 @@ public class CourseGradebookService : ICourseGradebookService
         var byPlace = works.ToDictionary(w => (w.UserId, w.Kind, w.ColumnId));
         var rows = ByName(members).Select(s => Row(s, true)).Concat(ByName(left).Select(s => Row(s, false))).ToList();
 
-        var results = columns.Select((c, index) =>
-        {
-            var cells = rows.Where(r => r.IsMember).Select(r => r.Cells[index]);
-            return c.Column with
-            {
-                Average = GradebookRow.AverageOf(cells),
-                Waiting = rows.Count(r => r.Cells[index].State == GradebookState.Waiting)
-            };
-        }).ToList();
-        return ServiceResult<CourseGradebook>.Success(new CourseGradebook(course!, results, rows));
+        return ServiceResult<CourseGradebook>.Success(new CourseGradebook(
+            course!, CourseGradebook.Summed(columns.Select(c => c.Column).ToList(), rows), rows, groups));
 
         GradebookRow Row(Student student, bool isMember)
         {
-            var cells = columns.Select(c => CourseWorks.Cell(c, byPlace.GetValueOrDefault((student.UserId, c.Column.Kind, c.Column.Id)), held, now)).ToList();
-            return new GradebookRow(student.UserId, student.Name, isMember, cells, GradebookRow.AverageOf(cells));
+            var cells = columns.Select(c =>
+            {
+                var work = byPlace.GetValueOrDefault((student.UserId, c.Column.Kind, c.Column.Id));
+                return work == null && !CourseVisibility.Includes(c.Groups, student.GroupId)
+                    ? new GradebookCell(GradebookState.NotForStudent)
+                    : CourseWorks.Cell(c, work, held, now);
+            }).ToList();
+            return new GradebookRow(student.UserId, student.Name, isMember, cells, GradebookRow.AverageOf(cells),
+                groups.FirstOrDefault(g => g.Id == student.GroupId));
         }
     }
 
-    private sealed record Student(string UserId, string Name);
+    private sealed record Student(string UserId, string Name, int? GroupId);
 
     private static IEnumerable<Student> ByName(IEnumerable<Student> students) =>
         students.OrderBy(s => s.Name, BulgarianNames).ThenBy(s => s.UserId, StringComparer.Ordinal);

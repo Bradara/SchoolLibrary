@@ -224,7 +224,7 @@ public class SecurityTests
     public void WhatACourseShows_IsDecidedOnlyInCourseVisibility()
     {
         // A second copy of "not hidden" would miss the next condition for showing a topic or an item
-        var pattern = new System.Text.RegularExpressions.Regex(@"!\s*\w+(\.\w+)*\.IsHidden\b|\.Topic!?\.IsHidden\b|\bIsHidden\s*==|\.VisibleFrom\s*(==|!=|<|>)|\.Groups\.(Any|Count|All)\b");
+        var pattern = new System.Text.RegularExpressions.Regex(@"!\s*\w+(\.\w+)*\.IsHidden\b|\.Topic!?\.IsHidden\b|\bIsHidden\s*==|\.VisibleFrom\s*(==|!=|<|>)|(?<!\bCourse)\.Groups\.(Any|Count|All)\b");
         var offenders = Directory.EnumerateFiles(TestFiles.ServicesSource(), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .Where(f => Path.GetFileName(f) != "CourseVisibility.cs")

@@ -58,9 +58,14 @@ public class CourseMembershipService : ICourseMembershipService
         var members = await _context.CourseMembers
             .AsNoTracking()
             .Where(m => m.CourseId == courseId)
-            .Select(m => new CourseMemberView(m.UserId, m.User.FirstName + " " + m.User.LastName, m.User.Email, m.Role, m.Status, m.JoinedOn))
+            .Select(m => new CourseMemberView(m.UserId, m.User.FirstName + " " + m.User.LastName, m.User.Email, m.Role, m.Status, m.JoinedOn, m.GroupId))
             .ToListAsync();
         members = members.OrderBy(m => m.FullName, BulgarianNames).ThenBy(m => m.UserId, StringComparer.Ordinal).ToList();
+
+        var groups = await _context.CourseGroups.AsNoTracking()
+            .Where(g => g.CourseId == courseId)
+            .Select(g => new CourseGroupView(g.Id, g.Name, g.Members.Count))
+            .ToListAsync();
 
         var open = course.ArchivedOn == null;
         return ServiceResult<CourseMembersView>.Success(new CourseMembersView(
@@ -77,7 +82,8 @@ public class CourseMembershipService : ICourseMembershipService
             viewer.IsAdministrator,
             members.Where(m => m.Role == CourseRole.Teacher).ToList(),
             members.Where(m => m.Role == CourseRole.Student && m.Status == CourseMemberStatus.Active).ToList(),
-            members.Where(m => m.Status == CourseMemberStatus.Pending).ToList()));
+            members.Where(m => m.Status == CourseMemberStatus.Pending).ToList(),
+            groups.OrderBy(g => g.Name, BulgarianNames).ToList()));
     }
 
     public async Task<ServiceResult<PagedResult<CourseCandidate>>> FindCandidatesAsync(

@@ -1,0 +1,35 @@
+@* For which groups of students a topic or an item is; without a choice it is for everybody *@
+@model SchoolLibrary.ViewModels.CourseGroupsModel
+@if (Model.All.Count > 0)
+{
+    <form method="post" asp-controller="CourseContent" asp-action="@Model.Action" class="mb-2">
+        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="courseId" value="@Model.CourseId" />
+        <fieldset aria-describedby="@(Model.InputId)-help">
+            <legend class="form-label small mb-1 float-none">Само за групи</legend>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                @foreach (var group in Model.All)
+                {
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="groupIds" value="@group.Id" id="@(Model.InputId)-@group.Id" checked="@Model.Has(group)" />
+                        <label class="form-check-label" for="@(Model.InputId)-@group.Id">@group.Name</label>
+                    </div>
+                }
+                <button type="submit" class="btn btn-sm btn-outline-primary">Запази</button>
+            </div>
+        </fieldset>
+        <div class="form-text mt-0" id="@(Model.InputId)-help">
+            @if (Model.IsTopic)
+            {
+                <text>Без отметка темата е за всички.</text>
+            }
+            else if (Model.OfTopic.Count > 0)
+            {
+                <text>Темата е само за @Model.OfTopicNames. Без отметка елементът е за всички, които виждат темата.</text>
+            }
+            else
+            {
+                <text>Без отметка елементът е за всички, които виждат темата.</text>
+            }
+        </div>
+    </form>
+}

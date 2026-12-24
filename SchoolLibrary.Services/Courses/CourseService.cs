@@ -48,7 +48,7 @@ public class CourseService : ICourseService
 
     public const int CandidatePageSize = 10;
 
-    public async Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer, bool asStudent = false)
+    public async Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer, CoursePreview? preview = null)
     {
         var course = await _context.Courses
             .AsNoTracking()
@@ -71,17 +71,20 @@ public class CourseService : ICourseService
         }
 
         var realRole = role;
-        var preview = asStudent && CourseRights.SeesHidden(role);
+        var groups = CourseRights.SeesHidden(role) ? await GroupsAsync(courseId) : Array.Empty<CourseGroupView>();
+        var isPreview = preview != null && CourseRights.SeesHidden(role);
+        var previewGroup = isPreview ? groups.FirstOrDefault(g => g.Id == preview!.GroupId) : null;
         var itemViewer = viewer;
-        if (preview)
+        if (isPreview)
         {
             role = CourseViewerRole.Student;
             itemViewer = PreviewStudent;
         }
 
         var contentVisible = CourseRights.CanSeeContent(course, role);
-        var topics = contentVisible ? await LoadTopicsAsync(course, itemViewer, role) : Array.Empty<CourseTopicView>();
-        var pending = CourseRights.ManagesStudents(realRole) && !preview
+        var topics = contentVisible ? await LoadTopicsAsync(course, itemViewer, role,
+            isPreview ? previewGroup?.Id : await CourseChecks.GroupIdAsync(_context, courseId, viewer.UserId)) : Array.Empty<CourseTopicView>();
+        var pending = CourseRights.ManagesStudents(realRole) && !isPreview
             ? await _context.CourseMembers.CountAsync(m => m.CourseId == courseId && m.Status == CourseMemberStatus.Pending)
             : 0;
 
@@ -103,11 +106,23 @@ public class CourseService : ICourseService
             CourseRights.CanManage(role),
             CourseRights.CanJoinFreely(course, role),
             topics,
-            preview,
+            isPreview,
             pending,
             await OriginAsync(course, viewer),
-            !preview && CourseRights.CanCopy(course, role, viewer));
+            !isPreview && CourseRights.CanCopy(course, role, viewer),
+            groups,
+            previewGroup);
     }
+
+    private async Task<IReadOnlyList<CourseGroupView>> GroupsAsync(int courseId) =>
+        (await _context.CourseGroups.AsNoTracking()
+            .Where(g => g.CourseId == courseId)
+            .Select(g => new CourseGroupView(g.Id, g.Name, g.Members.Count))
+            .ToListAsync())
+        .OrderBy(g => g.Name, StringComparer.Create(BulgarianCulture, true)).ToList();
+
+    private static IReadOnlyList<CourseGroupView> GroupsView(IEnumerable<CourseGroup> groups) =>
+        groups.OrderBy(g => g.Name, StringComparer.Create(BulgarianCulture, true)).Select(g => new CourseGroupView(g.Id, g.Name)).ToList();
 
     private async Task<CourseOrigin?> OriginAsync(Course course, ResourceViewer viewer)
     {
@@ -124,12 +139,12 @@ public class CourseService : ICourseService
 
     private static readonly System.Globalization.CultureInfo BulgarianCulture = new("bg-BG");
 
-    private async Task<IReadOnlyList<CourseTopicView>> LoadTopicsAsync(Course course, ResourceViewer viewer, CourseViewerRole role)
+    private async Task<IReadOnlyList<CourseTopicView>> LoadTopicsAsync(
+        Course course, ResourceViewer viewer, CourseViewerRole role, int? groupId)
     {
         var seesHidden = CourseRights.SeesHidden(role);
-        var groupId = seesHidden ? null : await CourseChecks.GroupIdAsync(_context, course.Id, viewer.UserId);
         var query = _context.CourseTopics.AsNoTracking().Where(t => t.CourseId == course.Id);
-        var topics = await (seesHidden ? query : query.Where(CourseVisibility.ShownTopic(viewer.UserId)))
+        var topics = await (seesHidden ? query : query.Where(CourseVisibility.PublishedTopic()))
             .Include(t => t.Items).ThenInclude(i => i.Resource).ThenInclude(r => r!.File)
             .Include(t => t.Items).ThenInclude(i => i.Quiz)
             .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.Quiz)
@@ -140,17 +155,23 @@ public class CourseService : ICourseService
 
         var result = new List<CourseTopicView>(topics.Count);
         var number = 0;
-        foreach (var topic in topics)
+        foreach (var topic in topics.Where(t => seesHidden || CourseVisibility.IsShown(t, groupId)))
         {
             var items = topic.Items
                 .OrderBy(i => i.Order).ThenBy(i => i.Id)
                 .Select(i => ToItem(i, course, viewer, role, groupId) is { } view
-                    ? view with { ShownFrom = CourseVisibility.Upcoming(i.VisibleFrom) }
+                    ? view with
+                    {
+                        ShownFrom = CourseVisibility.Upcoming(i.VisibleFrom),
+                        Groups = seesHidden ? GroupsView(i.Groups) : [],
+                        IsForNobody = seesHidden && CourseVisibility.GroupsOf(i) is { Count: 0 }
+                    }
                     : null)
                 .OfType<CourseItemView>()
                 .ToList();
             result.Add(new CourseTopicView(topic.Id, topic.IsAnnouncements ? 0 : ++number, topic.Title, topic.Summary,
-                topic.IsHidden, items, topic.IsAnnouncements, CourseVisibility.Upcoming(topic.VisibleFrom)));
+                topic.IsHidden, items, topic.IsAnnouncements, CourseVisibility.Upcoming(topic.VisibleFrom),
+                seesHidden ? GroupsView(topic.Groups) : null));
         }
 
         return result;

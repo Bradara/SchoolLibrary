@@ -8,9 +8,9 @@ public interface ICourseService
 {
     /// <summary>
     /// The course as the viewer sees it, or null when they may not see it at all (it is not revealed).
-    /// With <paramref name="asStudent"/> its teachers see it as a student of the course would.
+    /// With <paramref name="preview"/> its teachers see it as a student of the course would.
     /// </summary>
-    Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer, bool asStudent = false);
+    Task<CourseView?> GetAsync(int courseId, ResourceViewer viewer, CoursePreview? preview = null);
 
     /// <summary>The current settings for the owner's form.</summary>
     Task<ServiceResult<CourseInput>> GetSettingsAsync(int courseId, ResourceViewer viewer);

@@ -167,9 +167,96 @@ public class CourseGroupTests
     {
         GiveTo(Array.Empty<CourseGroup>(), new[] { _a });
 
-        var preview = await new CourseService(_context).GetAsync(_course.Id, TestViewers.Teacher(Owner), asStudent: true);
+        var preview = await new CourseService(_context).GetAsync(_course.Id, TestViewers.Teacher(Owner), new CoursePreview());
 
         Assert.Empty(preview!.Topics.Last().Items);
+    }
+
+    [Theory]
+    [InlineData("А", 4)]
+    [InlineData("Б", 0)]
+    [InlineData(null, 0)]
+    public async Task ThePreviewOfAGroup_ShowsWhatItsStudentsSee(string? group, int items)
+    {
+        GiveTo(new[] { _a }, Array.Empty<CourseGroup>());
+        var id = group == null ? 999 : group == "А" ? _a.Id : _b.Id;
+
+        var preview = await new CourseService(_context).GetAsync(_course.Id, TestViewers.Teacher(Owner), new CoursePreview(id));
+
+        Assert.Equal(items, preview!.Topics.Where(t => !t.IsAnnouncements).Sum(t => t.Items.Count));
+        Assert.Equal(group, preview.PreviewGroup?.Name);
+        Assert.Equal(new[] { "А", "Б" }, preview.Groups.Select(g => g.Name));
+        // Asking for a preview gives a student nothing, not even the names of the groups
+        var student = await new CourseService(_context).GetAsync(_course.Id, Viewer(InB), new CoursePreview(_a.Id));
+        Assert.False(student!.IsPreview);
+        Assert.Empty(student.Groups);
+        Assert.DoesNotContain(student.Topics, t => !t.IsAnnouncements);
+    }
+
+    [Theory]
+    [InlineData("", "", null)]
+    [InlineData("А", "", "А")]
+    [InlineData("", "Б", "Б")]
+    [InlineData("АБ", "Б", "Б")]
+    [InlineData("А", "Б", "")]
+    public async Task TheTeachersSeeWhoItIsFor_AndThatNobodySeesIt(string topicGroups, string itemGroups, string? expected)
+    {
+        IEnumerable<CourseGroup> Named(string names) => new[] { _a, _b }.Where(g => names.Contains(g.Name)).ToList();
+        GiveTo(Named(topicGroups), Named(itemGroups));
+
+        var topic = (await new CourseService(_context).GetAsync(_course.Id, TestViewers.Teacher(Owner)))!.Topics.Last();
+        var item = await _context.CourseItems.Include(i => i.Topic).FirstAsync(i => i.TopicId == _topic.Id);
+
+        Assert.Equal(topicGroups, string.Concat(topic.Groups.Select(g => g.Name)));
+        Assert.All(topic.Items, i => Assert.Equal(itemGroups, string.Concat(i.Groups.Select(g => g.Name))));
+        Assert.All(topic.Items, i => Assert.Equal(expected == "", i.IsForNobody));
+        Assert.Equal(expected, CourseVisibility.GroupsOf(item) is { } groups ? string.Concat(groups.Select(g => g.Name)) : null);
+        foreach (var id in new int?[] { _a.Id, _b.Id, null })
+        {
+            Assert.Equal(CourseVisibility.IsShown(item, id), CourseVisibility.Includes(CourseVisibility.GroupsOf(item), id));
+        }
+    }
+
+    [Fact]
+    public void SomethingInSeveralPlaces_IsForThoseWhoSeeItNow()
+    {
+        CourseItem Place(CourseGroup? group, bool hidden = false) => new()
+        {
+            Topic = new CourseTopic(), IsHidden = hidden, Groups = group == null ? new List<CourseGroup>() : new List<CourseGroup> { group }
+        };
+        string? Groups(params CourseItem[] places) =>
+            CourseVisibility.GroupsOf(places) is { } groups ? string.Concat(groups.Select(g => g.Name)) : null;
+
+        Assert.Equal("АБ", Groups(Place(_b), Place(_a), Place(_a)));
+        Assert.Null(Groups(Place(_a), Place(null)));
+        Assert.Equal("А", Groups(Place(_a), Place(null, hidden: true)));
+        Assert.Equal("Б", Groups(Place(_b, hidden: true)));
+        Assert.Null(Groups());
+    }
+
+    [Fact]
+    public async Task TheListOfAnAssignment_IsItsGroup_AndWhoeverHandedInWork()
+    {
+        GiveTo(Array.Empty<CourseGroup>(), new[] { _a });
+        _context.Users.AddRange(new[] { InA, InB, NoGroup }.Select(id => new ApplicationUser { Id = id, UserName = id, FirstName = id, LastName = "Т" }));
+        _context.AssignmentSubmissions.Add(new AssignmentSubmission
+        {
+            AssignmentId = _assignment.Id, UserId = InB, Number = 1, Status = SubmissionStatus.Submitted, SavedOn = DateTime.UtcNow, SubmittedOn = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        var rows = (await new ReviewService(_context).GetStudentsAsync(_assignment.Id, TestViewers.Teacher(Owner))).Value!;
+
+        Assert.Equal(new[] { InA, InB }, rows.Select(r => r.UserId).Order());
+    }
+
+    [Fact]
+    public async Task ThePreviewOfACopy_CountsTheGroups_OnlyForOnesOwnCourse()
+    {
+        var copies = new CourseCopyService(_context, new InMemoryFileStorage());
+
+        Assert.Equal(2, (await copies.PreviewAsync(_course.Id, TestViewers.Teacher(Owner))).Value!.Groups);
+        Assert.Equal(0, (await copies.PreviewAsync(_course.Id, TestViewers.Teacher("other"))).Value!.Groups);
     }
 
     [Fact]

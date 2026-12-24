@@ -606,7 +606,7 @@ public class CourseServiceTests
 
         foreach (var student in new[]
                  {
-                     (await _service.GetAsync(course.Id, StudentViewer))!, (await _service.GetAsync(course.Id, OwnerViewer, asStudent: true))!
+                     (await _service.GetAsync(course.Id, StudentViewer))!, (await _service.GetAsync(course.Id, OwnerViewer, new CoursePreview()))!
                  })
         {
             Assert.Equal(["Сега"], student.Topics.Select(t => t.Title));
@@ -822,7 +822,7 @@ public class CourseServiceTests
         AddItem(open, quiz: AddQuiz("Непубликувано", published: false));
         AddItem(open, exam: AddExam("Изпит"));
 
-        var view = (await _service.GetAsync(course.Id, OwnerViewer, asStudent: true))!;
+        var view = (await _service.GetAsync(course.Id, OwnerViewer, new CoursePreview()))!;
 
         Assert.True(view.IsPreview);
         Assert.Equal(CourseViewerRole.Student, view.Role);
@@ -836,7 +836,7 @@ public class CourseServiceTests
     {
         var course = AddCourse();
 
-        var view = (await _service.GetAsync(course.Id, StudentViewer, asStudent: true))!;
+        var view = (await _service.GetAsync(course.Id, StudentViewer, new CoursePreview()))!;
 
         Assert.False(view.IsPreview);
         Assert.Equal(CourseViewerRole.Student, view.Role);
@@ -851,7 +851,7 @@ public class CourseServiceTests
 
         Assert.Equal(1, (await _service.GetAsync(course.Id, CoTeacherViewer))!.PendingCount);
         Assert.Equal(0, (await _service.GetAsync(course.Id, StudentViewer))!.PendingCount);
-        Assert.Equal(0, (await _service.GetAsync(course.Id, OwnerViewer, asStudent: true))!.PendingCount);
+        Assert.Equal(0, (await _service.GetAsync(course.Id, OwnerViewer, new CoursePreview()))!.PendingCount);
     }
 
     [Fact]

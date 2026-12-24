@@ -854,7 +854,7 @@ public class CourseCopyServiceTests
         await CheckAsync(true, TestViewers.Teacher(Stranger));
         await CheckAsync(false, TestViewers.Student(Student));
         await CheckAsync(false, ResourceViewer.Anonymous);
-        Assert.False((await courses.GetAsync(_course.Id, TestViewers.Teacher(Owner), asStudent: true))!.CanCopy);
+        Assert.False((await courses.GetAsync(_course.Id, TestViewers.Teacher(Owner), new CoursePreview()))!.CanCopy);
 
         (await _context.Courses.SingleAsync()).ArchivedOn = DateTime.UtcNow;
         await _context.SaveChangesAsync();

@@ -18,15 +18,15 @@ namespace SchoolLibrary.Controllers
             _gradebook = gradebook;
         }
 
-        // GET: CourseGradebook/Index/5?show=Exam
-        public async Task<IActionResult> Index(int id, GradebookColumnKind? show = null)
+        // GET: CourseGradebook/Index/5?show=Exam&group=3
+        public async Task<IActionResult> Index(int id, GradebookColumnKind? show = null, int? group = null)
         {
             var result = await _gradebook.GetAsync(id, ResourceViewer.For(User));
-            return result.Succeeded ? View(new GradebookPageViewModel(result.Value!, Known(show))) : Refusal(result.Error);
+            return result.Succeeded ? View(new GradebookPageViewModel(result.Value!, Known(show), group)) : Refusal(result.Error);
         }
 
         // GET: CourseGradebook/Export/5?show=Exam — what the page shows, as a CSV file for Excel
-        public async Task<IActionResult> Export(int id, GradebookColumnKind? show = null)
+        public async Task<IActionResult> Export(int id, GradebookColumnKind? show = null, int? group = null)
         {
             var result = await _gradebook.GetAsync(id, ResourceViewer.For(User));
             if (!result.Succeeded)
@@ -35,7 +35,7 @@ namespace SchoolLibrary.Controllers
             }
 
             var kind = Known(show);
-            var book = result.Value!.Only(kind);
+            var book = result.Value!.ForGroup(group).Only(kind);
             return File(GradebookCsv.Build(book), GradebookCsv.ContentType, GradebookCsv.FileNameFor(book, kind, DateTime.Now));
         }
 

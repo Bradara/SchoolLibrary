@@ -24,6 +24,10 @@
         {
             <partial name="~/Views/Courses/_ShownFromBadge.cshtml" model="from" />
         }
+        @if (Model.Item.Groups.Count > 0 || topic.Groups.Count > 0)
+        {
+            <partial name="~/Views/Courses/_GroupsBadge.cshtml" model="Model.Item.Groups.Count > 0 ? Model.Item.Groups : topic.Groups" />
+        }
     </div>
 
     @if (topic.Items.Count > 1)
@@ -40,6 +44,7 @@
                         + (item.IsClosed ? " · приключил" : "")
                         + (item.IsHidden ? " · скрито за учениците" : "")
                         + (item.ShownFrom is { } itemFrom ? " · показва се от " + AssignmentLabels.Time(itemFrom) : "")
+                        + (item.Groups.Count > 0 ? " · само за " + string.Join(", ", item.Groups.Select(g => g.Name)) : "")
                         + ": " + item.Title;
                     <li>
                         @if (url == null)
