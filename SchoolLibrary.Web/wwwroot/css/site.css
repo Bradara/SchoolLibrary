@@ -2330,6 +2330,196 @@ a.lesson-step:focus-visible {
     filter: blur(8px) brightness(.6);
 }
 
+/* The page of a topic: a band in its color, then the items as cards */
+.topic-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+    padding: 1.4rem 1.5rem;
+    border-radius: 1rem;
+    color: #fff;
+    background: linear-gradient(115deg, color-mix(in srgb, var(--subj) 50%, #000), color-mix(in srgb, var(--subj) 76%, #000));
+    overflow-wrap: anywhere;
+}
+
+/* Fades out towards the text, so it stays readable */
+.topic-hero .topic-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    opacity: .3;
+    -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000);
+    mask-image: linear-gradient(90deg, transparent 45%, #000);
+}
+
+.topic-hero > .course-summary {
+    max-width: 42rem;
+}
+
+.topic-hero-state:not(:empty) {
+    margin-top: .75rem;
+}
+
+.topic-hero-state:not(:has(*)) {
+    display: none;
+}
+
+.topic-art [class^="tint-"] { fill: #fff; }
+.topic-art .tint-1 { opacity: .4; }
+.topic-art .tint-2 { opacity: .65; }
+
+.item-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+    gap: 1rem;
+}
+
+.item-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .9rem;
+    background: var(--bs-body-bg);
+    transition: transform .15s, box-shadow .15s;
+    scroll-margin-top: 1rem;
+}
+
+.item-card:has(a):hover {
+    transform: translateY(-3px);
+    box-shadow: 0 .6rem 1.4rem rgba(0, 0, 0, .18);
+}
+
+.item-card:has(.item-card-title a:focus-visible) {
+    outline: 3px solid var(--bs-link-color);
+    outline-offset: 2px;
+}
+
+.item-card .item-thumb {
+    border-radius: 0;
+}
+
+.item-card.is-hidden {
+    border-style: dashed;
+}
+
+.item-card.is-hidden .item-thumb {
+    opacity: .6;
+}
+
+.item-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .35rem;
+    padding: .75rem .9rem .85rem;
+}
+
+.item-card-title {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.item-card-title a {
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+}
+
+.item-card-title a:focus-visible {
+    outline: 0;
+}
+
+/* The whole card opens the item */
+.item-card-title a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.item-card:hover .item-card-title a {
+    text-decoration: underline;
+}
+
+.item-card-note {
+    padding-left: .6rem;
+    border-left: 3px solid var(--bs-border-color);
+}
+
+.item-card-state {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-top: auto;
+}
+
+.item-card-state .badge {
+    text-align: left;
+    white-space: normal;
+}
+
+/* On a phone: the picture on the left, so several items fit on the screen */
+@media (max-width: 575.98px) {
+    .topic-hero .topic-art {
+        opacity: .12;
+    }
+
+    .item-cards {
+        gap: .75rem;
+    }
+
+    .item-card {
+        flex-direction: row;
+    }
+
+    .item-card .item-thumb {
+        flex: 0 0 7.5rem;
+        align-self: stretch;
+        min-height: 4.7rem;
+        aspect-ratio: auto;
+    }
+
+    .item-card .item-thumb svg {
+        position: absolute;
+        inset: 0;
+    }
+
+    .item-card-body {
+        min-width: 0;
+        padding: .6rem .75rem;
+    }
+}
+
+.topic-nav {
+    display: flex;
+    gap: .5rem;
+    margin-top: 1.5rem;
+}
+
+.topic-nav .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    min-width: 0;
+    max-width: 48%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .item-card {
+        transition: none;
+    }
+
+    .item-card:has(a):hover {
+        transform: none;
+    }
+}
+
 .course-toc {
     position: sticky;
     top: 1rem;

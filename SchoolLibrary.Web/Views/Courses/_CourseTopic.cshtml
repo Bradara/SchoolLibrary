@@ -16,7 +16,7 @@
                 {
                     <i class="bi bi-megaphone" aria-hidden="true"></i>
                 }
-                @topic.NumberedTitle
+                <a href="@CourseLinks.Topic(Url, course, topic)" class="link-body-emphasis link-underline-opacity-25">@topic.NumberedTitle</a>
                 @if (topic.IsHidden)
                 {
                     <span class="badge text-bg-secondary fw-normal ms-1"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита от учениците</span>
@@ -118,64 +118,7 @@
                                     <span class="text-body-secondary">@item.Title</span>
                                 }
                                 <span class="small text-body-secondary">· @item.Label@(item.ClassName != null ? $" · {item.ClassName}" : null)@(item.DueOn is { } due ? $" · до {AssignmentLabels.Time(due)}" : null)</span>
-                                @{ var progress = Model.ProgressOf(item); }
-                                @if (progress != null)
-                                {
-                                    <span class="badge text-bg-light border fw-normal course-progress">
-                                        @if (progress.InProgress)
-                                        {
-                                            <i class="bi bi-hourglass-split" aria-hidden="true"></i> <text>започнато</text>
-                                        }
-                                        @if (progress.LastPercent is int last)
-                                        {
-                                            <i class="bi bi-check2-circle" aria-hidden="true"></i> <text>последно @last%</text>
-                                            @if (progress.BestPercent is int best && best != last)
-                                            {
-                                                <text>· най-добро @best%</text>
-                                            }
-                                        }
-                                    </span>
-                                }
-                                else if (item.Kind == CourseItemKind.Quiz && item.IsAvailable && !course.SeesHidden && User.Identity?.IsAuthenticated != true)
-                                {
-                                    <span class="badge text-bg-light border fw-normal course-progress" data-practice-key="sl-practice-@item.TargetId" hidden></span>
-                                }
-                                @if (Model.StateOf(item) is { } state)
-                                {
-                                    <partial name="~/Views/Assignments/_StateBadge.cshtml" model="state" />
-                                }
-                                @if (Model.WaitingOf(item) is > 0 and var waiting)
-                                {
-                                    <span class="badge text-bg-warning fw-normal"><i class="bi bi-inbox" aria-hidden="true"></i> @waiting за проверка</span>
-                                }
-                                @if (item.IsClosed)
-                                {
-                                    <span class="badge text-bg-light border fw-normal">@(item.Kind == CourseItemKind.Assignment ? "затворено" : "затворен")</span>
-                                }
-                                @if (item.IsHidden)
-                                {
-                                    <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрит</span>
-                                }
-                                @if (item.ShownFrom is { } itemFrom)
-                                {
-                                    <partial name="_ShownFromBadge" model="itemFrom" />
-                                }
-                                @if (item.Groups.Count > 0)
-                                {
-                                    <partial name="_GroupsBadge" model="item.Groups" />
-                                }
-                                @if (item.IsForNobody)
-                                {
-                                    <span class="badge text-bg-warning fw-normal text-wrap text-start">темата е за други групи — никой ученик не го вижда</span>
-                                }
-                                @if (course.SeesHidden && item.NotForStudents)
-                                {
-                                    <span class="badge text-bg-warning fw-normal">учениците не го виждат</span>
-                                }
-                                @if (course.SeesHidden && !item.IsAvailable)
-                                {
-                                    <span class="badge text-bg-danger fw-normal">вече не е достъпно — махнете го</span>
-                                }
+                                <partial name="_ItemBadges" model="new CourseItemModel(Model, item)" />
                             </span>
                             @if (edits)
                             {

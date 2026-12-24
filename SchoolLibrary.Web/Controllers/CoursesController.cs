@@ -116,18 +116,65 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
+            await LoadStatesAsync(course, course.Topics.SelectMany(t => t.Items).ToList(), practice, submissions, reviews);
+            if (announcements != null)
+            {
+                ViewData[AnnouncementsKey] = await announcements.GetForAsync(course);
+            }
+
+            return View(course);
+        }
+
+        // GET: Courses/Topic/12?courseId=5 — one topic with its items as cards. The same rights and the same preview as
+        // the course page; a topic the viewer does not see is "not found".
+        [AllowAnonymous]
+        public async Task<IActionResult> Topic(int id, int courseId, bool preview = false, int? group = null, [FromServices] IPracticeService? practice = null,
+            [FromServices] ICourseAnnouncementService? announcements = null, [FromServices] ISubmissionService? submissions = null, [FromServices] IReviewService? reviews = null)
+        {
+            var course = await _courses.GetAsync(courseId, Viewer, preview ? new CoursePreview(group) : null);
+            if (course == null)
+            {
+                return NotFound();
+            }
+
+            // The course page says why the content is closed and how to join
+            if (!course.ContentVisible)
+            {
+                return RedirectToAction(nameof(Details), new { id = courseId });
+            }
+
+            var index = course.Topics.ToList().FindIndex(t => t.Id == id);
+            if (index < 0)
+            {
+                return NotFound();
+            }
+
+            var topic = course.Topics[index];
+            await LoadStatesAsync(course, topic.Items, practice, submissions, reviews);
+            return View(new CourseTopicModel(course, topic, index,
+                ViewData[PracticeProgressKey] as IReadOnlyDictionary<int, PracticeProgress>,
+                topic.IsAnnouncements && announcements != null ? await announcements.GetForAsync(course) : null,
+                ViewData[SubmissionStatesKey] as IReadOnlyDictionary<int, SubmissionState>,
+                ViewData[WaitingWorkKey] as IReadOnlyDictionary<int, int>,
+                ReadOnly: true));
+        }
+
+        // What the badges of the items say: the student's progress and works, or the works waiting for the teacher
+        private async Task LoadStatesAsync(CourseView course, IReadOnlyList<CourseItemView> items,
+            IPracticeService? practice, ISubmissionService? submissions, IReviewService? reviews)
+        {
             // A signed-in student sees how far they got with each practice (their runs are kept in the profile); the
             // course's teachers do not need theirs. A visitor's progress is in their browser (sl-course-progress.js)
             if (practice != null && Viewer.UserId is { } userId && !course.SeesHidden)
             {
-                var quizIds = course.Topics.SelectMany(t => t.Items)
+                var quizIds = items
                     .Where(i => i.Kind == CourseItemKind.Quiz && i.IsAvailable)
                     .Select(i => i.TargetId)
                     .ToList();
                 ViewData[PracticeProgressKey] = await practice.GetProgressAsync(userId, quizIds);
             }
 
-            var assignmentIds = course.Topics.SelectMany(t => t.Items)
+            var assignmentIds = items
                 .Where(i => i.Kind == CourseItemKind.Assignment)
                 .Select(i => i.TargetId)
                 .ToList();
@@ -140,13 +187,6 @@ namespace SchoolLibrary.Controllers
             {
                 ViewData[WaitingWorkKey] = await reviews.GetWaitingAsync(assignmentIds);
             }
-
-            if (announcements != null)
-            {
-                ViewData[AnnouncementsKey] = await announcements.GetForAsync(course);
-            }
-
-            return View(course);
         }
 
         /// <summary>Where the course page finds the announcements for its first topic.</summary>

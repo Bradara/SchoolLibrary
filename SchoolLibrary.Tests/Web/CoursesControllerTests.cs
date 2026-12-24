@@ -4,11 +4,13 @@ using SchoolLibrary.Controllers;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Assignments;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.GradeLevels;
 using SchoolLibrary.Services.Licenses;
+using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.ViewModels;
 
@@ -142,6 +144,79 @@ public class CoursesControllerTests
     }
 
     // ---------- Details ----------
+
+    // ---------- The page of a topic ----------
+
+    private static readonly CourseTopicView Announcements = new(1, 0, "Обявления", null, false, [], true);
+    private static readonly CourseTopicView Fractions = new(2, 1, "Дроби", null, false,
+        [new(21, CourseItemKind.Quiz, 30, "Упражнение", "i", "Упражнение", null), new(22, CourseItemKind.Assignment, 40, "Есе", "i", "Задание", null)]);
+    private static readonly CourseTopicView Percents = new(3, 2, "Проценти", null, false,
+        [new(31, CourseItemKind.Quiz, 31, "Друго", "i", "Упражнение", null)]);
+
+    private void HasCourse(CourseViewerRole role, bool contentVisible = true) =>
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), It.IsAny<CoursePreview?>()))
+            .ReturnsAsync((int _, ResourceViewer _, CoursePreview? preview) =>
+                new CourseView(5, "Математика", null, CourseAccess.Private, role, "Учител", null, [], [], false, false, contentVisible,
+                    role == CourseViewerRole.Owner, false, false, false, contentVisible ? [Announcements, Fractions, Percents] : [])
+                { IsPreview = preview != null });
+
+    private static CourseTopicModel TopicOf(IActionResult result) =>
+        Assert.IsType<CourseTopicModel>(Assert.IsType<ViewResult>(result).Model);
+
+    [Fact]
+    public async Task Topic_ShowsTheTopic_WithItsNeighbors()
+    {
+        HasCourse(CourseViewerRole.Student);
+        var controller = Controller("s1", Roles.Student);
+
+        var model = TopicOf(await controller.Topic(2, 5));
+        Assert.Same(Fractions, model.Topic);
+        Assert.Equal((Announcements, Percents), (model.Previous, model.Next));
+        Assert.Null(TopicOf(await controller.Topic(1, 5)).Previous);
+        Assert.Null(TopicOf(await controller.Topic(3, 5)).Next);
+    }
+
+    [Fact]
+    public async Task Topic_AsksForTheStudentsStates_OnlyOfItsItems()
+    {
+        HasCourse(CourseViewerRole.Student);
+        var practice = new Mock<IPracticeService>();
+        var submissions = new Mock<ISubmissionService>();
+        practice.Setup(p => p.GetProgressAsync("s1", It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync(new Dictionary<int, PracticeProgress>());
+        submissions.Setup(s => s.GetStatesAsync("s1", It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync(new Dictionary<int, SubmissionState>());
+
+        await Controller("s1", Roles.Student).Topic(2, 5, practice: practice.Object, submissions: submissions.Object);
+
+        practice.Verify(p => p.GetProgressAsync("s1", It.Is<IReadOnlyCollection<int>>(ids => ids.Single() == 30)));
+        submissions.Verify(s => s.GetStatesAsync("s1", It.Is<IReadOnlyCollection<int>>(ids => ids.Single() == 40)));
+    }
+
+    [Fact]
+    public async Task Topic_OnlyShows_TheTeacherEditsOnTheCoursePage()
+    {
+        HasCourse(CourseViewerRole.Owner);
+        var controller = Controller("t1", Roles.Teacher);
+
+        var model = TopicOf(await controller.Topic(2, 5));
+        Assert.Equal((true, false), (model.MayEdit, model.Edits));
+        Assert.False(TopicOf(await controller.Topic(2, 5, preview: true)).MayEdit);
+    }
+
+    [Fact]
+    public async Task Topic_NotSeen_IsNotFound_AndAClosedCourseGoesToItsPage()
+    {
+        Assert.IsType<NotFoundResult>(await Controller("s1", Roles.Student).Topic(2, 6));
+
+        HasCourse(CourseViewerRole.Student);
+        Assert.IsType<NotFoundResult>(await Controller("s1", Roles.Student).Topic(99, 5));
+
+        HasCourse(CourseViewerRole.Pending, contentVisible: false);
+        var redirect = Assert.IsType<RedirectToActionResult>(await Controller("s1", Roles.Student).Topic(2, 5));
+        Assert.Equal("Details", redirect.ActionName);
+        Assert.Equal(5, redirect.RouteValues!["id"]);
+    }
 
     [Fact]
     public async Task Details_NotSeen_IsNotFound()

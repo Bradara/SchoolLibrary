@@ -380,8 +380,18 @@ public sealed record CoursePathBarModel(CourseView Course, CourseTopicView Topic
 /// <summary>Where a course item leads.</summary>
 public static class CourseLinks
 {
-    /// <summary>The course page at the topic of an item.</summary>
+    /// <summary>The page of a topic; from a preview as a student it stays the same preview.</summary>
     public static string? Topic(IUrlHelper url, CourseView course, CourseTopicView topic) =>
+        url.Action("Topic", "Courses", new
+        {
+            id = topic.Id,
+            courseId = course.Id,
+            preview = course.IsPreview ? "true" : null,
+            group = course.PreviewGroup?.Id
+        });
+
+    /// <summary>The course page at a topic, where its teachers edit it.</summary>
+    public static string? TopicEditor(IUrlHelper url, CourseView course, CourseTopicView topic) =>
         url.Action("Details", "Courses", new { id = course.Id }, null, null, "topic-" + topic.Id.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>
@@ -507,7 +517,8 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
     IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>? Progress = null,
     IReadOnlyList<CourseAnnouncementView>? Announcements = null,
     IReadOnlyDictionary<int, SchoolLibrary.Services.Assignments.SubmissionState>? Submissions = null,
-    IReadOnlyDictionary<int, int>? WaitingWork = null)
+    IReadOnlyDictionary<int, int>? WaitingWork = null,
+    bool ReadOnly = false)
 {
     /// <summary>How many announcements show at once; the older ones open with a button.</summary>
     public const int ShownAnnouncements = 3;
@@ -526,13 +537,24 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
     public int WaitingOf(CourseItemView item) =>
         item.Kind == CourseItemKind.Assignment ? WaitingWork?.GetValueOrDefault(item.TargetId) ?? 0 : 0;
 
-    public bool Edits => Course.CanEditContent && !Course.IsPreview;
+    /// <summary>The place has the editing buttons and the viewer may use them (the page of a topic only shows it).</summary>
+    public bool Edits => MayEdit && !ReadOnly;
+
+    public bool MayEdit => Course.CanEditContent && !Course.IsPreview;
+
+    /// <summary>The neighbors the viewer sees, for the way on from the page of the topic.</summary>
+    public CourseTopicView? Previous => Course.Topics.ElementAtOrDefault(Index - 1);
+
+    public CourseTopicView? Next => Course.Topics.ElementAtOrDefault(Index + 1);
 
     /// <summary>No ordinary topic above it (the announcements stay on top).</summary>
     public bool IsFirst => Index == 0 || Course.Topics[Index - 1].IsAnnouncements;
 
     public bool IsLast => Index == Course.Topics.Count - 1;
 }
+
+/// <summary>An item with its topic, for the badges next to its title.</summary>
+public record CourseItemModel(CourseTopicModel List, CourseItemView Item);
 
 /// <summary>The form that chooses the groups of students a topic or an item is for.</summary>
 /// <param name="OfTopic">For an item: the groups its topic is for; empty when it is for everybody.</param>

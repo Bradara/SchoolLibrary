@@ -76,6 +76,17 @@ public class ItemThumbTests
         Assert.Equal(FNV("Дроби", 1, 0, 1000), one.Vary(1, 0, 1000));
     }
 
+    [Fact]
+    public void TopicArt_NeighborsDiffer_AndOnlyNearPointsAreJoined()
+    {
+        var arts = Enumerable.Range(0, 20).Select(n => TopicArt.For(Topic(n))).ToList();
+        Assert.All(arts, a => Assert.InRange(a.Pattern, 0, TopicArt.Patterns - 1));
+        Assert.All(arts.Zip(arts.Skip(1)), pair => Assert.NotEqual(pair.First.Pattern, pair.Second.Pattern));
+
+        Assert.Equal(arts[3].Points(), TopicArt.For(Topic(3)).Points());
+        Assert.Equal(new[] { ((0, 0), (100, 0)) }, TopicArt.Lines(new[] { (0, 0), (100, 0), (300, 0) }));
+    }
+
     private static int FNV(string text, int part, int min, int max)
     {
         ulong hash = 2166136261;

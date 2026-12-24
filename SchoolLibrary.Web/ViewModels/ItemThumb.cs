@@ -48,11 +48,14 @@ public sealed record ItemThumb(ThumbDrawing Drawing, string Color, string Title,
     /// <paramref name="part"/>: the drawings of two items differ a little, and one item always looks the same.
     /// Whole numbers, so the server's culture cannot put a decimal comma in the SVG.
     /// </summary>
-    public int Vary(int part, int min, int max)
+    public int Vary(int part, int min, int max) => Vary(Title, part, min, max);
+
+    /// <inheritdoc cref="Vary(int, int, int)"/>
+    internal static int Vary(string title, int part, int min, int max)
     {
         // FNV-1a: string.GetHashCode gives another number after every restart
         var hash = 2166136261u;
-        foreach (var ch in Title)
+        foreach (var ch in title)
         {
             hash = unchecked((hash ^ ch) * 16777619u);
         }

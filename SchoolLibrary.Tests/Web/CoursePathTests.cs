@@ -105,7 +105,18 @@ public class CoursePathTests
         // The teacher manages the exam, without the bar
         Assert.Equal("/Exams/Details?id=30", CourseLinks.Item(url, Course(CourseViewerRole.Owner), Exam));
         Assert.Null(CourseLinks.Item(url, course, Gone));
-        Assert.Equal("/Courses/Details?id=7#topic-2", CourseLinks.Topic(url, course, Second));
+        Assert.Equal("/Courses/Topic?id=2&courseId=7", CourseLinks.Topic(url, course, Second));
+        Assert.Equal("/Courses/Details?id=7#topic-2", CourseLinks.TopicEditor(url, course, Second));
+    }
+
+    [Fact]
+    public void TopicLink_KeepsThePreviewAndItsGroup()
+    {
+        var preview = Course() with { IsPreview = true };
+
+        Assert.Equal("/Courses/Topic?id=2&courseId=7&preview=true", CourseLinks.Topic(Url(), preview, Second));
+        Assert.Equal("/Courses/Topic?id=2&courseId=7&preview=true&group=4",
+            CourseLinks.Topic(Url(), preview with { PreviewGroup = new CourseGroupView(4, "А") }, Second));
     }
 
     [Fact]

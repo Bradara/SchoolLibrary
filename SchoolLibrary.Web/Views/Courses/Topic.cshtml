@@ -1,0 +1,130 @@
+@* One topic of a course: its items as cards. The course's teachers edit it on the course page *@
+@model SchoolLibrary.ViewModels.CourseTopicModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.Course;
+    var topic = Model.Topic;
+    ViewData["Title"] = $"{topic.Title} — {course.Title}";
+    var courseUrl = Url.Action("Details", new { id = course.Id, preview = course.IsPreview ? "true" : null, group = course.PreviewGroup?.Id });
+}
+
+<partial name="_MessagePartial" />
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a href="@courseUrl">@course.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@topic.NumberedTitle</li>
+    </ol>
+</nav>
+
+@if (course.IsPreview)
+{
+    <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
+        <span class="me-auto"><i class="bi bi-eye" aria-hidden="true"></i> Така темата я вижда записан ученик@(course.PreviewGroup != null ? $" от група „{course.PreviewGroup.Name}“" : course.Groups.Count > 0 ? " без група" : null).</span>
+        <a asp-action="Topic" asp-route-id="@topic.Id" asp-route-courseId="@course.Id" class="btn btn-sm btn-primary">Край на прегледа</a>
+    </div>
+}
+
+<header class="topic-hero" style="--subj:@ItemThumb.TopicColor(topic)">
+    <partial name="_TopicArt" model="TopicArt.For(topic)" />
+    <h1 class="h2 mb-1">
+        @if (topic.IsAnnouncements)
+        {
+            <i class="bi bi-megaphone" aria-hidden="true"></i>
+        }
+        @topic.NumberedTitle
+    </h1>
+    @if (!string.IsNullOrWhiteSpace(topic.Summary))
+    {
+        <p class="mb-0 course-summary">@topic.Summary</p>
+    }
+    <div class="d-flex flex-wrap align-items-center gap-2 topic-hero-state">
+        @if (topic.IsHidden)
+        {
+            <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита от учениците</span>
+        }
+        @if (topic.ShownFrom is { } from)
+        {
+            <partial name="_ShownFromBadge" model="from" />
+        }
+        @if (topic.Groups.Count > 0)
+        {
+            <partial name="_GroupsBadge" model="topic.Groups" />
+        }
+        @if (Model.MayEdit)
+        {
+            <a href="@CourseLinks.TopicEditor(Url, course, topic)" class="btn btn-sm btn-light"><i class="bi bi-pencil" aria-hidden="true"></i> Редактирай темата</a>
+        }
+    </div>
+</header>
+
+@if (topic.IsAnnouncements)
+{
+    <div class="mb-4"><partial name="_CourseAnnouncements" model="Model" /></div>
+}
+
+@if (topic.Items.Count > 0)
+{
+    <ul class="list-unstyled item-cards">
+        @foreach (var item in topic.Items)
+        {
+            var link = CourseLinks.Item(Url, course, item);
+            <li class="item-card @(item.IsNotShown ? "is-hidden" : null)" id="item-@item.Id">
+                <partial name="_ItemThumb" model="ItemThumb.For(item, topic)" />
+                <div class="item-card-body">
+                    <h2 class="item-card-title">
+                        @if (link != null)
+                        {
+                            <a href="@link">@item.Title</a>
+                        }
+                        else
+                        {
+                            <span class="text-body-secondary">@item.Title</span>
+                        }
+                    </h2>
+                    <div class="small text-body-secondary">
+                        <i class="bi @item.Icon" aria-hidden="true"></i> @item.Label@(item.ClassName != null ? $" · {item.ClassName}" : null)
+                        @if (item.DueOn is { } due)
+                        {
+                            <span class="d-block"><i class="bi bi-calendar-event" aria-hidden="true"></i> до @AssignmentLabels.Time(due)</span>
+                        }
+                    </div>
+                    @if (item.Note != null)
+                    {
+                        <p class="small mb-0 item-card-note">@item.Note</p>
+                    }
+                    <div class="item-card-state"><partial name="_ItemBadges" model="new CourseItemModel(Model, item)" /></div>
+                </div>
+            </li>
+        }
+    </ul>
+}
+else if (!topic.IsAnnouncements)
+{
+    <p class="text-body-secondary">@(Model.MayEdit ? "Темата все още е празна. Съдържанието се добавя от „Редактирай темата“." : "В темата все още няма съдържание.")</p>
+}
+
+<nav class="topic-nav" aria-label="Други теми">
+    @if (Model.Previous is { } previous)
+    {
+        <a href="@CourseLinks.Topic(Url, course, previous)" class="btn btn-outline-secondary" rel="prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="visually-hidden">Предишна тема:</span> <span class="text-truncate">@previous.NumberedTitle</span></a>
+    }
+    @if (Model.Next is { } next)
+    {
+        <a href="@CourseLinks.Topic(Url, course, next)" class="btn btn-primary ms-auto" rel="next"><span class="visually-hidden">Следваща тема:</span> <span class="text-truncate">@next.NumberedTitle</span> <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    }
+    else
+    {
+        <a href="@courseUrl" class="btn btn-outline-primary ms-auto"><i class="bi bi-easel2" aria-hidden="true"></i> Към курса</a>
+    }
+</nav>
+
+@section Scripts {
+    @if (User.Identity?.IsAuthenticated != true)
+    {
+        @* A visitor's practice answers are kept in this browser *@
+        <script src="~/js/sl-course-progress.js" asp-append-version="true"></script>
+    }
+}
