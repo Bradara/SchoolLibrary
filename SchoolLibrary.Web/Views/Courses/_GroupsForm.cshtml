@@ -3,7 +3,7 @@
 @if (Model.All.Count > 0)
 {
     <form method="post" asp-controller="CourseContent" asp-action="@Model.Action" class="mb-2">
-        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="courseId" value="@Model.CourseId" />
+        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="courseId" value="@Model.CourseId" /><input type="hidden" name="topicPage" value="@Model.TopicId" />
         <fieldset aria-describedby="@(Model.InputId)-help">
             <legend class="form-label small mb-1 float-none">Само за групи</legend>
             <div class="d-flex flex-wrap gap-2 align-items-center">

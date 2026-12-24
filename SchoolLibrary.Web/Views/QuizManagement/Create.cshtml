@@ -14,7 +14,7 @@
             <button type="submit" class="btn btn-primary">Създай</button>
             @if (Model.Placement is { } placement)
             {
-                <a asp-controller="Courses" asp-action="Content" asp-route-id="@placement.CourseId" asp-fragment="topic-@placement.TopicId" class="btn btn-link">Отказ</a>
+                <a asp-controller="Courses" asp-action="EditTopic" asp-route-id="@placement.TopicId" asp-route-courseId="@placement.CourseId" class="btn btn-link">Отказ</a>
             }
             else
             {

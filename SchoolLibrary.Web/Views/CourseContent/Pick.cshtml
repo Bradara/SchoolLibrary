@@ -94,7 +94,7 @@ else
         </ul>
         <div class="d-flex flex-wrap gap-2 align-items-center">
             <button type="submit" class="btn btn-primary">Добави избраните</button>
-            <a asp-controller="Courses" asp-action="Content" asp-route-id="@Model.Course.Id" asp-fragment="topic-@Model.Topic.Id" class="btn btn-link">Обратно към курса</a>
+            <a asp-controller="Courses" asp-action="EditTopic" asp-route-id="@Model.Topic.Id" asp-route-courseId="@Model.Course.Id" class="btn btn-link">Обратно към курса</a>
         </div>
     </form>
 

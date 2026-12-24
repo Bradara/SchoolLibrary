@@ -8,7 +8,8 @@ namespace SchoolLibrary.ViewModels;
 /// </summary>
 /// <param name="TopicId">The topic that is open, or null on the course page.</param>
 /// <param name="ItemId">The item that is open, or null on the page of a topic.</param>
-public sealed record CourseContentsModel(CourseView Course, int? TopicId = null, int? ItemId = null)
+/// <param name="Edits">Beside the editing page of a topic: the topics lead to their editing pages.</param>
+public sealed record CourseContentsModel(CourseView Course, int? TopicId = null, int? ItemId = null, bool Edits = false)
 {
     /// <summary>Where a view leaves its contents for the layout.</summary>
     public const string ViewDataKey = "CourseContents";

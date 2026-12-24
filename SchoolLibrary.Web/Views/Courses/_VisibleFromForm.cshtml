@@ -2,7 +2,7 @@
 @model SchoolLibrary.ViewModels.VisibleFromModel
 <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
     <form method="post" asp-controller="CourseContent" asp-action="@Model.TimeAction" class="d-flex flex-wrap gap-2 align-items-end">
-        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="courseId" value="@Model.CourseId" />
+        <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="courseId" value="@Model.CourseId" /><input type="hidden" name="topicPage" value="@Model.TopicId" />
         <div>
             <label class="form-label small mb-1" for="@Model.InputId">Покажи на учениците от</label>
             <input type="datetime-local" class="form-control form-control-sm" id="@Model.InputId" name="visibleFrom" required
@@ -13,7 +13,7 @@
     @if (Model.IsHidden || Model.ShownFrom != null)
     {
         <form method="post" asp-controller="CourseContent" asp-action="@Model.HiddenAction">
-            <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="courseId" value="@Model.CourseId" /><input type="hidden" name="hidden" value="false" />
+            <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="courseId" value="@Model.CourseId" /><input type="hidden" name="topicPage" value="@Model.TopicId" /><input type="hidden" name="hidden" value="false" />
             <button type="submit" class="btn btn-sm btn-outline-secondary">Покажи сега</button>
         </form>
     }

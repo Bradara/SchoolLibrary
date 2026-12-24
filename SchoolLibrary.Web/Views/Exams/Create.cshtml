@@ -50,8 +50,8 @@ else
                     <div class="alert alert-info d-flex gap-2 align-items-start">
                         <i class="bi bi-easel2 mt-1" aria-hidden="true"></i>
                         <div>
-                            Изпитът е за курса <a asp-controller="Courses" asp-action="Content" asp-route-id="@placement.CourseId"
-                                                 asp-fragment="topic-@placement.TopicId">„@placement.CourseTitle“</a>, тема „@placement.TopicTitle“.
+                            Изпитът е за курса <a asp-controller="Courses" asp-action="EditTopic" asp-route-id="@placement.TopicId"
+                                                 asp-route-courseId="@placement.CourseId">„@placement.CourseTitle“</a>, тема „@placement.TopicTitle“.
                             <div class="small">Без код: записаните ученици го започват от темата и решават с профила си — името идва от профила, номер не се иска. Не се вижда в каталога.</div>
                         </div>
                     </div>
@@ -92,7 +92,7 @@ else
                 <button type="submit" class="btn btn-primary">Назначи</button>
                 @if (placement != null)
                 {
-                    <a asp-controller="Courses" asp-action="Content" asp-route-id="@placement.CourseId" asp-fragment="topic-@placement.TopicId" class="btn btn-link">Отказ</a>
+                    <a asp-controller="Courses" asp-action="EditTopic" asp-route-id="@placement.TopicId" asp-route-courseId="@placement.CourseId" class="btn btn-link">Отказ</a>
                 }
                 else
                 {

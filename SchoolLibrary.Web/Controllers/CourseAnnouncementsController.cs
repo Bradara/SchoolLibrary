@@ -23,20 +23,20 @@ namespace SchoolLibrary.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Add(int courseId, string? text) =>
-            Back(await _announcements.AddAsync(courseId, text, Viewer), courseId, "Обявлението е публикувано.");
+        public async Task<IActionResult> Add(int courseId, int topicId, string? text) =>
+            Back(await _announcements.AddAsync(courseId, text, Viewer), courseId, topicId, "Обявлението е публикувано.");
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Update(int id, int courseId, string? text) =>
-            Back(await _announcements.UpdateAsync(id, text, Viewer), courseId, "Обявлението е запазено.");
+        public async Task<IActionResult> Update(int id, int courseId, int topicId, string? text) =>
+            Back(await _announcements.UpdateAsync(id, text, Viewer), courseId, topicId, "Обявлението е запазено.");
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id, int courseId) =>
-            Back(await _announcements.DeleteAsync(id, Viewer), courseId, "Обявлението е изтрито.");
+        public async Task<IActionResult> Delete(int id, int courseId, int topicId) =>
+            Back(await _announcements.DeleteAsync(id, Viewer), courseId, topicId, "Обявлението е изтрито.");
 
-        private IActionResult Back(ServiceResult result, int courseId, string success)
+        private IActionResult Back(ServiceResult result, int courseId, int topicId, string success)
         {
             if (result.Error == ServiceError.NotFound)
             {
@@ -49,7 +49,7 @@ namespace SchoolLibrary.Controllers
             }
 
             TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded ? success : result.Message;
-            return RedirectToAction("Content", "Courses", new { id = courseId }, "announcements");
+            return RedirectToAction("EditTopic", "Courses", new { id = topicId, courseId }, "announcements");
         }
     }
 }

@@ -32,7 +32,7 @@
                 </summary>
                 <ul class="list-unstyled mb-0">
                     <li>
-                        <a href="@CourseLinks.Topic(Url, course, topic)" aria-current="@(here && Model.ItemId == null ? "page" : null)">
+                        <a href="@(Model.Edits ? CourseLinks.TopicEditor(Url, course, topic) : CourseLinks.Topic(Url, course, topic))" aria-current="@(here && Model.ItemId == null ? "page" : null)">
                             <i class="bi bi-grid" aria-hidden="true"></i> <span class="name">Цялата тема</span>
                         </a>
                     </li>

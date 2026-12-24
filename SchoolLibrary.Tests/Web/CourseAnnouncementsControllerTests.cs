@@ -23,12 +23,12 @@ public class CourseAnnouncementsControllerTests
         _service.Setup(s => s.DeleteAsync(1, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
 
         foreach (var act in new Func<CourseAnnouncementsController, Task<IActionResult>>[]
-            { c => c.Add(5, "Т"), c => c.Update(1, 5, "Т"), c => c.Delete(1, 5) })
+            { c => c.Add(5, 12, "Т"), c => c.Update(1, 5, 12, "Т"), c => c.Delete(1, 5, 12) })
         {
             var controller = Controller();
             var redirect = Assert.IsType<RedirectToActionResult>(await act(controller));
             Assert.Equal("announcements", redirect.Fragment);
-            Assert.Equal(5, redirect.RouteValues!["id"]);
+            Assert.Equal(("EditTopic", (object?)12, (object?)5), (redirect.ActionName, redirect.RouteValues!["id"], redirect.RouteValues["courseId"]));
             Assert.NotNull(controller.TempData["SuccessMessage"]);
         }
     }
@@ -42,9 +42,9 @@ public class CourseAnnouncementsControllerTests
             .ReturnsAsync(ServiceResult.Failure(ServiceError.Conflict, "Архив"));
         var controller = Controller();
 
-        Assert.IsType<NotFoundResult>(await controller.Delete(1, 5));
-        Assert.IsType<ForbidResult>(await controller.Delete(1, 5));
-        Assert.IsType<RedirectToActionResult>(await controller.Delete(1, 5));
+        Assert.IsType<NotFoundResult>(await controller.Delete(1, 5, 12));
+        Assert.IsType<ForbidResult>(await controller.Delete(1, 5, 12));
+        Assert.IsType<RedirectToActionResult>(await controller.Delete(1, 5, 12));
         Assert.Equal("Архив", controller.TempData["ErrorMessage"]);
     }
 }

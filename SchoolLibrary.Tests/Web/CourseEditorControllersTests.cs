@@ -55,6 +55,14 @@ public class CourseEditorControllersTests
         Assert.Equal(fragment, redirect.Fragment);
     }
 
+    private static void AssertBackToTopic(IActionResult result, int topicId, string? fragment)
+    {
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(("Courses", "EditTopic"), (redirect.ControllerName, redirect.ActionName));
+        Assert.Equal((topicId, 5), (redirect.RouteValues!["id"], redirect.RouteValues["courseId"]));
+        Assert.Equal(fragment, redirect.Fragment);
+    }
+
     // ---------- The course page ----------
 
     [Fact]
@@ -116,6 +124,49 @@ public class CourseEditorControllersTests
         Assert.Equal(("Details", (object?)5), (redirect.ActionName, redirect.RouteValues!["id"]));
 
         Assert.IsType<NotFoundResult>(await Courses().Content(6));
+    }
+
+    [Fact]
+    public async Task EditTopic_IsForThoseWhoEdit_OthersGoToTheTopic()
+    {
+        var course = View(topics: TopicWithPractice());
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(course);
+
+        var model = Assert.IsType<CourseTopicModel>(Assert.IsType<ViewResult>(await Courses().EditTopic(1, 5)).Model);
+        Assert.True(model.Edits);
+        Assert.Equal(1, model.Topic.Id);
+
+        Assert.IsType<NotFoundResult>(await Courses().EditTopic(99, 5));   // a topic of another course
+        Assert.IsType<NotFoundResult>(await Courses().EditTopic(1, 6));    // a course the viewer does not see
+
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(course with { CanEditContent = false });
+        var redirect = Assert.IsType<RedirectToActionResult>(await Courses("s1", Roles.Student).EditTopic(1, 5));
+        Assert.Equal(("Topic", (object?)1, (object?)5), (redirect.ActionName, redirect.RouteValues!["id"], redirect.RouteValues["courseId"]));
+    }
+
+    [Fact]
+    public async Task EditTopic_LoadsTheAnnouncements_OnlyForTheirTopic()
+    {
+        var announcements = new Mock<ICourseAnnouncementService>();
+        announcements.Setup(a => a.GetForAsync(It.IsAny<CourseView>())).ReturnsAsync(new List<CourseAnnouncementView>());
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View(topics:
+            new[] { new CourseTopicView(2, 0, "Обявления", null, false, new List<CourseItemView>(), true), TopicWithPractice() }));
+
+        async Task<CourseTopicModel> Edit(int id) =>
+            Assert.IsType<CourseTopicModel>(Assert.IsType<ViewResult>(await Courses().EditTopic(id, 5, announcements.Object)).Model);
+
+        Assert.NotNull((await Edit(2)).Announcements);
+        Assert.Null((await Edit(1)).Announcements);
+    }
+
+    [Fact]
+    public void AnItem_KnowsWhetherItIsAtAnEnd()
+    {
+        var topic = TopicWithPractice();
+        var list = new CourseTopicModel(View(topics: topic), topic, 0);
+
+        Assert.Equal((true, false), (new CourseItemModel(list, topic.Items[0]).IsFirst, new CourseItemModel(list, topic.Items[0]).IsLast));
+        Assert.Equal((false, true), (new CourseItemModel(list, topic.Items[1]).IsFirst, new CourseItemModel(list, topic.Items[1]).IsLast));
     }
 
     [Fact]
@@ -352,7 +403,27 @@ public class CourseEditorControllersTests
     {
         _courses.Setup(c => c.MoveItemAsync(7, -1, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
 
+        AssertBackToTopic(await Content().MoveItem(7, 5, -1, topicPage: 12), 12, "item-7");
         AssertBackTo(await Content().MoveItem(7, 5, -1), 5, "item-7");
+    }
+
+    [Fact]
+    public async Task AnItemThatLeavesTheTopic_KeepsTheTeacherThere()
+    {
+        _courses.Setup(c => c.MoveItemToTopicAsync(7, 13, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        _courses.Setup(c => c.RemoveItemAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+
+        AssertBackToTopic(await Content().MoveItemToTopic(7, 5, topicId: 13, topicPage: 12), 12, "items");
+        AssertBackToTopic(await Content().RemoveItem(7, 5, topicPage: 12), 12, "items");
+    }
+
+    [Fact]
+    public async Task SetTopicHidden_BackToThePageItCameFrom()
+    {
+        _courses.Setup(c => c.SetTopicHiddenAsync(12, true, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+
+        AssertBackTo(await Content().SetTopicHidden(12, 5, true), 5, "topic-12");
+        AssertBackToTopic(await Content().SetTopicHidden(12, 5, true, topicPage: 12), 12, null);
     }
 
     [Theory]
@@ -374,8 +445,8 @@ public class CourseEditorControllersTests
         _courses.Setup(c => c.SetItemVisibleFromAsync(7, past, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
         var (topic, item) = (Content(), Content());
 
-        AssertBackTo(await topic.SetTopicVisibleFrom(12, 5, ahead), 5, "topic-12");
-        AssertBackTo(await item.SetItemVisibleFrom(7, 5, past), 5, "item-7");
+        AssertBackToTopic(await topic.SetTopicVisibleFrom(12, 5, ahead), 12, null);
+        AssertBackToTopic(await item.SetItemVisibleFrom(7, 5, past, topicPage: 12), 12, "item-7");
 
         Assert.Equal($"Темата ще се покаже на учениците на {ahead:dd.MM.yyyy HH:mm}.", topic.TempDataText("SuccessMessage"));
         Assert.Equal("Избраният час вече е минал, затова елементът се показва веднага.", item.TempDataText("SuccessMessage"));
@@ -386,7 +457,7 @@ public class CourseEditorControllersTests
     {
         var controller = Content();
 
-        AssertBackTo(await controller.SetTopicVisibleFrom(12, 5, null), 5, "topic-12");
+        AssertBackToTopic(await controller.SetTopicVisibleFrom(12, 5, null), 12, null);
         AssertBackTo(await controller.SetItemVisibleFrom(7, 5, null), 5, "item-7");
 
         Assert.Equal("Изберете дата и час.", controller.TempDataText("ErrorMessage"));
@@ -397,7 +468,7 @@ public class CourseEditorControllersTests
     public void VisibleFromModel_ShowsTheTimeAsTheTeacherTypedIt()
     {
         var typed = new DateTime(2027, 1, 12, 8, 0, 0);
-        var model = new VisibleFromModel(true, 5, 12, false, typed.ToUniversalTime());
+        var model = new VisibleFromModel(true, 5, 12, 12, false, typed.ToUniversalTime());
 
         Assert.Equal("2027-01-12T08:00", model.InputValue);
         Assert.Equal(("SetTopicVisibleFrom", "SetTopicHidden", "topic-from-12"), (model.TimeAction, model.HiddenAction, model.InputId));
@@ -415,7 +486,7 @@ public class CourseEditorControllersTests
 
         var result = await controller.Add(12, 5, new List<string> { "r:1", "q:2", "e:3" });
 
-        AssertBackTo(result, 5, "topic-12");
+        AssertBackToTopic(result, 12, "items");
         Assert.Equal(new[] { new CourseTarget(CourseItemKind.Resource, 1), new CourseTarget(CourseItemKind.Quiz, 2), new CourseTarget(CourseItemKind.Exam, 3) }, sent);
         Assert.Equal("Добавени са 3 елемента.", controller.TempDataText("SuccessMessage"));
     }
@@ -482,8 +553,8 @@ public class CourseEditorControllersTests
         var (topic, item, wrong) = (Content(), Content(), Content());
         wrong.ModelState.AddModelError("groupIds", "x");
 
-        AssertBackTo(await topic.SetTopicGroups(12, 5, new List<int> { 3 }, groups.Object), 5, "topic-12");
-        AssertBackTo(await item.SetItemGroups(7, 5, null, groups.Object), 5, "item-7");
+        AssertBackToTopic(await topic.SetTopicGroups(12, 5, new List<int> { 3 }, groups.Object), 12, null);
+        AssertBackToTopic(await item.SetItemGroups(7, 5, null, groups.Object, topicPage: 12), 12, "item-7");
         AssertBackTo(await wrong.SetItemGroups(7, 5, new List<int>(), groups.Object), 5, "item-7");
 
         Assert.Equal("Темата е само за избраните групи.", topic.TempDataText("SuccessMessage"));

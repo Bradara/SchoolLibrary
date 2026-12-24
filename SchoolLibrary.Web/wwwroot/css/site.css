@@ -2240,14 +2240,6 @@ a.lesson-step:focus-visible {
 }
 
 /* ---------- Course page ---------- */
-.course-topic.is-hidden {
-    border-style: dashed;
-}
-
-.course-topic.is-hidden > .card-body > :not(.d-flex, .collapse, .collapsing) {
-    opacity: .75;
-}
-
 .course-summary {
     white-space: pre-line;
 }
@@ -2275,10 +2267,6 @@ a.lesson-step:focus-visible {
 .course-items .item-thumb {
     flex: none;
     width: 5rem;
-}
-
-.course-item-note {
-    margin-left: 5.5rem;
 }
 
 /* The picture of a course item (_ItemThumb): a drawing in the tones of the topic's color, or a cover */
@@ -2670,23 +2658,15 @@ a.lesson-step:focus-visible {
     }
 }
 
-.course-toc {
-    position: sticky;
-    top: 1rem;
-}
-
-.course-toc li {
-    padding: .15rem 0;
-}
-
 .course-announcement {
     padding: .5rem 0;
     border-top: 1px solid var(--bs-border-color-translucent);
 }
 
-.course-topic,
+.topic-row,
 .course-announcements,
 #new-topic,
+#items,
 .course-item {
     scroll-margin-top: 1rem;
 }
@@ -2955,7 +2935,8 @@ a.lesson-step:focus-visible {
   font-weight: 600;
 }
 
-.course-contents .dot {
+.course-contents .dot,
+.topic-dot {
   display: grid;
   place-items: center;
   flex: none;
@@ -3029,4 +3010,38 @@ a.lesson-step:focus-visible {
   .course-contents .chevron {
     transition: none;
   }
+}
+
+/* The list of topics on the editing page of a course */
+.topic-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  padding: .6rem .8rem;
+  border: 1px solid var(--bs-border-color);
+  border-left: .3rem solid var(--subj);
+  border-radius: .5rem;
+  margin-bottom: .5rem;
+}
+
+.topic-row-text {
+  flex: 1 1 11rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topic-row.is-hidden {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.topic-row.is-hidden .topic-row-text a {
+  color: var(--bs-secondary-color);
+}
+
+/* The row that was just changed, after a button brings the teacher back to it */
+.topic-row:target,
+.course-item:target {
+  background: var(--bs-tertiary-bg);
 }

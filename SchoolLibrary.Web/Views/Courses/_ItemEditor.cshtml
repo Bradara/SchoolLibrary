@@ -1,0 +1,99 @@
+@* One item on the editing page of its topic: the arrows for the order, and everything else in one menu *@
+@model SchoolLibrary.ViewModels.CourseItemModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.List.Course;
+    var topic = Model.List.Topic;
+    var item = Model.Item;
+    var link = CourseLinks.Item(Url, course, item);
+}
+<li class="course-item @(item.IsNotShown ? "is-hidden" : null)" id="item-@item.Id">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <partial name="_ItemThumb" model="ItemThumb.For(item, topic)" />
+        <div class="course-item-text">
+            <span class="visually-hidden">@item.Label:</span>
+            @if (link != null)
+            {
+                <a href="@link">@item.Title</a>
+            }
+            else
+            {
+                <span class="text-body-secondary">@item.Title</span>
+            }
+            <span class="small text-body-secondary">· @item.Label@(item.ClassName != null ? $" · {item.ClassName}" : null)@(item.DueOn is { } due ? $" · до {AssignmentLabels.Time(due)}" : null)</span>
+            <partial name="_ItemBadges" model="Model" />
+            @if (item.Note != null)
+            {
+                <div class="small text-body-secondary"><i class="bi bi-info-circle" aria-hidden="true"></i> @item.Note</div>
+            }
+        </div>
+        <div class="d-flex gap-1 ms-auto" role="group" aria-label="@item.Title">
+            <form method="post" asp-controller="CourseContent" asp-action="MoveItem">
+                <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="topicPage" value="@topic.Id" /><input type="hidden" name="direction" value="-1" />
+                <button type="submit" class="btn btn-sm btn-outline-secondary" disabled="@Model.IsFirst" aria-label="Нагоре: @item.Title"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+            </form>
+            <form method="post" asp-controller="CourseContent" asp-action="MoveItem">
+                <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="topicPage" value="@topic.Id" /><input type="hidden" name="direction" value="1" />
+                <button type="submit" class="btn btn-sm btn-outline-secondary" disabled="@Model.IsLast" aria-label="Надолу: @item.Title"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+            </form>
+            <div class="dropdown">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Още за: @item.Title"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <form method="post" asp-controller="CourseContent" asp-action="SetItemHidden">
+                            <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="topicPage" value="@topic.Id" /><input type="hidden" name="hidden" value="@(item.IsHidden ? "false" : "true")" />
+                            <button type="submit" class="dropdown-item"><i class="bi @(item.IsHidden ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i> @(item.IsHidden ? "Покажи на учениците" : "Скрий от учениците")</button>
+                        </form>
+                    </li>
+                    <li>
+                        <button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#item-edit-@item.Id" aria-expanded="false" aria-controls="item-edit-@item.Id">
+                            <i class="bi bi-sliders" aria-hidden="true"></i> Указание, показване@(course.Groups.Count > 0 ? ", групи" : null)@(course.Topics.Count > 1 ? ", друга тема" : null)
+                        </button>
+                    </li>
+                    @if (item.Kind != CourseItemKind.Assignment)
+                    {
+                        <li><hr class="dropdown-divider" /></li>
+                        <li>
+                            <form method="post" asp-controller="CourseContent" asp-action="RemoveItem"
+                                  data-confirm="Да се махне ли „@item.Title“ от темата? Самият материал остава.">
+                                <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="topicPage" value="@topic.Id" />
+                                <button type="submit" class="dropdown-item text-danger-emphasis"><i class="bi bi-x-lg" aria-hidden="true"></i> Махни от темата</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="collapse" id="item-edit-@item.Id">
+        <div class="card card-body mt-2">
+            <form method="post" asp-controller="CourseContent" asp-action="SetItemNote" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+                <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="topicPage" value="@topic.Id" />
+                <div class="flex-grow-1">
+                    <label class="form-label small mb-1" for="note-@item.Id">Указание към учениците</label>
+                    <input class="form-control form-control-sm" id="note-@item.Id" name="note" value="@item.Note" maxlength="200" placeholder="напр. Прочетете до стр. 12" />
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary">Запази</button>
+            </form>
+            <partial name="_VisibleFromForm" model="VisibleFromModel.For(course, topic, item)" />
+            <partial name="_GroupsForm" model="CourseGroupsModel.For(course, topic, item)" />
+            @if (course.Topics.Count > 1)
+            {
+                <form method="post" asp-controller="CourseContent" asp-action="MoveItemToTopic" class="d-flex flex-wrap gap-2 align-items-end">
+                    <input type="hidden" name="id" value="@item.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="topicPage" value="@topic.Id" />
+                    <div class="flex-grow-1">
+                        <label class="form-label small mb-1" for="move-@item.Id">Премести в тема</label>
+                        <select class="form-select form-select-sm" id="move-@item.Id" name="topicId">
+                            @foreach (var other in course.Topics.Where(t => t.Id != topic.Id))
+                            {
+                                <option value="@other.Id">@other.NumberedTitle</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Премести</button>
+                </form>
+            }
+        </div>
+    </div>
+</li>

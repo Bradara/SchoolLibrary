@@ -1,0 +1,142 @@
+@* Where the course's teachers edit one topic: its settings, what is in it and the order. Each button is a small form (POST
+   with the anti-forgery token) that comes back to the same place *@
+@model SchoolLibrary.ViewModels.CourseTopicModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.Course;
+    var topic = Model.Topic;
+    ViewData["Title"] = $"Редакция: {topic.Title} — {course.Title}";
+    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(course, topic.Id) is { } contents ? contents with { Edits = true } : null;
+}
+
+<partial name="_MessagePartial" />
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@course.Id">@course.Title</a></li>
+        <li class="breadcrumb-item"><a asp-action="Content" asp-route-id="@course.Id">Редакция</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@topic.NumberedTitle</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h1 class="h2 mb-0 me-auto text-break">
+        @if (topic.IsAnnouncements)
+        {
+            <i class="bi bi-megaphone" aria-hidden="true"></i>
+        }
+        @topic.NumberedTitle
+    </h1>
+    <a href="@CourseLinks.Topic(Url, course, topic)" class="btn btn-sm btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Готово</a>
+</div>
+
+@if (topic.IsNotShown || topic.Groups.Count > 0)
+{
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        @if (topic.IsHidden)
+        {
+            <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита от учениците</span>
+        }
+        @if (topic.ShownFrom is { } from)
+        {
+            <partial name="_ShownFromBadge" model="from" />
+        }
+        @if (topic.Groups.Count > 0)
+        {
+            <partial name="_GroupsBadge" model="topic.Groups" />
+        }
+    </div>
+}
+@if (!string.IsNullOrWhiteSpace(topic.Summary))
+{
+    <p class="text-body-secondary mb-2 course-summary">@topic.Summary</p>
+}
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#topic-settings" aria-expanded="false" aria-controls="topic-settings">
+        <i class="bi bi-sliders" aria-hidden="true"></i> Име, описание, показване@(course.Groups.Count > 0 ? ", групи" : null)
+    </button>
+    <form method="post" asp-controller="CourseContent" asp-action="SetTopicHidden">
+        <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" /><input type="hidden" name="topicPage" value="@topic.Id" /><input type="hidden" name="hidden" value="@(topic.IsHidden ? "false" : "true")" />
+        <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi @(topic.IsHidden ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i> @(topic.IsHidden ? "Покажи на учениците" : "Скрий от учениците")</button>
+    </form>
+</div>
+
+<div class="collapse" id="topic-settings">
+    <div class="card card-body mb-3">
+        <form method="post" asp-controller="CourseContent" asp-action="UpdateTopic" class="mb-3">
+            <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" />
+            <label class="form-label small mb-1" for="topic-title">Име на темата</label>
+            <input class="form-control form-control-sm mb-2" id="topic-title" name="title" value="@topic.Title" maxlength="200" required />
+            <label class="form-label small mb-1" for="topic-summary">Кратко описание</label>
+            <textarea class="form-control form-control-sm mb-2" id="topic-summary" name="summary" rows="2" maxlength="1000">@topic.Summary</textarea>
+            <button type="submit" class="btn btn-sm btn-primary">Запази</button>
+        </form>
+        <partial name="_VisibleFromForm" model="VisibleFromModel.For(course, topic)" />
+        <partial name="_GroupsForm" model="CourseGroupsModel.For(course, topic)" />
+    </div>
+</div>
+
+@if (topic.IsAnnouncements)
+{
+    <div class="mb-4"><partial name="_CourseAnnouncements" model="Model" /></div>
+}
+
+<section id="items" aria-labelledby="items-title">
+    <h2 class="section-title" id="items-title">@(topic.IsAnnouncements ? "Материали към обявленията" : "Съдържание")</h2>
+    @* Each kind: picked from what there is, or made in the course (then not in the catalog) *@
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="small text-body-secondary">Добави:</span>
+        <div class="dropdown">
+            <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-journal-plus" aria-hidden="true"></i> Ресурс
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id" asp-route-source="Lessons"><i class="bi bi-search" aria-hidden="true"></i> Избери от библиотеката</a></li>
+                <li><hr class="dropdown-divider" /></li>
+                <li><h3 class="dropdown-header">Създай нов в курса</h3></li>
+                <li><a class="dropdown-item" asp-controller="Resources" asp-action="Create" asp-route-kind="Lesson" asp-route-topic="@topic.Id"><i class="bi bi-mortarboard" aria-hidden="true"></i> Урок</a></li>
+                <li><a class="dropdown-item" asp-controller="Resources" asp-action="Write" asp-route-topic="@topic.Id"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i> Документ</a></li>
+                <li><a class="dropdown-item" asp-controller="Resources" asp-action="Upload" asp-route-topic="@topic.Id"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> Качен материал</a></li>
+                <li><a class="dropdown-item" asp-controller="Resources" asp-action="Create" asp-route-kind="External" asp-route-topic="@topic.Id"><i class="bi bi-link-45deg" aria-hidden="true"></i> Връзка към ресурс</a></li>
+            </ul>
+        </div>
+        <div class="dropdown">
+            <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-card-checklist" aria-hidden="true"></i> Тест
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id" asp-route-source="Quizzes"><i class="bi bi-search" aria-hidden="true"></i> Избери от упражненията си</a></li>
+                <li><a class="dropdown-item" asp-controller="QuizManagement" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Създай ново упражнение</a></li>
+            </ul>
+        </div>
+        <div class="dropdown">
+            <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i> Изпит
+            </button>
+            <ul class="dropdown-menu">
+                <li><a class="dropdown-item" asp-controller="CourseContent" asp-action="Pick" asp-route-id="@topic.Id" asp-route-courseId="@course.Id" asp-route-source="Exams"><i class="bi bi-search" aria-hidden="true"></i> Избери от изпитите си</a></li>
+                <li><a class="dropdown-item" asp-controller="Exams" asp-action="Create" asp-route-topic="@topic.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Създай нов изпит в курса</a></li>
+            </ul>
+        </div>
+        <a class="btn btn-sm btn-outline-primary" asp-controller="Assignments" asp-action="Create" asp-route-topic="@topic.Id">
+            <i class="bi bi-journal-check" aria-hidden="true"></i> Задание
+        </a>
+    </div>
+
+    @if (topic.Items.Count == 0)
+    {
+        <p class="text-body-secondary">@(topic.IsAnnouncements ? "Няма добавени материали." : "Темата все още е празна. Добавете ресурс, тест, изпит или задание.")</p>
+    }
+    else
+    {
+        <ol class="list-unstyled course-items">
+            @foreach (var item in topic.Items)
+            {
+                <partial name="_ItemEditor" model="new CourseItemModel(Model, item)" />
+            }
+        </ol>
+    }
+</section>

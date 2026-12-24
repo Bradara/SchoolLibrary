@@ -107,7 +107,7 @@
         }
         else
         {
-            <a asp-controller="Courses" asp-action="Content" asp-route-id="@courseId" asp-fragment="topic-@placement!.TopicId" class="btn btn-link">Отказ</a>
+            <a asp-controller="Courses" asp-action="EditTopic" asp-route-id="@placement!.TopicId" asp-route-courseId="@courseId" class="btn btn-link">Отказ</a>
         }
     </div>
 </form>

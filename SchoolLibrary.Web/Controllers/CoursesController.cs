@@ -125,10 +125,9 @@ namespace SchoolLibrary.Controllers
             return View(course);
         }
 
-        // GET: Courses/Content/5 — where the course's teachers edit the topics and the items. Whoever only reads the
-        // course (also its teachers while it is archived) goes to the course page
-        public async Task<IActionResult> Content(int id, [FromServices] ICourseAnnouncementService? announcements = null,
-            [FromServices] IReviewService? reviews = null)
+        // GET: Courses/Content/5 — where the course's teachers arrange the topics. Whoever only reads the course (also its
+        // teachers while it is archived) goes to the course page
+        public async Task<IActionResult> Content(int id, [FromServices] IReviewService? reviews = null)
         {
             var course = await _courses.GetAsync(id, Viewer);
             if (course == null)
@@ -142,8 +141,30 @@ namespace SchoolLibrary.Controllers
             }
 
             await LoadStatesAsync(course, course.Topics.SelectMany(t => t.Items).ToList(), null, null, reviews);
-            ViewData[AnnouncementsKey] = announcements != null ? await announcements.GetForAsync(course) : null;
             return View(course);
+        }
+
+        // GET: Courses/EditTopic/12?courseId=5 — where the course's teachers edit one topic and its items
+        public async Task<IActionResult> EditTopic(int id, int courseId, [FromServices] ICourseAnnouncementService? announcements = null,
+            [FromServices] IReviewService? reviews = null)
+        {
+            var course = await _courses.GetAsync(courseId, Viewer);
+            var index = course?.Topics.ToList().FindIndex(t => t.Id == id) ?? -1;
+            if (course == null || index < 0)
+            {
+                return NotFound();
+            }
+
+            if (!course.CanEditContent)
+            {
+                return RedirectToAction(nameof(Topic), new { id, courseId });
+            }
+
+            var topic = course.Topics[index];
+            await LoadStatesAsync(course, topic.Items, null, null, reviews);
+            return View(new CourseTopicModel(course, topic, index,
+                Announcements: topic.IsAnnouncements && announcements != null ? await announcements.GetForAsync(course) : null,
+                WaitingWork: ViewData[WaitingWorkKey] as IReadOnlyDictionary<int, int>));
         }
 
         // GET: Courses/Topic/12?courseId=5 — one topic with its items as cards. The same rights and the same preview as

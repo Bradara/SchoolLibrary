@@ -390,9 +390,9 @@ public static class CourseLinks
             group = course.PreviewGroup?.Id
         });
 
-    /// <summary>The editing page of the course at a topic.</summary>
+    /// <summary>The page where the course's teachers edit one topic.</summary>
     public static string? TopicEditor(IUrlHelper url, CourseView course, CourseTopicView topic) =>
-        url.Action("Content", "Courses", new { id = course.Id }, null, null, "topic-" + topic.Id.ToString(CultureInfo.InvariantCulture));
+        url.Action("EditTopic", "Courses", new { id = topic.Id, courseId = course.Id });
 
     /// <summary>
     /// The page of an item. A teacher goes to an exam's management page, a student to the exam entry (a course exam's own
@@ -554,17 +554,22 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
 }
 
 /// <summary>An item with its topic, for the badges next to its title.</summary>
-public record CourseItemModel(CourseTopicModel List, CourseItemView Item);
+public record CourseItemModel(CourseTopicModel List, CourseItemView Item)
+{
+    public bool IsFirst => List.Topic.Items.Count > 0 && List.Topic.Items[0].Id == Item.Id;
+
+    public bool IsLast => List.Topic.Items.Count > 0 && List.Topic.Items[^1].Id == Item.Id;
+}
 
 /// <summary>The form that chooses the groups of students a topic or an item is for.</summary>
 /// <param name="OfTopic">For an item: the groups its topic is for; empty when it is for everybody.</param>
 public record CourseGroupsModel(bool IsTopic, int CourseId, int Id, IReadOnlyList<CourseGroupView> All,
-    IReadOnlyList<CourseGroupView> Chosen, IReadOnlyList<CourseGroupView> OfTopic)
+    IReadOnlyList<CourseGroupView> Chosen, IReadOnlyList<CourseGroupView> OfTopic, int TopicId)
 {
-    public static CourseGroupsModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, course.Groups, topic.Groups, []);
+    public static CourseGroupsModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, course.Groups, topic.Groups, [], topic.Id);
 
     public static CourseGroupsModel For(CourseView course, CourseTopicView topic, CourseItemView item) =>
-        new(false, course.Id, item.Id, course.Groups, item.Groups, topic.Groups);
+        new(false, course.Id, item.Id, course.Groups, item.Groups, topic.Groups, topic.Id);
 
     public string Action => IsTopic ? "SetTopicGroups" : "SetItemGroups";
 
@@ -576,11 +581,11 @@ public record CourseGroupsModel(bool IsTopic, int CourseId, int Id, IReadOnlyLis
 }
 
 /// <summary>The form that chooses from when the students see a topic or an item.</summary>
-public record VisibleFromModel(bool IsTopic, int CourseId, int Id, bool IsHidden, DateTime? ShownFrom)
+public record VisibleFromModel(bool IsTopic, int CourseId, int TopicId, int Id, bool IsHidden, DateTime? ShownFrom)
 {
-    public static VisibleFromModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, topic.IsHidden, topic.ShownFrom);
+    public static VisibleFromModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, topic.Id, topic.IsHidden, topic.ShownFrom);
 
-    public static VisibleFromModel For(CourseView course, CourseItemView item) => new(false, course.Id, item.Id, item.IsHidden, item.ShownFrom);
+    public static VisibleFromModel For(CourseView course, CourseTopicView topic, CourseItemView item) => new(false, course.Id, topic.Id, item.Id, item.IsHidden, item.ShownFrom);
 
     public string TimeAction => IsTopic ? "SetTopicVisibleFrom" : "SetItemVisibleFrom";
 

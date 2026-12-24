@@ -17,7 +17,7 @@
                 <input type="submit" value="Запази" class="btn btn-primary" />
                 @if (Model.Placement is { } placement)
                 {
-                    <a asp-controller="Courses" asp-action="Content" asp-route-id="@placement.CourseId" asp-fragment="topic-@placement.TopicId" class="btn btn-secondary">Отказ</a>
+                    <a asp-controller="Courses" asp-action="EditTopic" asp-route-id="@placement.TopicId" asp-route-courseId="@placement.CourseId" class="btn btn-secondary">Отказ</a>
                 }
                 else
                 {

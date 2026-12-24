@@ -106,7 +106,7 @@ public class CoursePathTests
         Assert.Equal("/Exams/Details?id=30", CourseLinks.Item(url, Course(CourseViewerRole.Owner), Exam));
         Assert.Null(CourseLinks.Item(url, course, Gone));
         Assert.Equal("/Courses/Topic?id=2&courseId=7", CourseLinks.Topic(url, course, Second));
-        Assert.Equal("/Courses/Content?id=7#topic-2", CourseLinks.TopicEditor(url, course, Second));
+        Assert.Equal("/Courses/EditTopic?id=2&courseId=7", CourseLinks.TopicEditor(url, course, Second));
     }
 
     [Fact]
