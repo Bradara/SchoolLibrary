@@ -885,6 +885,13 @@ namespace SchoolLibrary.Data
                 });
             });
 
+            builder.Entity<CourseItemVisit>(visit =>
+            {
+                visit.HasKey(v => new { v.ItemId, v.UserId });
+                visit.HasOne(v => v.Item).WithMany().HasForeignKey(v => v.ItemId).OnDelete(DeleteBehavior.Cascade);
+                visit.HasOne(v => v.User).WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Cascade);
+            });
+
             // An assignment belongs to its course and comes with its grade scale (like an exam)
             builder.Entity<Assignment>(assignment =>
             {
@@ -1017,6 +1024,7 @@ namespace SchoolLibrary.Data
         public DbSet<CourseGroup> CourseGroups { get; set; }
         public DbSet<CourseTopic> CourseTopics { get; set; }
         public DbSet<CourseItem> CourseItems { get; set; }
+        public DbSet<CourseItemVisit> CourseItemVisits { get; set; }
         public DbSet<CourseAnnouncement> CourseAnnouncements { get; set; }
         public DbSet<Assignment> Assignments { get; set; }
         public DbSet<AssignmentFile> AssignmentFiles { get; set; }

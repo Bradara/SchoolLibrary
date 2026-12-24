@@ -7,7 +7,7 @@
 @using SchoolLibrary.Extensions
 @{
     ViewData["Title"] = Model.Title;
-    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(Model);
+    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(Model, completion: ViewData[SchoolLibrary.Controllers.CoursesController.CompletionKey] as CourseCompletion);
     var role = Model.IsPreview ? null : CourseLabels.Role(Model.Role);
     var teacherTools = Model.SeesHidden && !Model.IsPreview;
     var signedIn = User.Identity?.IsAuthenticated == true;
@@ -15,6 +15,7 @@
     var waitingWork = ViewData[SchoolLibrary.Controllers.CoursesController.WaitingWorkKey] as IReadOnlyDictionary<int, int>;
     var submissions = ViewData[SchoolLibrary.Controllers.CoursesController.SubmissionStatesKey]
         as IReadOnlyDictionary<int, SchoolLibrary.Services.Assignments.SubmissionState>;
+    var completion = ViewData[SchoolLibrary.Controllers.CoursesController.CompletionKey] as CourseCompletion;
     var edits = Model.CanEditContent && !Model.IsPreview;
     var progress = ViewData[SchoolLibrary.Controllers.CoursesController.PracticeProgressKey]
         as IReadOnlyDictionary<int, SchoolLibrary.Services.Quizzes.PracticeProgress>;
@@ -180,6 +181,11 @@
     <div class="alert alert-info small">Виждате курса като администратор. Темите и съдържанието се редактират от учителите на курса.</div>
 }
 
+@if (completion is { Total: > 0 })
+{
+    <partial name="_CourseResume" model="new CourseResumeModel(Model, completion)" />
+}
+
 @Html.MarkdownBlock(Model.Description)
 
 @if (!Model.ContentVisible)
@@ -201,8 +207,8 @@
 }
 else
 {
-    var topics = Model.Topics.Select((t, i) => new TopicCardModel(new CourseTopicModel(Model, t, i, progress, announcements, submissions, waitingWork))).ToList();
-    var news = topics.FirstOrDefault(t => t.Topic.IsAnnouncements);
+    var topics = Model.Topics.Select((t, i) => new TopicCardModel(new CourseTopicModel(Model, t, i, progress, announcements, submissions, waitingWork, Completion: completion))).ToDictionary(t => t.Topic.Id);
+    var news = topics.Values.FirstOrDefault(t => t.Topic.IsAnnouncements);
 
     @* An empty strip is of use only to those who write there *@
     @if (news != null && (edits || news.Topic.Items.Count > 0 || announcements is { Count: > 0 }))
@@ -211,16 +217,23 @@ else
     }
 
     <ul class="list-unstyled item-cards topic-cards">
-        @foreach (var topic in topics.Where(t => !t.Topic.IsAnnouncements))
+        @foreach (var topic in Model.Outline.Where(t => !t.IsAnnouncements))
         {
-            <partial name="_TopicCard" model="topic" />
+            if (Model.HasLocked(topic))
+            {
+                <partial name="_LockedTopicCard" model="topic" />
+            }
+            else
+            {
+                <partial name="_TopicCard" model="topics[topic.Id]" />
+            }
         }
         @if (edits)
         {
             <li class="new-topic-card"><a asp-action="Content" asp-route-id="@Model.Id" asp-fragment="new-topic"><i class="bi bi-plus-lg" aria-hidden="true"></i> Нова тема</a></li>
         }
     </ul>
-    @if (Model.Topics.All(t => t.IsAnnouncements) && !edits)
+    @if (Model.Outline.All(t => t.IsAnnouncements) && !edits)
     {
         <p class="text-body-secondary">Курсът все още няма теми.</p>
     }

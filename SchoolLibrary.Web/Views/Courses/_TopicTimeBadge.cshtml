@@ -1,0 +1,10 @@
+@* For the course's teachers: when the students will start to see the topic, and whether they see its name until then *@
+@model SchoolLibrary.Services.Courses.CourseTopicView
+@if (Model.ShownFrom is { } from)
+{
+    <partial name="~/Views/Courses/_ShownFromBadge.cshtml" model="from" />
+    @if (Model.IsLocked)
+    {
+        <span class="badge text-bg-secondary fw-normal"><i class="bi bi-lock" aria-hidden="true"></i> името ѝ се вижда</span>
+    }
+}

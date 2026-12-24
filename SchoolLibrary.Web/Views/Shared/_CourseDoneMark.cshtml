@@ -1,0 +1,21 @@
+@* In the course bar, only for the student: the mark of a material, and the button that takes it off or puts it back *@
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@model CoursePathBarModel
+@if (Model.Completion is { } completion && Model.Item.Kind == CourseItemKind.Resource)
+{
+    var done = completion.IsDone(Model.Item);
+    <form method="post" asp-controller="CourseProgress" asp-action="SetDone" asp-route-id="@Model.Course.Id" class="course-done-form">
+        <input type="hidden" name="item" value="@Model.Item.Id" />
+        <input type="hidden" name="done" value="@(done ? "false" : "true")" />
+        @if (done)
+        {
+            <span class="small"><i class="bi bi-check-circle-fill done-icon" aria-hidden="true"></i> Разгледано</span>
+            <button type="submit" class="btn btn-sm btn-link p-0 course-path-topic">Махни отметката</button>
+        }
+        else
+        {
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-circle" aria-hidden="true"></i> Отбележи като разгледано</button>
+        }
+    </form>
+}

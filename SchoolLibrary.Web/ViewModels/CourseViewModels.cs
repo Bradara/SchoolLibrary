@@ -142,6 +142,15 @@ public class CourseIndexViewModel
 /// <summary>Short labels for the access levels and the viewer's place in a course.</summary>
 public static class CourseLabels
 {
+    /// <summary>What a check mark on an item means.</summary>
+    public static string Done(CourseItemKind kind) => kind switch
+    {
+        CourseItemKind.Quiz => "Решено",
+        CourseItemKind.Exam => "Предаден",
+        CourseItemKind.Assignment => "Предадено",
+        _ => "Разгледано"
+    };
+
     public static string Access(CourseAccess access) => access switch
     {
         CourseAccess.Open => "Отворен",
@@ -309,6 +318,9 @@ public sealed record CoursePathBarModel(CourseView Course, CourseTopicView Topic
 {
     public const string ViewDataKey = "CoursePath";
 
+    /// <summary>What the student has done in the course; null for everybody else.</summary>
+    public CourseCompletion? Completion { get; init; }
+
     /// <summary>For the course's teachers: when the students will see the item (its own time or its topic's, the later one).</summary>
     public DateTime? ShownFrom => Item.ShownFrom == null || Topic.ShownFrom > Item.ShownFrom ? Topic.ShownFrom : Item.ShownFrom;
 
@@ -363,6 +375,14 @@ public sealed record CoursePathBarModel(CourseView Course, CourseTopicView Topic
         var item = course?.Topics.SelectMany(t => t.Items).FirstOrDefault(i => i.Kind == kind && i.TargetId == targetId);
         return item == null ? null : ForItem(course, item.Id, kind, targetId);
     }
+
+    /// <summary>
+    /// The bar with what the student has done; the item it is for is now opened. The same bar for everybody else.
+    /// </summary>
+    public static async Task<CoursePathBarModel?> OpenedAsync(CoursePathBarModel? bar, ICourseCompletionService? completion, ResourceViewer viewer) =>
+        bar == null || completion == null
+            ? bar
+            : bar with { Completion = await completion.OpenedAsync(bar.Course, bar.Item.Id, viewer.UserId) };
 
     /// <summary>Loads the course for the viewer and builds the bar (see <see cref="ForItem"/>).</summary>
     public static async Task<CoursePathBarModel?> LoadAsync(ICourseService? courses, int? courseId, int? courseItemId,
@@ -518,7 +538,8 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
     IReadOnlyList<CourseAnnouncementView>? Announcements = null,
     IReadOnlyDictionary<int, SchoolLibrary.Services.Assignments.SubmissionState>? Submissions = null,
     IReadOnlyDictionary<int, int>? WaitingWork = null,
-    bool ReadOnly = false)
+    bool ReadOnly = false,
+    CourseCompletion? Completion = null)
 {
     /// <summary>How many announcements show at once; the older ones open with a button.</summary>
     public const int ShownAnnouncements = 3;
@@ -580,10 +601,17 @@ public record CourseGroupsModel(bool IsTopic, int CourseId, int Id, IReadOnlyLis
     public bool Has(CourseGroupView group) => Chosen.Any(g => g.Id == group.Id);
 }
 
+/// <summary>The student's progress above the topics of the course.</summary>
+public record CourseResumeModel(CourseView Course, CourseCompletion Completion);
+
 /// <summary>The form that chooses from when the students see a topic or an item.</summary>
-public record VisibleFromModel(bool IsTopic, int CourseId, int TopicId, int Id, bool IsHidden, DateTime? ShownFrom)
+/// <param name="CanLock">Until then the students may see the name (a topic, but not the announcements).</param>
+/// <param name="IsLocked">They do.</param>
+public record VisibleFromModel(bool IsTopic, int CourseId, int TopicId, int Id, bool IsHidden, DateTime? ShownFrom,
+    bool CanLock = false, bool IsLocked = false)
 {
-    public static VisibleFromModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, topic.Id, topic.IsHidden, topic.ShownFrom);
+    public static VisibleFromModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, topic.Id, topic.IsHidden, topic.ShownFrom,
+        !topic.IsAnnouncements, topic.IsLocked);
 
     public static VisibleFromModel For(CourseView course, CourseTopicView topic, CourseItemView item) => new(false, course.Id, topic.Id, item.Id, item.IsHidden, item.ShownFrom);
 

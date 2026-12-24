@@ -2452,6 +2452,105 @@ a.lesson-step:focus-visible {
     white-space: normal;
 }
 
+/* What the student has done: a bar, a check on the picture of an item and next to a name */
+.done-bar {
+    height: .45rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--bs-secondary-bg);
+}
+
+.done-bar::before {
+    content: "";
+    display: block;
+    width: var(--done);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--bs-success);
+}
+
+.done-icon {
+    color: var(--sl-success, var(--bs-success));
+}
+
+.done-mark {
+    position: absolute;
+    top: .5rem;
+    right: .5rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #146c43;
+    color: #fff;
+}
+
+.topic-done {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+.topic-done .done-bar {
+    flex: 1;
+}
+
+.course-done-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem .8rem;
+    margin-top: .4rem;
+}
+
+.course-resume {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .9rem;
+    background: var(--bs-body-bg);
+    overflow-wrap: anywhere;
+}
+
+.course-resume-main {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.course-resume .done-bar {
+    height: .6rem;
+    margin-bottom: .35rem;
+}
+
+.course-resume-next,
+.course-resume-end {
+    flex: 0 1 20rem;
+    min-width: 0;
+    text-align: left;
+}
+
+/* A topic that waits for its time: only its name and the date */
+.topic-card.is-locked {
+    border-style: dashed;
+}
+
+.topic-card.is-locked .topic-cover {
+    filter: grayscale(.85);
+}
+
+.topic-cover .topic-lock {
+    position: absolute;
+    right: 1.2rem;
+    bottom: .6rem;
+    font-size: 2.6rem;
+    color: #fff;
+}
+
 /* The topics on the course page: a cover with the number and the pictures of the first items */
 .topic-cards {
     grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
@@ -2918,13 +3017,23 @@ a.lesson-step:focus-visible {
   border-top: 1px solid var(--bs-border-color);
 }
 
-.course-contents summary {
+.course-contents .locked-topic + details,
+.course-contents details + .locked-topic,
+.course-contents .locked-topic + .locked-topic {
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.course-contents summary,
+.course-contents .locked-topic {
   display: flex;
   align-items: center;
   gap: .5rem;
   padding: .5rem .8rem;
-  cursor: pointer;
   list-style: none;
+}
+
+.course-contents summary {
+  cursor: pointer;
 }
 
 .course-contents summary::-webkit-details-marker {

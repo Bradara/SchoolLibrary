@@ -1057,6 +1057,27 @@ namespace SchoolLibrary.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItemVisit", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LastOpenedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ItemId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CourseItemVisits");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseMember", b =>
                 {
                     b.Property<int>("Id")
@@ -1124,6 +1145,9 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.Property<int>("Order")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ShowLocked")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Summary")
                         .HasMaxLength(1000)
@@ -2784,6 +2808,25 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Resource");
 
                     b.Navigation("Topic");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItemVisit", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.CourseItem", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseMember", b =>

@@ -8,20 +8,21 @@ namespace SchoolLibrary.ViewModels;
 /// </summary>
 /// <param name="TopicId">The topic that is open, or null on the course page.</param>
 /// <param name="ItemId">The item that is open, or null on the page of a topic.</param>
+/// <param name="Completion">What the student has done, for the check marks; null for everybody else.</param>
 /// <param name="Edits">Beside the editing page of a topic: the topics lead to their editing pages.</param>
-public sealed record CourseContentsModel(CourseView Course, int? TopicId = null, int? ItemId = null, bool Edits = false)
+public sealed record CourseContentsModel(CourseView Course, int? TopicId = null, int? ItemId = null, bool Edits = false, CourseCompletion? Completion = null)
 {
     /// <summary>Where a view leaves its contents for the layout.</summary>
     public const string ViewDataKey = "CourseContents";
 
     /// <summary>The contents for a page of the course; null when there is nothing to choose from.</summary>
-    public static CourseContentsModel? For(CourseView course, int? topicId = null, int? itemId = null) =>
+    public static CourseContentsModel? For(CourseView course, int? topicId = null, int? itemId = null, CourseCompletion? completion = null) =>
         course.ContentVisible && course.Topics.Any(t => !t.IsAnnouncements || t.Items.Count > 0)
-            ? new CourseContentsModel(course, topicId, itemId)
+            ? new CourseContentsModel(course, topicId, itemId, Completion: completion)
             : null;
 
     public static CourseContentsModel? For(CoursePathBarModel? path) =>
-        path == null ? null : For(path.Course, path.Topic.Id, path.Item.Id);
+        path == null ? null : For(path.Course, path.Topic.Id, path.Item.Id, path.Completion);
 
     public bool IsCurrent(CourseTopicView topic) => topic.Id == TopicId;
 
@@ -42,7 +43,7 @@ public sealed record CourseContentsModel(CourseView Course, int? TopicId = null,
 
     public static string? Hint(CourseTopicView topic)
     {
-        var state = State(topic.IsHidden, topic.ShownFrom, topic.Groups);
+        var state = State(topic.IsHidden, topic.ShownFrom, topic.Groups) + (topic.IsLocked ? " · заключена" : "");
         return state.Length == 0 ? null : state[3..];
     }
 

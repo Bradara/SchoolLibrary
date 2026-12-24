@@ -9,6 +9,13 @@
                    value="@Model.InputValue" aria-describedby="@(Model.InputId)-help" />
         </div>
         <button type="submit" class="btn btn-sm btn-outline-primary">Задай</button>
+        @if (Model.CanLock)
+        {
+            <div class="form-check w-100 mb-0">
+                <input class="form-check-input" type="checkbox" id="@(Model.InputId)-locked" name="showLocked" value="true" checked="@Model.IsLocked" />
+                <label class="form-check-label small" for="@(Model.InputId)-locked">Дотогава показвай името ѝ и датата, заключена</label>
+            </div>
+        }
     </form>
     @if (Model.IsHidden || Model.ShownFrom != null)
     {
@@ -17,5 +24,5 @@
             <button type="submit" class="btn btn-sm btn-outline-secondary">Покажи сега</button>
         </form>
     }
-    <div class="form-text w-100 mt-0" id="@(Model.InputId)-help">Дотогава само учителите на курса @(Model.IsTopic ? "я виждат, заедно с всичко в нея" : "го виждат"). Часът е по българско време.</div>
+    <div class="form-text w-100 mt-0" id="@(Model.InputId)-help">Дотогава само учителите на курса @(Model.IsTopic ? "виждат какво има в нея" : "го виждат"). Часът е по българско време.</div>
 </div>

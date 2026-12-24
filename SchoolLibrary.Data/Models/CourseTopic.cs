@@ -36,6 +36,12 @@ namespace SchoolLibrary.Data.Models
         /// </summary>
         public DateTime? VisibleFrom { get; set; }
 
+        /// <summary>
+        /// While it waits for its time the students see its name and the date, but nothing in it. Otherwise they do not
+        /// know of it.
+        /// </summary>
+        public bool ShowLocked { get; set; }
+
         /// <summary>The groups it is for; empty means everybody. Always loaded, so it is never shown to all by mistake.</summary>
         public ICollection<CourseGroup> Groups { get; set; } = new List<CourseGroup>();
 

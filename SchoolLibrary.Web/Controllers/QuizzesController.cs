@@ -62,9 +62,10 @@ namespace SchoolLibrary.Controllers
         // started over.
         public async Task<IActionResult> Solve(int id, int? lesson = null, [FromServices] ILessonService? lessons = null,
             [FromServices] IPracticeService? practice = null,
-            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null)
+            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null,
+            [FromServices] ICourseCompletionService? completion = null)
         {
-            await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses);
+            await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses, completion);
             if (practice != null && CurrentUserId is { } userId)
             {
                 var run = await practice.GetOrStartAsync(id, userId);
@@ -197,10 +198,12 @@ namespace SchoolLibrary.Controllers
         private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         // The course bar for a page opened from a course, only if the item really is in the course for this viewer
-        private async Task SetCoursePathAsync(CourseItemKind kind, int targetId, int? courseId, int? courseItemId, ICourseService? courses)
+        private async Task SetCoursePathAsync(CourseItemKind kind, int targetId, int? courseId, int? courseItemId, ICourseService? courses,
+            ICourseCompletionService? completion = null)
         {
-            ViewData[CoursePathBarModel.ViewDataKey] =
-                await CoursePathBarModel.LoadAsync(courses, courseId, courseItemId, kind, targetId, ResourceViewer.For(User));
+            var viewer = ResourceViewer.For(User);
+            ViewData[CoursePathBarModel.ViewDataKey] = await CoursePathBarModel.OpenedAsync(
+                await CoursePathBarModel.LoadAsync(courses, courseId, courseItemId, kind, targetId, viewer), completion, viewer);
         }
 
         // The lesson's path bar for a practice quiz opened from a lesson, only if the quiz is a step of it
@@ -367,7 +370,8 @@ namespace SchoolLibrary.Controllers
         [Authorize]
         [HttpGet]
         public async Task<IActionResult> CourseExam(int id, [FromServices] ICourseExamService exams,
-            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null)
+            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null,
+            [FromServices] ICourseCompletionService? completion = null)
         {
             var result = await exams.GetEntryAsync(id, CurrentUserId!);
             if (result.Error == ServiceError.NotFound)
@@ -382,7 +386,7 @@ namespace SchoolLibrary.Controllers
                     : Forbid();
             }
 
-            await SetCoursePathAsync(CourseItemKind.Exam, id, course, courseItem, courses);
+            await SetCoursePathAsync(CourseItemKind.Exam, id, course, courseItem, courses, completion);
             return View(result.Value!);
         }
 

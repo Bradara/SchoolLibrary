@@ -63,6 +63,23 @@ public static class CourseVisibility
     public static bool IsPublished(CourseItem item) =>
         !item.IsHidden && Upcoming(item.VisibleFrom) == null && IsPublished(item.Topic);
 
+    /// <summary>The topics whose name and date the students see before their time, in SQL; for which groups is not checked.</summary>
+    public static Expression<Func<CourseTopic, bool>> LockedTopic()
+    {
+        var now = DateTime.UtcNow;
+        return t => t.ShowLocked && !t.IsHidden && !t.IsAnnouncements && t.VisibleFrom > now;
+    }
+
+    /// <summary>
+    /// Whether the students of the group see only the name and the date of the topic. Nothing in it is shown:
+    /// <c>IsShown</c> is false until the time comes.
+    /// </summary>
+    public static bool IsLocked(CourseTopic topic, int? groupId) => IsLocked(topic) && IsFor(topic.Groups, groupId);
+
+    /// <summary>Whether the topic waits for its time with its name shown, for everybody or for some group.</summary>
+    public static bool IsLocked(CourseTopic topic) =>
+        topic is { ShowLocked: true, IsHidden: false, IsAnnouncements: false } && Upcoming(topic.VisibleFrom) != null;
+
     /// <summary>
     /// The groups an item is for, of those its topic is for; null when it is for everybody, and none when the two have no
     /// group in common: then no student sees it. The item comes with its topic.

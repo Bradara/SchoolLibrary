@@ -22,6 +22,14 @@
         {
             <p class="small text-body-secondary topic-card-summary">@topic.Summary</p>
         }
+        @if (Model.List.Completion?.Of(topic) is { Total: > 0 } done)
+        {
+            <div class="topic-done">
+                <div class="done-bar" style="--done:@(done.Done * 100 / done.Total)%" aria-hidden="true"></div>
+                <span class="small text-body-secondary">@if (done.Done == done.Total)
+                {<i class="bi bi-check-circle-fill done-icon" aria-hidden="true"></i>} @done.Done от @done.Total<span class="visually-hidden"> готови</span></span>
+            </div>
+        }
         <div class="item-card-state">
             @if (Model.Waiting > 0)
             {
@@ -39,10 +47,7 @@
             {
                 <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита</span>
             }
-            @if (topic.ShownFrom is { } from)
-            {
-                <partial name="_ShownFromBadge" model="from" />
-            }
+            <partial name="_TopicTimeBadge" model="topic" />
             @if (topic.Groups.Count > 0)
             {
                 <partial name="_GroupsBadge" model="topic.Groups" />

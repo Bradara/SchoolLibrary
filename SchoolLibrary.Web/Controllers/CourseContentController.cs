@@ -50,9 +50,9 @@ namespace SchoolLibrary.Controllers
         // The time is as the teacher typed it, in the server's local time
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SetTopicVisibleFrom(int id, int courseId, DateTime? visibleFrom) =>
+        public async Task<IActionResult> SetTopicVisibleFrom(int id, int courseId, DateTime? visibleFrom, bool showLocked = false) =>
             visibleFrom is { } from
-                ? Back(await _courses.SetTopicVisibleFromAsync(id, from, Viewer), courseId, null, ShownFromMessage("Темата", from), id)
+                ? Back(await _courses.SetTopicVisibleFromAsync(id, from, Viewer, showLocked), courseId, null, ShownFromMessage("Темата", from), id)
                 : Back(NoTime, courseId, null, null, id);
 
         [HttpPost]

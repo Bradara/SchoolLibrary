@@ -52,10 +52,7 @@
                 {
                     <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита</span>
                 }
-                @if (topic.ShownFrom is { } from)
-                {
-                    <partial name="_ShownFromBadge" model="from" />
-                }
+                <partial name="_TopicTimeBadge" model="topic" />
                 @if (topic.Groups.Count > 0)
                 {
                     <partial name="_GroupsBadge" model="topic.Groups" />

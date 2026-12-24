@@ -1,0 +1,33 @@
+@* On the course page, only for the student: how far they are, where to go on, and the nearest deadline *@
+@model CourseResumeModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.Course;
+    var completion = Model.Completion;
+}
+<section class="course-resume mb-3" aria-labelledby="resume-title">
+    <div class="course-resume-main">
+        <h2 class="h6 mb-1" id="resume-title">Моят път в курса: @completion.Percent%</h2>
+        <div class="done-bar" style="--done:@completion.Percent%" aria-hidden="true"></div>
+        <p class="small text-body-secondary mb-0">Готови: @completion.Done от @completion.Total. Вижда се само от вас.</p>
+        @if (completion.Due is { } due)
+        {
+            <p class="small mb-0 mt-1">
+                <i class="bi bi-calendar-event" aria-hidden="true"></i> Най-близък срок: <a href="@CourseLinks.Item(Url, course, due.Item)">@due.Item.Title</a> — до @AssignmentLabels.Time(due.Item.DueOn!.Value)
+            </p>
+        }
+    </div>
+    @if (completion.Next is { } next)
+    {
+        <a href="@CourseLinks.Item(Url, course, next.Item)" class="btn btn-primary course-resume-next">
+            <span class="small d-block">@(completion.IsStarted ? "Продължете оттук" : "Започнете оттук") <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
+            <span class="d-block fw-semibold"><i class="bi @next.Item.Icon" aria-hidden="true"></i> @next.Item.Title</span>
+            <span class="small d-block">@next.Topic.FullTitle</span>
+        </a>
+    }
+    else
+    {
+        <p class="mb-0 course-resume-end"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Всичко в курса е готово.</p>
+    }
+</section>

@@ -155,7 +155,8 @@ namespace SchoolLibrary.Controllers
         // GET: Resources/Details
         [AllowAnonymous]
         public async Task<IActionResult> Details(int? id, int commentPage = 1, int? lesson = null, [FromServices] ILessonService? lessons = null,
-            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null)
+            int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null,
+            [FromServices] ICourseCompletionService? completion = null)
         {
             if (id == null)
             {
@@ -190,7 +191,8 @@ namespace SchoolLibrary.Controllers
                 CommentDraft = TempData["CommentDraft"] as string,
                 ReadingPosition = readingPosition,
                 LessonPath = await LessonPathAsync(resource, lesson, lessons),
-                CoursePath = await CoursePathBarModel.LoadAsync(courses, course, courseItem, CourseItemKind.Resource, resource.Id, Viewer),
+                CoursePath = await CoursePathBarModel.OpenedAsync(
+                    await CoursePathBarModel.LoadAsync(courses, course, courseItem, CourseItemKind.Resource, resource.Id, Viewer), completion, Viewer),
                 // A course's own material: the course decides who sees it
                 CanChangeAudience = IsSignedIn && resource.CourseId == null
                     && ResourcePermissions.CanEdit(resource, CurrentUserId, IsAdministrator)

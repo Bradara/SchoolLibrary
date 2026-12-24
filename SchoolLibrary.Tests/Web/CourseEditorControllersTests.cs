@@ -441,11 +441,11 @@ public class CourseEditorControllersTests
     {
         var ahead = DateTime.Now.AddDays(2);
         var past = DateTime.Now.AddDays(-2);
-        _courses.Setup(c => c.SetTopicVisibleFromAsync(12, ahead, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        _courses.Setup(c => c.SetTopicVisibleFromAsync(12, ahead, It.IsAny<ResourceViewer>(), true)).ReturnsAsync(ServiceResult.Success());
         _courses.Setup(c => c.SetItemVisibleFromAsync(7, past, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
         var (topic, item) = (Content(), Content());
 
-        AssertBackToTopic(await topic.SetTopicVisibleFrom(12, 5, ahead), 12, null);
+        AssertBackToTopic(await topic.SetTopicVisibleFrom(12, 5, ahead, showLocked: true), 12, null);
         AssertBackToTopic(await item.SetItemVisibleFrom(7, 5, past, topicPage: 12), 12, "item-7");
 
         Assert.Equal($"Темата ще се покаже на учениците на {ahead:dd.MM.yyyy HH:mm}.", topic.TempDataText("SuccessMessage"));

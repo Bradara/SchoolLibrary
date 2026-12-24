@@ -68,6 +68,17 @@ public sealed record CourseView(
     /// <summary>The groups of the course by name, only for its teachers (in a preview as well).</summary>
     public IReadOnlyList<CourseGroupView> Groups { get; init; } = Groups ?? [];
 
+    /// <summary>
+    /// For those who do not see hidden things: the topics that wait for their time with their name shown. They have only
+    /// a number, a title and a date, and are apart from <see cref="Topics"/> so that nothing opens them by mistake.
+    /// </summary>
+    public IReadOnlyList<CourseTopicView> LockedTopics { get; init; } = [];
+
+    /// <summary>The topics and the locked ones in the order of the course.</summary>
+    public IEnumerable<CourseTopicView> Outline => LockedTopics.Count == 0 ? Topics : Topics.Concat(LockedTopics).OrderBy(t => t.Number);
+
+    /// <summary>Whether the viewer sees only the name and the date of the topic.</summary>
+    public bool HasLocked(CourseTopicView topic) => LockedTopics.Contains(topic);
 
     public bool SeesHidden => CourseRights.SeesHidden(Role);
 
@@ -100,6 +111,9 @@ public sealed record CourseTopicView(
 
     /// <summary>Hidden, or waiting for its time: the students do not see it now.</summary>
     public bool IsNotShown => IsHidden || ShownFrom != null;
+
+    /// <summary>While it waits for its time the students see its name and the date.</summary>
+    public bool IsLocked { get; init; }
 
     /// <summary>"2. Дроби", or just the name of the announcements topic.</summary>
     public string NumberedTitle => IsAnnouncements ? Title : $"{Number}. {Title}";

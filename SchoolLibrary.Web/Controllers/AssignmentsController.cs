@@ -38,7 +38,8 @@ namespace SchoolLibrary.Controllers
 
         // GET: Assignments/Details/5
         public async Task<IActionResult> Details(int id, int? course, int? courseItem,
-            [FromServices] ISubmissionService submissions, [FromServices] ICourseService courses, [FromServices] IReviewService? reviews = null)
+            [FromServices] ISubmissionService submissions, [FromServices] ICourseService courses, [FromServices] IReviewService? reviews = null,
+            [FromServices] ICourseCompletionService? completion = null)
         {
             var result = await _assignments.GetAsync(id, Viewer);
             if (result.Succeeded)
@@ -55,7 +56,7 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
-            await SetCoursePathAsync(courses, own.Value!.Assignment, course, courseItem);
+            await SetCoursePathAsync(courses, own.Value!.Assignment, course, courseItem, completion);
             return View("Work", own.Value);
         }
 
@@ -475,10 +476,12 @@ namespace SchoolLibrary.Controllers
 
         // An assignment has one place in one course, so its page has the course bar also when the address does not say
         // it (after creating or editing it, or from a link someone sent)
-        private async Task SetCoursePathAsync(ICourseService courses, Assignment assignment, int? course, int? courseItem) =>
-            ViewData[CoursePathBarModel.ViewDataKey] =
+        private async Task SetCoursePathAsync(ICourseService courses, Assignment assignment, int? course, int? courseItem,
+            ICourseCompletionService? completion = null) =>
+            ViewData[CoursePathBarModel.ViewDataKey] = await CoursePathBarModel.OpenedAsync(
                 await CoursePathBarModel.LoadAsync(courses, course, courseItem, CourseItemKind.Assignment, assignment.Id, Viewer)
-                ?? CoursePathBarModel.ForTarget(await courses.GetAsync(assignment.CourseId, Viewer), CourseItemKind.Assignment, assignment.Id);
+                ?? CoursePathBarModel.ForTarget(await courses.GetAsync(assignment.CourseId, Viewer), CourseItemKind.Assignment, assignment.Id),
+                completion, Viewer);
 
         // Where the new assignment goes and the scales it may use; a refusal when the topic is not the teacher's to edit
         private async Task<IActionResult?> PlaceAsync(AssignmentFormViewModel vm, ICourseService courses, IGradeScaleService scales)

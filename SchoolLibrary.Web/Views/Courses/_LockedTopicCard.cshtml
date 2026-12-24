@@ -1,0 +1,17 @@
+@* A topic that waits for its time with its name shown: no link and nothing about what is in it *@
+@model SchoolLibrary.Services.Courses.CourseTopicView
+@using SchoolLibrary.ViewModels
+<li class="item-card topic-card is-locked" id="topic-@Model.Id" style="--subj:@ItemThumb.TopicColor(Model)">
+    <div class="topic-cover" aria-hidden="true">
+        <partial name="_TopicArt" model="TopicArt.For(Model)" />
+        <span class="num">@Model.Number</span>
+        <i class="bi bi-lock-fill topic-lock"></i>
+    </div>
+    <div class="item-card-body">
+        <h2 class="item-card-title"><span class="visually-hidden">Заключена тема @Model.Number: </span>@Model.Title</h2>
+        @if (Model.ShownFrom is { } from)
+        {
+            <p class="small text-body-secondary mb-0"><i class="bi bi-clock" aria-hidden="true"></i> Отваря се на @AssignmentLabels.Time(from)</p>
+        }
+    </div>
+</li>

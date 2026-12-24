@@ -57,10 +57,11 @@ public interface ICourseService
     Task<ServiceResult> SetTopicHiddenAsync(int topicId, bool hidden, ResourceViewer viewer);
 
     /// <summary>
-    /// Shows the topic from a time on: until then the students do not know of it. A hidden topic stops being hidden and
+    /// Shows the topic from a time on: until then the students do not know of it, or with <paramref name="showLocked"/>
+    /// see only its name and the date (never so for the announcements). A hidden topic stops being hidden and
     /// waits for the time; a time that has passed shows it at once. Null drops the time and leaves a hidden topic hidden.
     /// </summary>
-    Task<ServiceResult> SetTopicVisibleFromAsync(int topicId, DateTime? visibleFrom, ResourceViewer viewer);
+    Task<ServiceResult> SetTopicVisibleFromAsync(int topicId, DateTime? visibleFrom, ResourceViewer viewer, bool showLocked = false);
 
     /// <summary>Deletes a topic and its items; the resources and quizzes themselves stay.</summary>
     Task<ServiceResult> DeleteTopicAsync(int topicId, ResourceViewer viewer);

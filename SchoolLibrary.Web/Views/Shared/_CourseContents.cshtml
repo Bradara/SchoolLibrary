@@ -13,13 +13,25 @@
     </button>
     <nav id="course-contents" class="collapse d-xl-block course-contents-box" aria-label="Съдържание на курса">
         <div class="course-contents-title d-none d-xl-block" aria-hidden="true"><i class="bi bi-list-nested"></i> Съдържание</div>
-        @foreach (var topic in course.Topics)
+        @foreach (var topic in course.Outline)
         {
+            if (course.HasLocked(topic))
+            {
+                <div class="locked-topic" style="--subj:@ItemThumb.TopicColor(topic)" title="@CourseContentsModel.Hint(topic)">
+                    <span class="dot" aria-hidden="true"><i class="bi bi-lock-fill"></i></span>
+                    <span class="name is-muted">@topic.Title<span class="visually-hidden"> (@CourseContentsModel.Hint(topic))</span></span>
+                </div>
+                continue;
+            }
+
             var here = Model.IsCurrent(topic);
             var state = CourseContentsModel.Hint(topic);
+            var allDone = Model.Completion?.IsDone(topic) == true;
             <details name="course-contents" open="@here" class="@(here ? "is-current" : null)" style="--subj:@ItemThumb.TopicColor(topic)">
                 <summary title="@state">
-                    <span class="dot" aria-hidden="true">@if (topic.IsAnnouncements)
+                    <span class="dot" aria-hidden="true">@if (allDone)
+                    {<i class="bi bi-check-lg"></i>}
+                    else if (topic.IsAnnouncements)
                     {<i class="bi bi-megaphone"></i>}
                     else
                     {@topic.Number}</span>
@@ -27,6 +39,10 @@
                     @if (state != null)
                     {
                         <span class="visually-hidden">(@state)</span>
+                    }
+                    @if (allDone)
+                    {
+                        <span class="visually-hidden">(готова)</span>
                     }
                     <i class="bi bi-chevron-down chevron" aria-hidden="true"></i>
                 </summary>
@@ -39,7 +55,8 @@
                     @foreach (var item in topic.Items)
                     {
                         var url = CourseLinks.Item(Url, course, item);
-                        var hint = CourseContentsModel.Hint(item);
+                        var done = Model.Completion?.IsDone(item) == true;
+                        var hint = CourseContentsModel.Hint(item) + (done ? " · " + CourseLabels.Done(item.Kind).ToLowerInvariant() : null);
                         <li class="@(CourseContentsModel.IsMuted(item) ? "is-muted" : null)">
                             @if (url == null)
                             {
@@ -47,7 +64,8 @@
                             }
                             else
                             {
-                                <a href="@url" title="@hint" aria-current="@(Model.IsCurrent(item) ? "page" : null)"><i class="bi @item.Icon" aria-hidden="true"></i> <span class="name">@item.Title<span class="visually-hidden"> (@hint)</span></span></a>
+                                <a href="@url" title="@hint" aria-current="@(Model.IsCurrent(item) ? "page" : null)"><i class="bi @item.Icon" aria-hidden="true"></i> <span class="name">@item.Title<span class="visually-hidden"> (@hint)</span></span>@if (done)
+                                {<i class="bi bi-check-circle-fill done-icon ms-auto" aria-hidden="true"></i>}</a>
                             }
                         </li>
                     }

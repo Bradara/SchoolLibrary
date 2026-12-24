@@ -82,8 +82,8 @@ public class CourseService : ICourseService
         }
 
         var contentVisible = CourseRights.CanSeeContent(course, role);
-        var topics = contentVisible ? await LoadTopicsAsync(course, itemViewer, role,
-            isPreview ? previewGroup?.Id : await CourseChecks.GroupIdAsync(_context, courseId, viewer.UserId)) : Array.Empty<CourseTopicView>();
+        var (topics, locked) = contentVisible ? await LoadTopicsAsync(course, itemViewer, role,
+            isPreview ? previewGroup?.Id : await CourseChecks.GroupIdAsync(_context, courseId, viewer.UserId)) : ([], []);
         var pending = CourseRights.ManagesStudents(realRole) && !isPreview
             ? await _context.CourseMembers.CountAsync(m => m.CourseId == courseId && m.Status == CourseMemberStatus.Pending)
             : 0;
@@ -112,7 +112,10 @@ public class CourseService : ICourseService
             !isPreview && CourseRights.CanCopy(course, role, viewer),
             groups,
             previewGroup,
-            course.Categories.OrderBy(c => c.Name, StringComparer.Create(BulgarianCulture, false)).FirstOrDefault()?.Color);
+            course.Categories.OrderBy(c => c.Name, StringComparer.Create(BulgarianCulture, false)).FirstOrDefault()?.Color)
+        {
+            LockedTopics = locked
+        };
     }
 
     private async Task<IReadOnlyList<CourseGroupView>> GroupsAsync(int courseId) =>
@@ -140,7 +143,8 @@ public class CourseService : ICourseService
 
     private static readonly System.Globalization.CultureInfo BulgarianCulture = new("bg-BG");
 
-    private async Task<IReadOnlyList<CourseTopicView>> LoadTopicsAsync(
+    // The topics as the viewer sees them and, for a student, those of which only the name is shown
+    private async Task<(IReadOnlyList<CourseTopicView> Topics, IReadOnlyList<CourseTopicView> Locked)> LoadTopicsAsync(
         Course course, ResourceViewer viewer, CourseViewerRole role, int? groupId)
     {
         var seesHidden = CourseRights.SeesHidden(role);
@@ -154,10 +158,23 @@ public class CourseService : ICourseService
             .OrderByDescending(t => t.IsAnnouncements).ThenBy(t => t.Order).ThenBy(t => t.Id)
             .ToListAsync();
 
+        // Without the items: what is locked is not even read
+        var waiting = seesHidden ? [] : await query.Where(CourseVisibility.LockedTopic()).ToListAsync();
+
         var result = new List<CourseTopicView>(topics.Count);
+        var locked = new List<CourseTopicView>();
         var number = 0;
-        foreach (var topic in topics.Where(t => seesHidden || CourseVisibility.IsShown(t, groupId)))
+        foreach (var topic in topics.Where(t => seesHidden || CourseVisibility.IsShown(t, groupId))
+                     .Concat(waiting.Where(t => CourseVisibility.IsLocked(t, groupId)))
+                     .OrderByDescending(t => t.IsAnnouncements).ThenBy(t => t.Order).ThenBy(t => t.Id))
         {
+            if (!seesHidden && CourseVisibility.IsLocked(topic))
+            {
+                locked.Add(new CourseTopicView(topic.Id, ++number, topic.Title, null, false, [],
+                    ShownFrom: CourseVisibility.Upcoming(topic.VisibleFrom)) { IsLocked = true });
+                continue;
+            }
+
             var items = topic.Items
                 .OrderBy(i => i.Order).ThenBy(i => i.Id)
                 .Select(i => ToItem(i, course, viewer, role, groupId) is { } view
@@ -172,10 +189,10 @@ public class CourseService : ICourseService
                 .ToList();
             result.Add(new CourseTopicView(topic.Id, topic.IsAnnouncements ? 0 : ++number, topic.Title, topic.Summary,
                 topic.IsHidden, items, topic.IsAnnouncements, CourseVisibility.Upcoming(topic.VisibleFrom),
-                seesHidden ? GroupsView(topic.Groups) : null));
+                seesHidden ? GroupsView(topic.Groups) : null) { IsLocked = seesHidden && CourseVisibility.IsLocked(topic) });
         }
 
-        return result;
+        return (result, locked);
     }
 
     // An item as the viewer sees it, or null when it is not for them. The course's teachers see every item,
@@ -756,11 +773,12 @@ public class CourseService : ICourseService
 
         loaded.Value!.IsHidden = hidden;
         loaded.Value.VisibleFrom = null;
+        loaded.Value.ShowLocked = false;
         await _context.SaveChangesAsync();
         return ServiceResult.Success();
     }
 
-    public async Task<ServiceResult> SetTopicVisibleFromAsync(int topicId, DateTime? visibleFrom, ResourceViewer viewer)
+    public async Task<ServiceResult> SetTopicVisibleFromAsync(int topicId, DateTime? visibleFrom, ResourceViewer viewer, bool showLocked = false)
     {
         var loaded = await LoadTopicAsync(topicId, viewer);
         if (!loaded.Succeeded)
@@ -774,8 +792,10 @@ public class CourseService : ICourseService
         }
 
         var topic = loaded.Value!;
-        topic.VisibleFrom = CourseVisibility.Upcoming(visibleFrom?.ToUniversalTime());
+        var upcoming = CourseVisibility.Upcoming(visibleFrom?.ToUniversalTime());
+        topic.VisibleFrom = upcoming;
         topic.IsHidden = topic.IsHidden && visibleFrom == null;
+        topic.ShowLocked = showLocked && upcoming != null && !topic.IsAnnouncements;
         await _context.SaveChangesAsync();
         return ServiceResult.Success();
     }

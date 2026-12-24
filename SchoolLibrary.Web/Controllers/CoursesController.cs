@@ -108,7 +108,8 @@ namespace SchoolLibrary.Controllers
         // ?preview=true shows its teachers the course as a student sees it.
         [AllowAnonymous]
         public async Task<IActionResult> Details(int id, bool preview = false, int? group = null, [FromServices] IPracticeService? practice = null,
-            [FromServices] ICourseAnnouncementService? announcements = null, [FromServices] ISubmissionService? submissions = null, [FromServices] IReviewService? reviews = null)
+            [FromServices] ICourseAnnouncementService? announcements = null, [FromServices] ISubmissionService? submissions = null, [FromServices] IReviewService? reviews = null,
+            [FromServices] ICourseCompletionService? completion = null)
         {
             var course = await _courses.GetAsync(id, Viewer, preview ? new CoursePreview(group) : null);
             if (course == null)
@@ -117,6 +118,7 @@ namespace SchoolLibrary.Controllers
             }
 
             await LoadStatesAsync(course, course.Topics.SelectMany(t => t.Items).ToList(), practice, submissions, reviews);
+            ViewData[CompletionKey] = completion == null ? null : await completion.GetAsync(course, Viewer.UserId);
             if (announcements != null)
             {
                 ViewData[AnnouncementsKey] = await announcements.GetForAsync(course);
@@ -171,7 +173,8 @@ namespace SchoolLibrary.Controllers
         // the course page; a topic the viewer does not see is "not found".
         [AllowAnonymous]
         public async Task<IActionResult> Topic(int id, int courseId, bool preview = false, int? group = null, [FromServices] IPracticeService? practice = null,
-            [FromServices] ICourseAnnouncementService? announcements = null, [FromServices] ISubmissionService? submissions = null, [FromServices] IReviewService? reviews = null)
+            [FromServices] ICourseAnnouncementService? announcements = null, [FromServices] ISubmissionService? submissions = null, [FromServices] IReviewService? reviews = null,
+            [FromServices] ICourseCompletionService? completion = null)
         {
             var course = await _courses.GetAsync(courseId, Viewer, preview ? new CoursePreview(group) : null);
             if (course == null)
@@ -198,7 +201,8 @@ namespace SchoolLibrary.Controllers
                 topic.IsAnnouncements && announcements != null ? await announcements.GetForAsync(course) : null,
                 ViewData[SubmissionStatesKey] as IReadOnlyDictionary<int, SubmissionState>,
                 ViewData[WaitingWorkKey] as IReadOnlyDictionary<int, int>,
-                ReadOnly: true));
+                ReadOnly: true,
+                Completion: completion == null ? null : await completion.GetAsync(course, Viewer.UserId)));
         }
 
         // What the badges of the items say: the student's progress and works, or the works waiting for the teacher
@@ -233,6 +237,9 @@ namespace SchoolLibrary.Controllers
 
         /// <summary>Where the course page finds the announcements for its first topic.</summary>
         public const string AnnouncementsKey = "CourseAnnouncements";
+
+        /// <summary>Where the course page finds what the student has done in the course.</summary>
+        public const string CompletionKey = "CourseCompletion";
 
         /// <summary>Where the course page finds the student's practice progress (quiz id → progress).</summary>
         public const string PracticeProgressKey = "PracticeProgress";
