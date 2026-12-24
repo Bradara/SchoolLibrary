@@ -1,0 +1,117 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Moq;
+using SchoolLibrary.Controllers;
+using SchoolLibrary.Data.Constants;
+using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.Quizzes;
+using SchoolLibrary.Services.Resources;
+using SchoolLibrary.ViewModels;
+
+namespace SchoolLibrary.Tests.Web;
+
+public class CourseGradebookTests
+{
+    private static readonly GradebookColumn Exam =
+        new(GradebookColumnKind.Exam, 3, "Изпит", "Тема", false, ExamGrading.Default, null, true, 4.5m, 0);
+    private static readonly GradebookColumn Homework =
+        new(GradebookColumnKind.Assignment, 7, "Домашно", null, false, ExamGrading.Formula(Data.Enums.GradingMethod.TwoPlusFour), null, true, null, 1);
+
+    private readonly Mock<ICourseGradebookService> _service = new();
+
+    private static GradebookCell Graded(decimal points, decimal? mark, bool late = false) =>
+        new(GradebookState.Graded, 11, points, 10, mark, late);
+
+    private static CourseGradebook Book() => new(new Course { Id = 5, Title = "Курс" }, [Exam, Homework],
+    [
+        new GradebookRow("a", "Ана", true, [Graded(9, 6), Graded(5, 4)], 5),
+        new GradebookRow("b", "Борис", true, [Graded(3, 3), new GradebookCell(GradebookState.Missing)], 3)
+    ]);
+
+    private CourseGradebookController Controller(ServiceResult<CourseGradebook> result)
+    {
+        _service.Setup(s => s.GetAsync(5, It.Is<ResourceViewer>(v => v.UserId == "t1"))).ReturnsAsync(result);
+        return new CourseGradebookController(_service.Object).WithUser("t1", Roles.Teacher);
+    }
+
+    [Fact]
+    public void ThePageNeedsASignedInUser() =>
+        Assert.NotNull(typeof(CourseGradebookController).GetCustomAttribute<AuthorizeAttribute>());
+
+    [Fact]
+    public async Task Index_IsNotFoundOrForbidden_AsTheServiceSays()
+    {
+        Assert.IsType<NotFoundResult>(await Controller(ServiceResult<CourseGradebook>.Failure(ServiceError.NotFound, "x")).Index(5));
+        Assert.IsType<ForbidResult>(await Controller(ServiceResult<CourseGradebook>.Failure(ServiceError.Forbidden, "x")).Index(5));
+    }
+
+    [Theory]
+    [InlineData(null, null, 2)]
+    [InlineData(GradebookColumnKind.Exam, GradebookColumnKind.Exam, 1)]
+    [InlineData((GradebookColumnKind)99, null, 2)]
+    public async Task Index_ShowsWhatIsChosen_AndKeepsTheCounts(GradebookColumnKind? show, GradebookColumnKind? expected, int columns)
+    {
+        var view = Assert.IsType<ViewResult>(await Controller(ServiceResult<CourseGradebook>.Success(Book())).Index(5, show));
+
+        var model = Assert.IsType<GradebookPageViewModel>(view.Model);
+        Assert.Equal((expected, columns), (model.Show, model.Shown.Columns.Count));
+        Assert.Equal([2, 1, 1], new[] { model.CountOf(null), model.CountOf(GradebookColumnKind.Exam), model.CountOf(GradebookColumnKind.Assignment) });
+    }
+
+    [Fact]
+    public void Only_KeepsTheCellsOfTheColumns_AndTheirAverage()
+    {
+        var homework = Book().Only(GradebookColumnKind.Assignment);
+
+        Assert.Equal([Homework], homework.Columns);
+        Assert.Equal([4m, null], homework.Rows.Select(r => r.Average));
+        Assert.Equal(GradebookState.Missing, Assert.Single(homework.Rows[1].Cells).State);
+        var book = Book();
+        Assert.Same(book, book.Only(null));
+    }
+
+    [Theory]
+    [InlineData(GradebookColumnKind.Exam, GradebookState.Graded, "Exams/Attempt/11/")]
+    [InlineData(GradebookColumnKind.Exam, GradebookState.InProgress, "Exams/Live/11/")]
+    [InlineData(GradebookColumnKind.Assignment, GradebookState.Waiting, "Assignments/Review/7/a")]
+    public void ACell_LeadsToTheStudentsWork(GradebookColumnKind kind, GradebookState state, string expected)
+    {
+        var url = new Mock<IUrlHelper>();
+        url.Setup(u => u.Action(It.IsAny<UrlActionContext>())).Returns((UrlActionContext c) =>
+        {
+            var values = new Microsoft.AspNetCore.Routing.RouteValueDictionary(c.Values);
+            return $"{c.Controller}/{c.Action}/{values["id"]}/{values["student"]}";
+        });
+        var cell = new GradebookCellModel(kind == GradebookColumnKind.Exam ? Exam : Homework, new GradebookCell(state, 11), Book().Rows[0]);
+
+        Assert.Equal(expected, cell.Link(url.Object));
+    }
+
+    [Fact]
+    public void ACell_IsReadAloudWhole()
+    {
+        var row = Book().Rows[0];
+
+        Assert.Equal("Ана, Домашно: оценка 4,20, 5,5 / 10 точки, закъсняло", new GradebookCellModel(Homework, Graded(5.5m, 4.2m, true), row).AriaLabel);
+        Assert.Equal("Ана, Изпит: 5 / 10 точки", new GradebookCellModel(Exam, Graded(5, null), row).AriaLabel);
+        Assert.Equal("Ана, Домашно: за проверка", new GradebookCellModel(Homework, new GradebookCell(GradebookState.Waiting, 1), row).AriaLabel);
+    }
+
+    [Fact]
+    public void Labels_CoverEveryState()
+    {
+        Assert.Equal("4,50", GradebookLabels.Average(4.5m));
+        foreach (var state in Enum.GetValues<GradebookState>().Except([GradebookState.NotStarted, GradebookState.Graded]))
+        {
+            Assert.False(string.IsNullOrEmpty(GradebookLabels.State(state)));
+        }
+
+        Assert.Null(GradebookLabels.State(GradebookState.NotStarted));
+        Assert.Equal("text-bg-danger", GradebookLabels.StateClass(GradebookState.Missing));
+        Assert.Equal("text-bg-warning", GradebookLabels.StateClass(GradebookState.Waiting));
+    }
+}

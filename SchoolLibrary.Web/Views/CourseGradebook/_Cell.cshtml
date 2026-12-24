@@ -1,0 +1,40 @@
+@* One student and one exam or assignment: the mark and the points, or where the student is. With work it is a link to it *@
+@model SchoolLibrary.ViewModels.GradebookCellModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.Services.Quizzes
+@using SchoolLibrary.ViewModels
+@{
+    var cell = Model.Cell;
+}
+@if (cell.WorkId == null)
+{
+    if (GradebookLabels.State(cell.State) is { } text)
+    {
+        <span class="badge @GradebookLabels.StateClass(cell.State) fw-normal">@text</span>
+    }
+    else
+    {
+        <span class="text-body-secondary" title="Не е започнал">—</span>
+    }
+}
+else
+{
+    <a class="gradebook-cell" href="@Model.Link(Url)" aria-label="@Model.AriaLabel">
+        @if (cell.State != GradebookState.Graded)
+        {
+            <span class="badge @GradebookLabels.StateClass(cell.State) fw-normal">@GradebookLabels.State(cell.State)</span>
+        }
+        else
+        {
+            if (cell.Mark is { } mark)
+            {
+                <span class="badge @(ExamGrading.Whole(mark) >= 3 ? "text-bg-success" : "text-bg-danger")">@Model.Column.Grading!.Format(mark)</span>
+            }
+            <span class="gradebook-note">@GradebookLabels.Points(cell) т.</span>
+        }
+        @if (cell.IsLate)
+        {
+            <span class="gradebook-note"><i class="bi bi-clock-history" aria-hidden="true"></i> закъсняло</span>
+        }
+    </a>
+}

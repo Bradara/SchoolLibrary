@@ -66,7 +66,32 @@ public sealed record GradebookCell(
 /// <param name="IsMember">False for a student who handed in work and left the course.</param>
 /// <param name="Average">The average of the marks, or null without marks.</param>
 public sealed record GradebookRow(
-    string UserId, string StudentName, bool IsMember, IReadOnlyList<GradebookCell> Cells, decimal? Average);
+    string UserId, string StudentName, bool IsMember, IReadOnlyList<GradebookCell> Cells, decimal? Average)
+{
+    /// <summary>The average of the marks among the cells, with two decimals; null when there is no mark.</summary>
+    public static decimal? AverageOf(IEnumerable<GradebookCell> cells)
+    {
+        var marks = cells.Where(c => c.Mark != null).Select(c => c.Mark!.Value).ToList();
+        return marks.Count == 0 ? null : Math.Round(marks.Average(), 2, MidpointRounding.AwayFromZero);
+    }
+}
 
 /// <summary>The marks and points of a course: current students by name, then those who left.</summary>
-public sealed record CourseGradebook(Course Course, IReadOnlyList<GradebookColumn> Columns, IReadOnlyList<GradebookRow> Rows);
+public sealed record CourseGradebook(Course Course, IReadOnlyList<GradebookColumn> Columns, IReadOnlyList<GradebookRow> Rows)
+{
+    /// <summary>Only the exams or only the assignments; each student's average is of what is left. Null keeps everything.</summary>
+    public CourseGradebook Only(GradebookColumnKind? kind)
+    {
+        if (kind == null)
+        {
+            return this;
+        }
+
+        var kept = Enumerable.Range(0, Columns.Count).Where(i => Columns[i].Kind == kind).ToList();
+        return new CourseGradebook(Course, kept.Select(i => Columns[i]).ToList(), Rows.Select(row =>
+        {
+            var cells = kept.Select(i => row.Cells[i]).ToList();
+            return row with { Cells = cells, Average = GradebookRow.AverageOf(cells) };
+        }).ToList());
+    }
+}

@@ -61,7 +61,7 @@ public class CourseGradebookService : ICourseGradebookService
             var cells = rows.Where(r => r.IsMember).Select(r => r.Cells[index]);
             return c.Column with
             {
-                Average = Average(cells),
+                Average = GradebookRow.AverageOf(cells),
                 Waiting = rows.Count(r => r.Cells[index].State == GradebookState.Waiting)
             };
         }).ToList();
@@ -70,7 +70,7 @@ public class CourseGradebookService : ICourseGradebookService
         GradebookRow Row(Student student, bool isMember)
         {
             var cells = columns.Select(c => Cell(c, byPlace.GetValueOrDefault((student.UserId, c.Column.Kind, c.Column.Id)))).ToList();
-            return new GradebookRow(student.UserId, student.Name, isMember, cells, Average(cells));
+            return new GradebookRow(student.UserId, student.Name, isMember, cells, GradebookRow.AverageOf(cells));
         }
 
         GradebookCell Cell(Place place, Work? work)
@@ -107,12 +107,6 @@ public class CourseGradebookService : ICourseGradebookService
 
     private static IEnumerable<Student> ByName(IEnumerable<Student> students) =>
         students.OrderBy(s => s.Name, BulgarianNames).ThenBy(s => s.UserId, StringComparer.Ordinal);
-
-    private static decimal? Average(IEnumerable<GradebookCell> cells)
-    {
-        var marks = cells.Where(c => c.Mark != null).Select(c => c.Mark!.Value).ToList();
-        return marks.Count == 0 ? null : Math.Round(marks.Average(), 2, MidpointRounding.AwayFromZero);
-    }
 
     // In the order of the course; what is in no topic comes last
     private async Task<List<Place>> ColumnsAsync(int courseId)

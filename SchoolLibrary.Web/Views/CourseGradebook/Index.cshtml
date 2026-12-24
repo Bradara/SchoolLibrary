@@ -1,0 +1,121 @@
+@* The gradebook of a course: students in rows, exams and assignments in columns. The names stay in sight while the
+   table is scrolled sideways; a cell leads to the student's work *@
+@model SchoolLibrary.ViewModels.GradebookPageViewModel
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    var book = Model.Shown;
+    var course = book.Course;
+    ViewData["Title"] = "Дневник — " + course.Title;
+    var tabs = new (GradebookColumnKind? Kind, string Label)[]
+    {
+        (null, "Всички"), (GradebookColumnKind.Exam, "Изпити"), (GradebookColumnKind.Assignment, "Задания")
+    };
+}
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id">@course.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Дневник</li>
+    </ol>
+</nav>
+
+<h1 class="h3 mb-3"><i class="bi bi-journal-check" aria-hidden="true"></i> Дневник</h1>
+
+@if (Model.All.Columns.Count == 0)
+{
+    <div class="alert alert-info">В курса още няма изпити и задания. Добавят се от темите на <a asp-controller="Courses" asp-action="Details" asp-route-id="@course.Id">курса</a>.</div>
+}
+else if (Model.All.Rows.Count == 0)
+{
+    <div class="alert alert-info">В курса още няма ученици. Добавят се от <a asp-controller="CourseMembers" asp-action="Index" asp-route-id="@course.Id">Участници</a>.</div>
+}
+else
+{
+    <nav class="kind-switch mb-3" aria-label="Какво да се покаже">
+        @foreach (var tab in tabs)
+        {
+            var active = tab.Kind == Model.Show;
+            <a asp-action="Index" asp-route-id="@course.Id" asp-route-show="@tab.Kind"
+               class="@(active ? "active" : null)" aria-current="@(active ? "page" : null)">@tab.Label<span class="count">@Model.CountOf(tab.Kind)</span></a>
+        }
+    </nav>
+
+    if (book.Columns.Count == 0)
+    {
+        <div class="alert alert-info">@(Model.Show == GradebookColumnKind.Exam ? "В курса още няма изпити." : "В курса още няма задания.")</div>
+    }
+    else
+    {
+        <div class="gradebook-scroll" tabindex="0" role="region" aria-label="Дневник на курса">
+            <table class="table table-sm table-bordered align-middle mb-0 gradebook">
+                <thead>
+                    <tr>
+                        <th scope="col" class="gradebook-name">Ученик</th>
+                        @foreach (var column in book.Columns)
+                        {
+                            var isExam = column.Kind == GradebookColumnKind.Exam;
+                            <th scope="col">
+                                <a class="gradebook-title" asp-controller="@(isExam ? "Exams" : "Assignments")" asp-action="Details" asp-route-id="@column.Id"
+                                   title="@column.Title@(column.TopicTitle == null ? null : " · " + column.TopicTitle)"><i class="bi @(isExam ? SchoolLibrary.Services.Lessons.LessonStepLooks.ExamIcon : SchoolLibrary.Services.Assignments.AssignmentLooks.Icon)" aria-hidden="true"></i><span class="visually-hidden">@(isExam ? "Изпит" : "Задание"):</span> @column.Title</a>
+                                <span class="gradebook-note">
+                                    @if (column.DueOn is { } due)
+                                    {
+                                        <span>до @due.ToLocalTime().ToString("dd.MM.")</span>
+                                    }
+                                    @if (column.IsHidden)
+                                    {
+                                        <span title="Учениците не го виждат в темите"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрито</span>
+                                    }
+                                    @if (!column.ResultsReleased)
+                                    {
+                                        <span title="Учениците още не виждат резултатите си">неактивирани резултати</span>
+                                    }
+                                    @if (column.Waiting > 0)
+                                    {
+                                        <span class="badge text-bg-warning">@column.Waiting за проверка</span>
+                                    }
+                                </span>
+                            </th>
+                        }
+                        <th scope="col" class="text-center">Средна</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in book.Rows)
+                    {
+                        <tr>
+                            <th scope="row" class="gradebook-name">
+                                @row.StudentName
+                                @if (!row.IsMember)
+                                {
+                                    <span class="gradebook-note">вече не е в курса</span>
+                                }
+                            </th>
+                            @for (var i = 0; i < book.Columns.Count; i++)
+                            {
+                                <td class="text-center"><partial name="_Cell" model="new GradebookCellModel(book.Columns[i], row.Cells[i], row)" /></td>
+                            }
+                            <td class="text-center fw-semibold">@(row.Average is { } average ? GradebookLabels.Average(average) : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row" class="gradebook-name">Средна</th>
+                        @foreach (var column in book.Columns)
+                        {
+                            <td class="text-center fw-semibold">@(column.Average is { } average ? GradebookLabels.Average(average) : "—")</td>
+                        }
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <p class="small text-body-secondary mt-2 mb-0">
+            Средната е само за ориентир: включва поставените оценки, а „липсва“ и заданията само с точки не се броят.
+            Упражненията не са в дневника. Учениците, които вече не са в курса, не влизат в средната по колони.
+        </p>
+    }
+}

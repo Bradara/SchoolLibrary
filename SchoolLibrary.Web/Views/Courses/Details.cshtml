@@ -89,6 +89,12 @@
             }
         </a>
     }
+    @if (Model.SeesMembers && !Model.IsPreview)
+    {
+        <a asp-controller="CourseGradebook" asp-action="Index" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-journal-check" aria-hidden="true"></i> Дневник
+        </a>
+    }
     @if (Model.CanEditSettings && !Model.IsPreview)
     {
         <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary"><i class="bi bi-gear" aria-hidden="true"></i> Настройки</a>
