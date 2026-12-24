@@ -178,7 +178,7 @@ else
                     <ol class="list-unstyled small mb-0">
                         @foreach (var topic in Model.Topics)
                         {
-                            <li><a href="#topic-@topic.Id" class="@(topic.IsHidden ? "text-body-secondary" : null)">@topic.NumberedTitle</a></li>
+                            <li><a href="#topic-@topic.Id" class="@(topic.IsNotShown ? "text-body-secondary" : null)">@topic.NumberedTitle</a></li>
                         }
                     </ol>
                 </div>

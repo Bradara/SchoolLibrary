@@ -8,7 +8,7 @@
     var topic = Model.Topic;
     var edits = Model.Edits;
 }
-<section class="card mb-3 course-topic @(topic.IsHidden ? "is-hidden" : null)" id="topic-@topic.Id" aria-labelledby="topic-title-@topic.Id">
+<section class="card mb-3 course-topic @(topic.IsNotShown ? "is-hidden" : null)" id="topic-@topic.Id" aria-labelledby="topic-title-@topic.Id">
     <div class="card-body">
         <div class="d-flex flex-wrap align-items-start gap-2">
             <h2 class="h5 card-title mb-1 me-auto" id="topic-title-@topic.Id">
@@ -20,6 +20,10 @@
                 @if (topic.IsHidden)
                 {
                     <span class="badge text-bg-secondary fw-normal ms-1"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита от учениците</span>
+                }
+                @if (topic.ShownFrom is { } topicFrom)
+                {
+                    <small class="fs-6"><partial name="_ShownFromBadge" model="topicFrom" /></small>
                 }
             </h2>
             @if (edits)
@@ -42,7 +46,7 @@
                                 data-sl-tip="@(topic.IsHidden ? "Покажи на учениците" : "Скрий от учениците")" data-sl-placement="top"><i class="bi @(topic.IsHidden ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i></button>
                     </form>
                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#topic-edit-@topic.Id"
-                            aria-expanded="false" aria-controls="topic-edit-@topic.Id" aria-label="Преименувай темата" data-sl-tip="Преименувай" data-sl-placement="top"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                            aria-expanded="false" aria-controls="topic-edit-@topic.Id" aria-label="Редактирай темата" data-sl-tip="Име, описание, показване" data-sl-placement="top"><i class="bi bi-pencil" aria-hidden="true"></i></button>
                     @if (!topic.IsAnnouncements)
                     {
                     <form method="post" asp-controller="CourseContent" asp-action="DeleteTopic" class="d-inline"
@@ -62,7 +66,9 @@
 
         @if (edits)
         {
-            <form method="post" asp-controller="CourseContent" asp-action="UpdateTopic" class="collapse border rounded p-2 mb-2" id="topic-edit-@topic.Id">
+            <div class="collapse border rounded p-2 mb-2" id="topic-edit-@topic.Id">
+            <partial name="_VisibleFromForm" model="VisibleFromModel.For(course, topic)" />
+            <form method="post" asp-controller="CourseContent" asp-action="UpdateTopic">
                 <input type="hidden" name="id" value="@topic.Id" /><input type="hidden" name="courseId" value="@course.Id" />
                 <label class="form-label small mb-1" for="topic-title-input-@topic.Id">Име на темата</label>
                 <input class="form-control form-control-sm mb-2" id="topic-title-input-@topic.Id" name="title" value="@topic.Title" maxlength="200" required />
@@ -70,6 +76,7 @@
                 <textarea class="form-control form-control-sm mb-2" id="topic-summary-input-@topic.Id" name="summary" rows="2" maxlength="1000">@topic.Summary</textarea>
                 <button type="submit" class="btn btn-sm btn-primary">Запази</button>
             </form>
+            </div>
         }
 
         @if (topic.IsAnnouncements)
@@ -92,7 +99,7 @@
                 {
                     var item = topic.Items[i];
                     var link = CourseLinks.Item(Url, course, item);
-                    <li class="course-item @(item.IsHidden ? "is-hidden" : null)" id="item-@item.Id">
+                    <li class="course-item @(item.IsNotShown ? "is-hidden" : null)" id="item-@item.Id">
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <span class="course-item-icon" aria-hidden="true"><i class="bi @item.Icon"></i></span>
                             <span class="me-auto">
@@ -144,6 +151,10 @@
                                 {
                                     <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрит</span>
                                 }
+                                @if (item.ShownFrom is { } itemFrom)
+                                {
+                                    <partial name="_ShownFromBadge" model="itemFrom" />
+                                }
                                 @if (course.SeesHidden && item.NotForStudents)
                                 {
                                     <span class="badge text-bg-warning fw-normal">учениците не го виждат</span>
@@ -170,8 +181,8 @@
                                                 data-sl-tip="@(item.IsHidden ? "Покажи на учениците" : "Скрий от учениците")" data-sl-placement="top"><i class="bi @(item.IsHidden ? "bi-eye" : "bi-eye-slash")" aria-hidden="true"></i></button>
                                     </form>
                                     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#item-edit-@item.Id"
-                                            aria-expanded="false" aria-controls="item-edit-@item.Id" aria-label="Указание и тема: @item.Title"
-                                            data-sl-tip="Указание, друга тема" data-sl-placement="top"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                            aria-expanded="false" aria-controls="item-edit-@item.Id" aria-label="Указание, показване и тема: @item.Title"
+                                            data-sl-tip="Указание, показване, друга тема" data-sl-placement="top"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
                                     @if (item.Kind != CourseItemKind.Assignment)
                                     {
                                     <form method="post" asp-controller="CourseContent" asp-action="RemoveItem" class="d-inline"
@@ -198,6 +209,7 @@
                                     </div>
                                     <button type="submit" class="btn btn-sm btn-primary">Запази</button>
                                 </form>
+                                <partial name="_VisibleFromForm" model="VisibleFromModel.For(course, item)" />
                                 @if (course.Topics.Count > 1)
                                 {
                                     <form method="post" asp-controller="CourseContent" asp-action="MoveItemToTopic" class="d-flex flex-wrap gap-2 align-items-end">

@@ -86,7 +86,7 @@ public class CourseProgressService : ICourseProgressService
                   && AssignmentAccess.Refusal(assignment, course.IsArchived, work?.Status, now) == null
                 : cell.State == GradebookState.InProgress || (work == null && place.IsOpen && !course.IsArchived);
             // The topic is the one the student sees; the column may be in a hidden one too
-            result.Add(new CourseProgressWork(column with { TopicTitle = topic?.Title, IsHidden = false }, item?.Id,
+            result.Add(new CourseProgressWork(column with { TopicTitle = topic?.Title, IsHidden = false, ShownFrom = null }, item?.Id,
                 cell, awaitsRelease, !isExam && drafts.Contains(column.Id), canDo));
         }
 

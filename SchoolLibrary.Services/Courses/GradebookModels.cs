@@ -37,6 +37,7 @@ public enum GradebookState
 /// <summary>An exam or assignment of the course.</summary>
 /// <param name="TopicTitle">The first topic it is in; null when it is in none.</param>
 /// <param name="IsHidden">Whether the students do not see it in any topic.</param>
+/// <param name="ShownFrom">When the students will see it, if it only waits for its time (UTC); <c>IsHidden</c> is true until then.</param>
 /// <param name="Grading">How points become a mark; null for an assignment that gives only points.</param>
 /// <param name="DueOn">The deadline of an assignment.</param>
 /// <param name="ResultsReleased">Whether the students see their points (always for assignments).</param>
@@ -52,7 +53,8 @@ public sealed record GradebookColumn(
     DateTime? DueOn,
     bool ResultsReleased,
     decimal? Average,
-    int Waiting);
+    int Waiting,
+    DateTime? ShownFrom = null);
 
 /// <summary>One student and one column.</summary>
 /// <param name="WorkId">The attempt or the submission shown; null when there is none.</param>

@@ -309,6 +309,9 @@ public sealed record CoursePathBarModel(CourseView Course, CourseTopicView Topic
 {
     public const string ViewDataKey = "CoursePath";
 
+    /// <summary>For the course's teachers: when the students will see the item (its own time or its topic's, the later one).</summary>
+    public DateTime? ShownFrom => Item.ShownFrom == null || Topic.ShownFrom > Item.ShownFrom ? Topic.ShownFrom : Item.ShownFrom;
+
     /// <summary>Every item the viewer sees, topic after topic.</summary>
     public IReadOnlyList<CoursePathStop> Stops => _stops ??=
         Course.Topics.SelectMany(t => t.Items.Select(i => new CoursePathStop(t, i))).ToList();
@@ -529,4 +532,21 @@ public record CourseTopicModel(CourseView Course, CourseTopicView Topic, int Ind
     public bool IsFirst => Index == 0 || Course.Topics[Index - 1].IsAnnouncements;
 
     public bool IsLast => Index == Course.Topics.Count - 1;
+}
+
+/// <summary>The form that chooses from when the students see a topic or an item.</summary>
+public record VisibleFromModel(bool IsTopic, int CourseId, int Id, bool IsHidden, DateTime? ShownFrom)
+{
+    public static VisibleFromModel For(CourseView course, CourseTopicView topic) => new(true, course.Id, topic.Id, topic.IsHidden, topic.ShownFrom);
+
+    public static VisibleFromModel For(CourseView course, CourseItemView item) => new(false, course.Id, item.Id, item.IsHidden, item.ShownFrom);
+
+    public string TimeAction => IsTopic ? "SetTopicVisibleFrom" : "SetItemVisibleFrom";
+
+    public string HiddenAction => IsTopic ? "SetTopicHidden" : "SetItemHidden";
+
+    public string InputId => (IsTopic ? "topic-from-" : "item-from-") + Id.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The time as a date and time field takes it, in the server's local time.</summary>
+    public string? InputValue => ShownFrom?.ToLocalTime().ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
 }

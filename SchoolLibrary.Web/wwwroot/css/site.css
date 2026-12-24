@@ -2244,7 +2244,7 @@ a.lesson-step:focus-visible {
     border-style: dashed;
 }
 
-.course-topic.is-hidden > .card-body > :not(.d-flex):not(form) {
+.course-topic.is-hidden > .card-body > :not(.d-flex, .collapse, .collapsing) {
     opacity: .75;
 }
 

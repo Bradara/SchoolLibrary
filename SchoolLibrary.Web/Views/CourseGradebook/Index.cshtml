@@ -71,7 +71,11 @@ else
                                     {
                                         <span>до @due.ToLocalTime().ToString("dd.MM.")</span>
                                     }
-                                    @if (column.IsHidden)
+                                    @if (column.ShownFrom is { } from)
+                                    {
+                                        <span title="Дотогава учениците не го виждат"><i class="bi bi-clock" aria-hidden="true"></i> от @AssignmentLabels.Time(from)</span>
+                                    }
+                                    else if (column.IsHidden)
                                     {
                                         <span title="Учениците не го виждат в темите"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрито</span>
                                     }

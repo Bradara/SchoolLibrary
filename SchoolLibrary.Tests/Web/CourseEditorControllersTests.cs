@@ -314,6 +314,45 @@ public class CourseEditorControllersTests
     }
 
     [Fact]
+    public async Task SetVisibleFrom_SaysWhenItWillShow()
+    {
+        var ahead = DateTime.Now.AddDays(2);
+        var past = DateTime.Now.AddDays(-2);
+        _courses.Setup(c => c.SetTopicVisibleFromAsync(12, ahead, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        _courses.Setup(c => c.SetItemVisibleFromAsync(7, past, It.IsAny<ResourceViewer>())).ReturnsAsync(ServiceResult.Success());
+        var (topic, item) = (Content(), Content());
+
+        AssertBackTo(await topic.SetTopicVisibleFrom(12, 5, ahead), 5, "topic-12");
+        AssertBackTo(await item.SetItemVisibleFrom(7, 5, past), 5, "item-7");
+
+        Assert.Equal($"Темата ще се покаже на учениците на {ahead:dd.MM.yyyy HH:mm}.", topic.TempDataText("SuccessMessage"));
+        Assert.Equal("Избраният час вече е минал, затова елементът се показва веднага.", item.TempDataText("SuccessMessage"));
+    }
+
+    [Fact]
+    public async Task SetVisibleFrom_WithoutATime_ChangesNothing()
+    {
+        var controller = Content();
+
+        AssertBackTo(await controller.SetTopicVisibleFrom(12, 5, null), 5, "topic-12");
+        AssertBackTo(await controller.SetItemVisibleFrom(7, 5, null), 5, "item-7");
+
+        Assert.Equal("Изберете дата и час.", controller.TempDataText("ErrorMessage"));
+        _courses.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void VisibleFromModel_ShowsTheTimeAsTheTeacherTypedIt()
+    {
+        var typed = new DateTime(2027, 1, 12, 8, 0, 0);
+        var model = new VisibleFromModel(true, 5, 12, false, typed.ToUniversalTime());
+
+        Assert.Equal("2027-01-12T08:00", model.InputValue);
+        Assert.Equal(("SetTopicVisibleFrom", "SetTopicHidden", "topic-from-12"), (model.TimeAction, model.HiddenAction, model.InputId));
+        Assert.Null((model with { ShownFrom = null }).InputValue);
+    }
+
+    [Fact]
     public async Task Add_ParsesTheTicks()
     {
         List<CourseTarget>? sent = null;

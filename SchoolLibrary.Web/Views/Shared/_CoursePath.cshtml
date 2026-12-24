@@ -20,6 +20,10 @@
         {
             <span class="badge text-bg-secondary ms-1">скрита</span>
         }
+        @if (Model.ShownFrom is { } from)
+        {
+            <partial name="~/Views/Courses/_ShownFromBadge.cshtml" model="from" />
+        }
     </div>
 
     @if (topic.Items.Count > 1)
@@ -30,11 +34,12 @@
                 {
                     var url = CourseLinks.Item(Url, course, item);
                     var isCurrent = item.Id == Model.Item.Id;
-                    var muted = item.IsHidden || item.IsClosed || item.NotForStudents;
+                    var muted = item.IsNotShown || item.IsClosed || item.NotForStudents;
                     var hint = item.Label
                         + (item.ClassName != null ? " · " + item.ClassName : "")
                         + (item.IsClosed ? " · приключил" : "")
                         + (item.IsHidden ? " · скрито за учениците" : "")
+                        + (item.ShownFrom is { } itemFrom ? " · показва се от " + AssignmentLabels.Time(itemFrom) : "")
                         + ": " + item.Title;
                     <li>
                         @if (url == null)

@@ -47,6 +47,14 @@ namespace SchoolLibrary.Controllers
             Back(await _courses.SetTopicHiddenAsync(id, hidden, Viewer), courseId, $"topic-{id}",
                 hidden ? "Темата е скрита от учениците." : "Темата се вижда от учениците.");
 
+        // The time is as the teacher typed it, in the server's local time
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetTopicVisibleFrom(int id, int courseId, DateTime? visibleFrom) =>
+            visibleFrom is { } from
+                ? Back(await _courses.SetTopicVisibleFromAsync(id, from, Viewer), courseId, $"topic-{id}", ShownFromMessage("Темата", from))
+                : Back(NoTime, courseId, $"topic-{id}");
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteTopic(int id, int courseId) =>
@@ -130,6 +138,13 @@ namespace SchoolLibrary.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SetItemVisibleFrom(int id, int courseId, DateTime? visibleFrom) =>
+            visibleFrom is { } from
+                ? Back(await _courses.SetItemVisibleFromAsync(id, from, Viewer), courseId, $"item-{id}", ShownFromMessage("Елементът", from))
+                : Back(NoTime, courseId, $"item-{id}");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetItemNote(int id, int courseId, string? note) =>
             Back(await _courses.SetItemNoteAsync(id, note, Viewer), courseId, $"item-{id}", "Указанието е запазено.");
 
@@ -137,6 +152,13 @@ namespace SchoolLibrary.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RemoveItem(int id, int courseId) =>
             Back(await _courses.RemoveItemAsync(id, Viewer), courseId, null, "Елементът е премахнат от темата.");
+
+        private static ServiceResult NoTime => ServiceResult.Failure(ServiceError.Invalid, "Изберете дата и час.");
+
+        private static string ShownFromMessage(string what, DateTime from) =>
+            CourseVisibility.Upcoming(from.ToUniversalTime()) is { } upcoming
+                ? $"{what} ще се покаже на учениците на {AssignmentLabels.Time(upcoming)}."
+                : $"Избраният час вече е минал, затова {what.ToLowerInvariant()} се показва веднага.";
 
         // Back to the course page at the changed place, with the outcome as a message; not found stays not found
         private IActionResult Back(ServiceResult result, int courseId, string? fragment, string? success = null)

@@ -36,6 +36,21 @@ public static class CourseVisibility
     public static bool IsShown(CourseItem item) =>
         !item.IsHidden && Upcoming(item.VisibleFrom) == null && IsShown(item.Topic);
 
+    /// <summary>
+    /// When the item will be shown, if only a time ahead (its own or its topic's, the later one) keeps it from the
+    /// students; null when it is shown now or hidden.
+    /// </summary>
+    public static DateTime? ShownFrom(CourseItem item)
+    {
+        if (item.IsHidden || item.Topic.IsHidden)
+        {
+            return null;
+        }
+
+        var (own, topic) = (Upcoming(item.VisibleFrom), Upcoming(item.Topic.VisibleFrom));
+        return own == null || topic > own ? topic : own;
+    }
+
     /// <summary>The time of showing while it is still ahead; null once it has come, or without one.</summary>
     public static DateTime? Upcoming(DateTime? visibleFrom) => visibleFrom > DateTime.UtcNow ? visibleFrom : null;
 }

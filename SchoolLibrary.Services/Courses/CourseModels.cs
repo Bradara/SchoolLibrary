@@ -74,6 +74,9 @@ public sealed record CourseTopicView(
     bool IsAnnouncements = false,
     DateTime? ShownFrom = null)
 {
+    /// <summary>Hidden, or waiting for its time: the students do not see it now.</summary>
+    public bool IsNotShown => IsHidden || ShownFrom != null;
+
     /// <summary>"2. Дроби", or just the name of the announcements topic.</summary>
     public string NumberedTitle => IsAnnouncements ? Title : $"{Number}. {Title}";
 
@@ -101,7 +104,11 @@ public sealed record CourseItemView(
     string? ClassName = null,
     bool IsCourseExam = false,
     DateTime? DueOn = null,
-    DateTime? ShownFrom = null);
+    DateTime? ShownFrom = null)
+{
+    /// <summary>Hidden, or waiting for its time (its topic may be hidden as well).</summary>
+    public bool IsNotShown => IsHidden || ShownFrom != null;
+}
 
 /// <summary>
 /// Where a resource, practice or exam made "in the course" goes: shown on the creation form. The owner's id picks the

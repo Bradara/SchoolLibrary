@@ -158,6 +158,34 @@ public class CourseGradebookServiceTests
     }
 
     [Fact]
+    public async Task AColumnThatWaitsForItsTime_SaysFromWhen()
+    {
+        var (sooner, later) = (DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(5));
+        var topic = Save(new CourseTopic { CourseId = _course.Id, Title = "После", Order = 2, VisibleFrom = later });
+        var waits = Homework("Чака");
+        var twice = Homework("На две места");
+        var hidden = Homework("Скрито");
+        var shown = Homework("Показано на едно място");
+        void Put(CourseTopic at, int order, Assignment what, DateTime? from = null, bool isHidden = false) => Save(new CourseItem
+        {
+            TopicId = at.Id, Order = order, AssignmentId = what.Id, VisibleFrom = from, IsHidden = isHidden
+        });
+        Put(topic, 1, waits, sooner);
+        Put(_topic, 1, twice, sooner);
+        Put(topic, 2, twice);
+        Put(topic, 3, hidden, isHidden: true);
+        Put(_topic, 2, shown);
+        Put(topic, 4, shown);
+
+        var columns = (await GetAsync()).Columns.ToDictionary(c => c.Title, c => (c.IsHidden, c.ShownFrom));
+
+        Assert.Equal((true, later), columns["Чака"]);
+        Assert.Equal((true, sooner), columns["На две места"]);
+        Assert.Equal((true, null), columns["Скрито"]);
+        Assert.Equal((false, null), columns["Показано на едно място"]);
+    }
+
+    [Fact]
     public async Task MarksFollowTheGradingOfEachColumn_AndAreAveraged()
     {
         var exam = Exam();
