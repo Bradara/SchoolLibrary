@@ -16,6 +16,13 @@ public static class ResourceCovers
     /// <summary>The largest first-page picture of a PDF that is accepted (the browser sends about 30–80 KB).</summary>
     public const int MaxPdfCoverBytes = 300 * 1024;
 
+    /// <summary>
+    /// The version of the file's cover for its address (the file id from the storage key), or null without a cover.
+    /// A new cover gets a new address, so browsers may keep the picture for long.
+    /// </summary>
+    public static string? VersionOf(ResourceFile? file) =>
+        file?.CoverKey is { } key ? Path.GetFileNameWithoutExtension(key) : null;
+
     /// <summary>Whether the uploaded file is an EPUB book, the only kind of file with a cover.</summary>
     public static bool IsBook(ResourceFile file) => file.ContentType == EpubLocation.EpubContentType;
 

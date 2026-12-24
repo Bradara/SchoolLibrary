@@ -106,8 +106,8 @@
                     var link = CourseLinks.Item(Url, course, item);
                     <li class="course-item @(item.IsNotShown ? "is-hidden" : null)" id="item-@item.Id">
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <span class="course-item-icon" aria-hidden="true"><i class="bi @item.Icon"></i></span>
-                            <span class="me-auto">
+                            <partial name="_ItemThumb" model="ItemThumb.For(item, topic)" />
+                            <span class="course-item-text">
                                 <span class="visually-hidden">@item.Label:</span>
                                 @if (link != null)
                                 {

@@ -985,4 +985,30 @@ public class CourseServiceTests
         Assert.Equal(ServiceError.Invalid, (await _service.GetCandidatesAsync(topic.Id, (CourseItemSource)9, null, false, 1, OwnerViewer)).Error);
         Assert.True((await _service.GetCandidatesAsync(topic.Id, CourseItemSource.Free, null, false, 1, CoTeacherViewer)).Succeeded);
     }
+
+    [Fact]
+    public async Task Get_TellsTheMediaAndTheCoverOfAResource_ForItsPicture()
+    {
+        var course = AddCourse();
+        var topic = AddTopic(course, "Тема");
+        var video = AddResource("Видео", courseId: course.Id);
+        video.Url = "https://www.youtube.com/watch?v=abc";
+        var book = AddResource("Книга", courseId: course.Id);
+        book.Kind = ResourceKind.Upload;
+        book.Url = null;
+        book.File = new ResourceFile
+        {
+            StorageKey = "resources/1.pdf", FileName = "1.pdf", ContentType = "application/pdf", Sha256 = new string('a', 64), SizeBytes = 1,
+            CoverKey = "covers/0a1b.jpg", CoverContentType = "image/jpeg", UploadedOn = DateTime.UtcNow
+        };
+        _context.CourseItems.AddRange(
+            new CourseItem { TopicId = topic.Id, Order = 1, ResourceId = video.Id },
+            new CourseItem { TopicId = topic.Id, Order = 2, ResourceId = book.Id });
+        _context.SaveChanges();
+
+        var items = (await _service.GetAsync(course.Id, StudentViewer))!.Topics.Single(t => t.Id == topic.Id).Items;
+
+        Assert.Equal((Data.Common.ResourceMediaType.Video, (string?)null), (items[0].Media, items[0].CoverVersion));
+        Assert.Equal((Data.Common.ResourceMediaType.Pdf, "0a1b"), (items[1].Media, items[1].CoverVersion));
+    }
 }

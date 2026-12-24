@@ -201,7 +201,7 @@ public class CourseService : ICourseService
             return new CourseItemView(item.Id, CourseItemKind.Resource, resource.Id, resource.Title, media.Icon, media.Label,
                 item.Note, item.IsHidden,
                 NotForStudents: !own && !resource.Audience.HasFlag(ResourceAudience.Students),
-                FromCatalog: !own);
+                FromCatalog: !own, Media: media.Type, CoverVersion: ResourceCovers.VersionOf(resource.File));
         }
 
         if (item.Quiz is { } quiz)

@@ -1,0 +1,120 @@
+@* The picture of a course item: its cover, or a drawing for its kind (the colors come from the topic, see
+   .item-thumb in site.css). Decorative: the title and the kind are written next to it *@
+@model SchoolLibrary.ViewModels.ItemThumb
+@using SchoolLibrary.ViewModels
+<span class="item-thumb@(Model.CoverVersion != null ? " has-cover" : null)@(Model.Drawing == ThumbDrawing.Unavailable ? " is-off" : null)" style="--subj:@Model.Color" aria-hidden="true">
+@if (Model.CoverVersion != null)
+{
+    var cover = Url.Action("Cover", "Resources", new { area = "", id = Model.TargetId, v = Model.CoverVersion });
+    <img class="cover-bg" src="@cover" alt="" loading="lazy" decoding="async" />
+    <img class="cover" src="@cover" alt="" loading="lazy" decoding="async" />
+}
+else
+{
+    <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" focusable="false">
+    @switch (Model.Drawing)
+    {
+        case ThumbDrawing.Video:
+            <rect class="deep" width="160" height="100" />
+            <circle fill="#ffd166" cx="@Model.Vary(1, 28, 120)" cy="27" r="13" />
+            <path class="tone" d="M0 78Q40 @Model.Vary(2, 44, 66) 80 72T160 62V100H0Z" />
+            <path class="soft" opacity=".6" d="M0 90Q50 70 90 88T160 80V100H0Z" />
+            <circle fill="#fff" cx="80" cy="50" r="18" />
+            <path class="deep" d="M75 40l16 10-16 10z" />
+            break;
+        case ThumbDrawing.Interactive:
+            <rect class="soft" width="160" height="100" />
+            <rect fill="#f59f00" x="22" y="18" width="@Model.Vary(1, 50, 72)" height="15" rx="5" />
+            <rect class="tone" x="22" y="36" width="@Model.Vary(2, 66, 90)" height="15" rx="5" />
+            <rect fill="#2f9e44" x="34" y="54" width="@Model.Vary(3, 46, 66)" height="15" rx="5" />
+            <rect class="deep" x="22" y="72" width="@Model.Vary(4, 56, 80)" height="15" rx="5" />
+            <path fill="#fff" d="M29 23h22v5H29zM29 41h28v5H29zM41 59h20v5H41zM29 77h24v5H29z" />
+            <path fill="#212529" stroke="#fff" stroke-width="2" d="M118 46l25 11-10 4-4 11z" />
+            break;
+        case ThumbDrawing.Pdf:
+            <rect class="soft" width="160" height="100" />
+            <rect fill="#fff" x="56" y="13" width="56" height="78" rx="4" transform="rotate(6 84 52)" />
+            <g transform="rotate(-3 78 52)">
+                <rect fill="#fff" x="50" y="11" width="58" height="82" rx="4" />
+                <rect class="tone" x="50" y="11" width="58" height="28" rx="4" />
+                <path fill="#c3cad2" d="M57 48h@(Model.Vary(1, 30, 44))v5H57zM57 58h@(Model.Vary(2, 26, 44))v5H57zM57 68h@(Model.Vary(3, 30, 44))v5H57zM57 78h@(Model.Vary(4, 14, 34))v5H57z" />
+            </g>
+            break;
+        case ThumbDrawing.Book:
+            <rect class="soft" width="160" height="100" />
+            <path class="deep" d="M22 24H138V90H22Z" />
+            <path fill="#fff" d="M80 28Q54 14 28 22V82Q54 74 80 88Z" />
+            <path fill="#f1f3f5" d="M80 28Q106 14 132 22V82Q106 74 80 88Z" />
+            <path fill="none" stroke="#c3cad2" stroke-width="4" stroke-linecap="round" d="M37 36Q54 33 70 40M37 48Q54 45 70 52M37 60Q54 57 @Model.Vary(1, 58, 70) 63M91 40Q106 33 123 36M91 52Q106 45 123 48" />
+            <path class="tone" d="M104 14h12v34l-6-6-6 6z" />
+            break;
+        case ThumbDrawing.Text:
+            <rect class="soft" width="160" height="100" />
+            <rect fill="#fff" x="28" y="12" width="104" height="100" rx="5" />
+            <rect class="deep" x="38" y="21" width="@Model.Vary(1, 40, 72)" height="8" rx="3" />
+            <path fill="#c3cad2" d="M38 36h@(Model.Vary(2, 66, 84))v5H38zM38 45h@(Model.Vary(3, 50, 80))v5H38zM84 58h36v5H84zM84 67h@(Model.Vary(4, 22, 34))v5H84zM84 76h34v5H84z" />
+            <rect class="soft" x="38" y="56" width="40" height="32" rx="3" />
+            <path class="line" d="M43 82L53 @Model.Vary(5, 64, 74)L61 76L73 61" />
+            break;
+        case ThumbDrawing.Document:
+            <rect class="soft" width="160" height="100" />
+            <path fill="#fff" d="M46 10h50l20 20v64a4 4 0 0 1-4 4H46a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z" />
+            <path class="tone" d="M96 10l20 20H96z" />
+            <rect class="deep" x="52" y="22" width="34" height="7" rx="3" />
+            <path fill="#c3cad2" d="M52 40h@(Model.Vary(1, 40, 54))v5H52zM52 50h@(Model.Vary(2, 34, 54))v5H52zM52 60h@(Model.Vary(3, 40, 54))v5H52zM52 70h@(Model.Vary(4, 20, 50))v5H52z" />
+            break;
+        case ThumbDrawing.Practice:
+            var chosen = Model.Vary(1, 0, 2);
+            <rect class="tone" width="160" height="100" />
+            <rect fill="#fff" x="24" y="10" width="112" height="82" rx="7" />
+            <rect fill="#495057" x="34" y="19" width="@Model.Vary(2, 50, 84)" height="7" rx="3" />
+            @for (var i = 0; i < 3; i++)
+            {
+                var y = 34 + i * 18;
+                <rect fill="@(i == chosen ? "#d1f0dd" : "#eef1f4")" x="34" y="@y" width="92" height="14" rx="7" />
+                <circle fill="@(i == chosen ? "#198754" : "#fff")" stroke="#8a929a" cx="43" cy="@(y + 7)" r="4" />
+                <rect fill="#9aa3ab" x="53" y="@(y + 5)" width="@Model.Vary(3 + i, 34, 64)" height="5" rx="2" />
+            }
+            break;
+        case ThumbDrawing.Exam:
+            <rect class="deep" width="160" height="100" />
+            <g transform="rotate(-4 56 54)">
+                <rect fill="#fff" x="26" y="14" width="60" height="78" rx="4" />
+                <path fill="#c3cad2" d="M35 26h42v5H35zM35 37h@(Model.Vary(1, 26, 42))v5H35zM35 48h42v5H35zM35 59h@(Model.Vary(2, 22, 40))v5H35zM35 70h32v5H35z" />
+            </g>
+            <rect fill="#fff" x="103" y="14" width="10" height="9" rx="2" />
+            <circle class="ring" cx="108" cy="52" r="27" />
+            <path fill="none" stroke="#212529" stroke-width="4" stroke-linecap="round" d="M108 35V52L120 60" />
+            break;
+        case ThumbDrawing.Assignment:
+            <rect class="soft" width="160" height="100" />
+            <rect class="tone" x="44" y="12" width="68" height="86" rx="6" />
+            <rect fill="#fff" x="50" y="20" width="56" height="74" rx="3" />
+            <rect fill="#495057" x="64" y="7" width="28" height="12" rx="4" />
+            <path fill="none" stroke="#198754" stroke-width="3" d="M56 35l4 4 6-8M56 49l4 4 6-8" />
+            <path fill="#c3cad2" d="M71 33h@(Model.Vary(1, 18, 28))v5H71zM71 47h@(Model.Vary(2, 18, 28))v5H71zM56 61h@(Model.Vary(3, 26, 42))v5H56z" />
+            <g transform="rotate(38 120 60)">
+                <rect fill="#f59f00" x="114" y="30" width="12" height="46" />
+                <path fill="#212529" d="M114 76h12l-6 12z" />
+                <rect fill="#e03131" x="114" y="24" width="12" height="8" rx="2" />
+            </g>
+            break;
+        case ThumbDrawing.Unavailable:
+            <circle fill="none" stroke="currentColor" stroke-width="7" cx="80" cy="50" r="24" />
+            <path fill="none" stroke="currentColor" stroke-width="7" d="M63 33L97 67" />
+            break;
+        default:
+            <rect class="deep" width="160" height="100" />
+            <rect fill="#fff" x="16" y="14" width="128" height="92" rx="6" />
+            <path fill="#dfe4ea" d="M22 14H138a6 6 0 0 1 6 6V28H16V20a6 6 0 0 1 6-6z" />
+            <circle fill="#e03131" cx="25" cy="21" r="3" />
+            <circle fill="#f59f00" cx="34" cy="21" r="3" />
+            <circle fill="#2f9e44" cx="43" cy="21" r="3" />
+            <rect class="tone" x="24" y="35" width="112" height="24" rx="3" />
+            <rect fill="#fff" x="32" y="44" width="@Model.Vary(1, 36, 80)" height="6" rx="3" />
+            <path class="soft" d="M24 66h34v28H24zM63 66h34v28H63zM102 66h34v28H102z" />
+            break;
+    }
+    </svg>
+}
+</span>
