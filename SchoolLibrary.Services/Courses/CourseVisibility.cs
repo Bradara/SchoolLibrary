@@ -53,4 +53,13 @@ public static class CourseVisibility
 
     /// <summary>The time of showing while it is still ahead; null once it has come, or without one.</summary>
     public static DateTime? Upcoming(DateTime? visibleFrom) => visibleFrom > DateTime.UtcNow ? visibleFrom : null;
+
+    /// <summary>
+    /// Whether a topic is hidden in a copy of its course. The time of showing is not copied, so what had one (even one
+    /// that has come) waits hidden until the teacher shows it or chooses a new time.
+    /// </summary>
+    public static bool HiddenInCopy(CourseTopic topic) => topic.IsHidden || topic.VisibleFrom != null;
+
+    /// <summary>The same for an item; its topic is judged on its own.</summary>
+    public static bool HiddenInCopy(CourseItem item) => item.IsHidden || item.VisibleFrom != null;
 }
