@@ -18,7 +18,7 @@ public interface ICourseCopyService
     /// copy of the course's materials (files and lesson steps included), practices, exams and assignments; what was added
     /// from the catalog stays a link. The exams have new codes, are closed and keep their results hidden; the assignments
     /// are open, without a deadline.
-    /// Nothing about the students goes along: no members, announcements, answers or comments. A topic or an item that
+    /// Nothing about the students goes along (the groups are copied empty): no members, announcements, answers or comments. A topic or an item that
     /// had a chosen time of showing is hidden in the copy, because the time belongs to the old course.
     /// </summary>
     Task<ServiceResult<CourseCopy>> CopyAsync(int courseId, ResourceViewer viewer, CancellationToken cancellationToken = default);

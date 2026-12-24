@@ -191,7 +191,13 @@ public class CourseMembershipService : ICourseMembershipService
                 if (changes)
                 {
                     member.Status = CourseMemberStatus.Active;
-                    member.Role = role == CourseRole.Teacher ? CourseRole.Teacher : member.Role;
+                    if (role == CourseRole.Teacher)
+                    {
+                        // The groups are for the students
+                        member.Role = CourseRole.Teacher;
+                        member.GroupId = null;
+                    }
+
                     added++;
                 }
 

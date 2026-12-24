@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
@@ -45,13 +46,14 @@ public class CourseCatalogService : ICourseCatalogService
             .AsSplitQuery()
             .ToListAsync();
 
-        var ids = courses.Select(c => c.Id).ToList();
-        var topicCounts = await _context.CourseTopics
-            .Where(CourseVisibility.ShownTopic())
-            .Where(t => ids.Contains(t.CourseId) && !t.IsAnnouncements)
-            .GroupBy(t => t.CourseId)
-            .Select(g => new { g.Key, Count = g.Count() })
-            .ToDictionaryAsync(g => g.Key, g => g.Count);
+        // The course's teachers are in no group: they get the count of what is shown to anybody
+        var roles = courses.ToDictionary(c => c.Id, c => CourseRights.RoleOf(c, viewer, c.Members.FirstOrDefault()));
+        var taught = roles.Where(r => CourseRights.SeesHidden(r.Value)).Select(r => r.Key).ToList();
+        var topicCounts = await CountTopicsAsync(taught, CourseVisibility.PublishedTopic());
+        foreach (var (id, count) in await CountTopicsAsync(roles.Keys.Except(taught).ToList(), CourseVisibility.ShownTopic(userId)))
+        {
+            topicCounts.Add(id, count);
+        }
 
         var items = courses.Select(c => new CourseListItem(
                 c.Id,
@@ -62,7 +64,7 @@ public class CourseCatalogService : ICourseCatalogService
                 c.Categories.OrderBy(s => s.Name, Bulgarian).ToList(),
                 c.GradeLevels.OrderBy(g => g.Number).ToList(),
                 topicCounts.GetValueOrDefault(c.Id),
-                CourseRights.RoleOf(c, viewer, c.Members.FirstOrDefault()),
+                roles[c.Id],
                 c.ArchivedOn != null,
                 c.IsHiddenByAdmin,
                 c.CreatedOn))
@@ -70,6 +72,16 @@ public class CourseCatalogService : ICourseCatalogService
 
         return new PagedResult<CourseListItem>(items, total, page, pageSize);
     }
+
+    private async Task<Dictionary<int, int>> CountTopicsAsync(List<int> courseIds, Expression<Func<CourseTopic, bool>> shown) =>
+        courseIds.Count == 0
+            ? new Dictionary<int, int>()
+            : await _context.CourseTopics
+                .Where(shown)
+                .Where(t => courseIds.Contains(t.CourseId) && !t.IsAnnouncements)
+                .GroupBy(t => t.CourseId)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToDictionaryAsync(g => g.Key, g => g.Count);
 
     public async Task<IReadOnlyList<SubjectFacet>> GetSubjectFacetsAsync(CourseFilter filter, ResourceViewer viewer)
     {

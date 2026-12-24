@@ -42,5 +42,8 @@ namespace SchoolLibrary.Data.Models
         /// When the students start to see it (UTC); null means at once. Until then only the course's teachers do.
         /// </summary>
         public DateTime? VisibleFrom { get; set; }
+
+        /// <summary>The groups it is for; empty means everybody. Always loaded, so it is never shown to all by mistake.</summary>
+        public ICollection<CourseGroup> Groups { get; set; } = new List<CourseGroup>();
     }
 }

@@ -73,7 +73,7 @@ public static class ResourceVisibility
 
         var audience = viewer.Audience;
         var userId = viewer.UserId;
-        var shown = CourseVisibility.ShownItem();
+        var shown = CourseVisibility.ShownItem(userId);
         if (userId == null)
         {
             return query.Where(r => r.CourseId == null

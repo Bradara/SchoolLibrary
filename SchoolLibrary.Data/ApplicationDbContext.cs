@@ -778,13 +778,28 @@ namespace SchoolLibrary.Data
                     .HasForeignKey(m => m.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
                 member.HasIndex(m => new { m.CourseId, m.UserId }).IsUnique();
+                // Deleting a group leaves its students in the course
+                member.HasOne(m => m.Group)
+                    .WithMany(g => g.Members)
+                    .HasForeignKey(m => m.GroupId)
+                    .OnDelete(DeleteBehavior.SetNull);
                 member.HasIndex(m => m.UserId);
                 member.ToTable(t =>
                 {
+                    t.HasCheckConstraint("CK_CourseMembers_GroupStudent", "\"GroupId\" IS NULL OR \"Role\" = 1");
                     t.HasCheckConstraint("CK_CourseMembers_Role", "\"Role\" BETWEEN 0 AND 1");
                     t.HasCheckConstraint("CK_CourseMembers_Status", "\"Status\" BETWEEN 0 AND 1");
                     t.HasCheckConstraint("CK_CourseMembers_PendingStudent", "\"Status\" = 0 OR \"Role\" = 1");
                 });
+            });
+
+            builder.Entity<CourseGroup>(group =>
+            {
+                group.HasOne(g => g.Course)
+                    .WithMany(c => c.Groups)
+                    .HasForeignKey(g => g.CourseId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                group.HasIndex(g => new { g.CourseId, g.Name }).IsUnique();
             });
 
             // A course owns its topics, a topic owns its items
@@ -794,6 +809,14 @@ namespace SchoolLibrary.Data
                     .WithMany(c => c.Topics)
                     .HasForeignKey(t => t.CourseId)
                     .OnDelete(DeleteBehavior.Cascade);
+                // Without its last group a topic would be for everybody, so a group in use cannot be deleted. NoAction
+                // is checked after the whole statement: deleting the course still removes both
+                topic.HasMany(t => t.Groups)
+                    .WithMany()
+                    .UsingEntity("CourseTopicGroups",
+                        link => link.HasOne(typeof(CourseGroup)).WithMany().HasForeignKey("GroupId").OnDelete(DeleteBehavior.NoAction),
+                        link => link.HasOne(typeof(CourseTopic)).WithMany().HasForeignKey("TopicId").OnDelete(DeleteBehavior.Cascade));
+                topic.Navigation(t => t.Groups).AutoInclude();
                 topic.HasIndex(t => new { t.CourseId, t.Order });
                 topic.HasIndex(t => t.CourseId)
                     .IsUnique()
@@ -839,6 +862,13 @@ namespace SchoolLibrary.Data
                     .WithMany()
                     .HasForeignKey(i => i.AssignmentId)
                     .OnDelete(DeleteBehavior.Cascade);
+                // As for topics
+                item.HasMany(i => i.Groups)
+                    .WithMany()
+                    .UsingEntity("CourseItemGroups",
+                        link => link.HasOne(typeof(CourseGroup)).WithMany().HasForeignKey("GroupId").OnDelete(DeleteBehavior.NoAction),
+                        link => link.HasOne(typeof(CourseItem)).WithMany().HasForeignKey("ItemId").OnDelete(DeleteBehavior.Cascade));
+                item.Navigation(i => i.Groups).AutoInclude();
                 item.HasIndex(i => new { i.TopicId, i.Order });
                 item.HasIndex(i => new { i.TopicId, i.ResourceId }).IsUnique();
                 item.HasIndex(i => new { i.TopicId, i.QuizId }).IsUnique();
@@ -984,6 +1014,7 @@ namespace SchoolLibrary.Data
         public DbSet<AttemptAnswerChoice> AttemptAnswerChoices { get; set; }
         public DbSet<Course> Courses { get; set; }
         public DbSet<CourseMember> CourseMembers { get; set; }
+        public DbSet<CourseGroup> CourseGroups { get; set; }
         public DbSet<CourseTopic> CourseTopics { get; set; }
         public DbSet<CourseItem> CourseItems { get; set; }
         public DbSet<CourseAnnouncement> CourseAnnouncements { get; set; }

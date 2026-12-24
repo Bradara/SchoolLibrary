@@ -127,8 +127,9 @@ public class CourseService : ICourseService
     private async Task<IReadOnlyList<CourseTopicView>> LoadTopicsAsync(Course course, ResourceViewer viewer, CourseViewerRole role)
     {
         var seesHidden = CourseRights.SeesHidden(role);
+        var groupId = seesHidden ? null : await CourseChecks.GroupIdAsync(_context, course.Id, viewer.UserId);
         var query = _context.CourseTopics.AsNoTracking().Where(t => t.CourseId == course.Id);
-        var topics = await (seesHidden ? query : query.Where(CourseVisibility.ShownTopic()))
+        var topics = await (seesHidden ? query : query.Where(CourseVisibility.ShownTopic(viewer.UserId)))
             .Include(t => t.Items).ThenInclude(i => i.Resource).ThenInclude(r => r!.File)
             .Include(t => t.Items).ThenInclude(i => i.Quiz)
             .Include(t => t.Items).ThenInclude(i => i.ExamAssignment).ThenInclude(e => e!.Quiz)
@@ -143,7 +144,7 @@ public class CourseService : ICourseService
         {
             var items = topic.Items
                 .OrderBy(i => i.Order).ThenBy(i => i.Id)
-                .Select(i => ToItem(i, course, viewer, role) is { } view
+                .Select(i => ToItem(i, course, viewer, role, groupId) is { } view
                     ? view with { ShownFrom = CourseVisibility.Upcoming(i.VisibleFrom) }
                     : null)
                 .OfType<CourseItemView>()
@@ -157,10 +158,11 @@ public class CourseService : ICourseService
 
     // An item as the viewer sees it, or null when it is not for them. The course's teachers see every item,
     // with the reason students may miss it.
-    private static CourseItemView? ToItem(CourseItem item, Course course, ResourceViewer viewer, CourseViewerRole role)
+    private static CourseItemView? ToItem(
+        CourseItem item, Course course, ResourceViewer viewer, CourseViewerRole role, int? groupId)
     {
         var seesHidden = CourseRights.SeesHidden(role);
-        if (!seesHidden && !CourseVisibility.IsShown(item))
+        if (!seesHidden && !CourseVisibility.IsShown(item, groupId))
         {
             return null;
         }
@@ -476,9 +478,20 @@ public class CourseService : ICourseService
         var course = await _context.Courses
             .Include(c => c.Topics).ThenInclude(t => t.Items)
             .Include(c => c.Members)
+            .Include(c => c.Groups)
             .Include(c => c.Categories)
             .Include(c => c.GradeLevels)
             .FirstAsync(c => c.Id == courseId);
+        // A group in use cannot be deleted, so its topics and items let go of it first
+        foreach (var topic in course.Topics)
+        {
+            topic.Groups.Clear();
+            foreach (var item in topic.Items)
+            {
+                item.Groups.Clear();
+            }
+        }
+
         _context.Courses.Remove(course);
         await _context.SaveChangesAsync();
 

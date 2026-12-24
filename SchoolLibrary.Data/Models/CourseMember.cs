@@ -18,6 +18,10 @@ namespace SchoolLibrary.Data.Models
         /// <summary>Only a student can be pending; a teacher is always added by the course's teachers.</summary>
         public CourseMemberStatus Status { get; set; } = CourseMemberStatus.Active;
 
+        /// <summary>The student's group in the same course; null when in none. A teacher has no group.</summary>
+        public int? GroupId { get; set; }
+        public CourseGroup? Group { get; set; }
+
         /// <summary>When the user joined or was added (UTC).</summary>
         public DateTime JoinedOn { get; set; }
     }

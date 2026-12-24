@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
+using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Resources;
@@ -17,6 +18,10 @@ internal static class CourseChecks
         userId == null
             ? Task.FromResult<CourseMember?>(null)
             : context.CourseMembers.AsNoTracking().FirstOrDefaultAsync(m => m.CourseId == courseId && m.UserId == userId);
+
+    /// <summary>The group of an active member; null for everybody else.</summary>
+    public static async Task<int?> GroupIdAsync(ApplicationDbContext context, int courseId, string? userId) =>
+        await MembershipAsync(context, courseId, userId) is { Status: CourseMemberStatus.Active } member ? member.GroupId : null;
 
     public static async Task<CourseViewerRole> RoleAsync(ApplicationDbContext context, Course course, ResourceViewer viewer) =>
         CourseRights.RoleOf(course, viewer, await MembershipAsync(context, course.Id, viewer.UserId));

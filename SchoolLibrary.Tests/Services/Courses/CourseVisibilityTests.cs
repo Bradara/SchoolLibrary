@@ -22,9 +22,9 @@ public class CourseVisibilityTests
         context.Courses.Add(new Course { Title = "Курс", CreatedOn = DateTime.UtcNow, Topics = { topic } });
         context.SaveChanges();
 
-        Assert.Equal((!topicHidden, shown), (CourseVisibility.IsShown(topic), CourseVisibility.IsShown(item)));
-        Assert.Equal(!topicHidden, await context.CourseTopics.AnyAsync(CourseVisibility.ShownTopic()));
-        Assert.Equal(shown, await context.CourseItems.AnyAsync(CourseVisibility.ShownItem()));
+        Assert.Equal((!topicHidden, shown), (CourseVisibility.IsShown(topic, null), CourseVisibility.IsShown(item, null)));
+        Assert.Equal(!topicHidden, await context.CourseTopics.AnyAsync(CourseVisibility.ShownTopic(null)));
+        Assert.Equal(shown, await context.CourseItems.AnyAsync(CourseVisibility.ShownItem(null)));
     }
 
     [Theory]
@@ -42,13 +42,13 @@ public class CourseVisibilityTests
         context.Courses.Add(new Course { Title = "Курс", CreatedOn = DateTime.UtcNow, Topics = { topic } });
         context.SaveChanges();
 
-        Assert.Equal((topicShown, itemShown), (CourseVisibility.IsShown(topic), CourseVisibility.IsShown(item)));
-        Assert.Equal(topicShown, await context.CourseTopics.AnyAsync(CourseVisibility.ShownTopic()));
-        Assert.Equal(itemShown, await context.CourseItems.AnyAsync(CourseVisibility.ShownItem()));
+        Assert.Equal((topicShown, itemShown), (CourseVisibility.IsShown(topic, null), CourseVisibility.IsShown(item, null)));
+        Assert.Equal(topicShown, await context.CourseTopics.AnyAsync(CourseVisibility.ShownTopic(null)));
+        Assert.Equal(itemShown, await context.CourseItems.AnyAsync(CourseVisibility.ShownItem(null)));
 
         // Hidden wins over a time that has come
         topic.IsHidden = item.IsHidden = true;
-        Assert.False(CourseVisibility.IsShown(topic) || CourseVisibility.IsShown(item));
+        Assert.False(CourseVisibility.IsShown(topic, null) || CourseVisibility.IsShown(item, null));
     }
 
     // The other tests use the in-memory provider, which runs what a database cannot translate
@@ -67,6 +67,8 @@ public class CourseVisibilityTests
                      })
             {
                 Assert.Contains("\"CourseTopics\"", sql);
+                Assert.Contains("\"CourseItemGroups\"", sql);
+                Assert.Contains("\"CourseTopicGroups\"", sql);
                 Assert.Equal(2, sql.Split("\"IsHidden\"").Length - 1);
                 // The time is a parameter of each query, not a constant kept with the compiled one
                 Assert.Matches("\"VisibleFrom\" <= @", sql);

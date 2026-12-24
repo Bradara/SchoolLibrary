@@ -51,6 +51,26 @@ public class CourseModelTests
         Assert.Equal(DeleteBehavior.SetNull, KeyOf(property).DeleteBehavior);
     }
 
+    [Theory]
+    [InlineData("CourseTopicGroups")]
+    [InlineData("CourseItemGroups")]
+    public void AGroupInUse_CannotBeDeleted_BecauseItsContentWouldBecomeVisibleToAll(string table)
+    {
+        using var context = TestDbContextFactory.Create();
+        var link = context.GetService<IDesignTimeModel>().Model.FindEntityType(table)!;
+
+        Assert.Equal(DeleteBehavior.NoAction, link.GetForeignKeys().Single(k => k.PrincipalEntityType.ClrType == typeof(CourseGroup)).DeleteBehavior);
+    }
+
+    [Fact]
+    public void AGroup_HasItsOwnNameInTheCourse_AndOnlyStudents()
+    {
+        Assert.Contains(Entity<CourseGroup>().GetIndexes(), i => i.IsUnique
+            && Columns(i).SequenceEqual(new[] { nameof(CourseGroup.CourseId), nameof(CourseGroup.Name) }));
+        Assert.Equal("\"GroupId\" IS NULL OR \"Role\" = 1", Check<CourseMember>("CK_CourseMembers_GroupStudent"));
+        Assert.Equal(DeleteBehavior.SetNull, KeyTo<CourseMember>(typeof(CourseGroup)).DeleteBehavior);
+    }
+
     [Fact]
     public void ALicenseInUseByACourse_CannotBeDeleted()
     {

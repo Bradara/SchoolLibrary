@@ -36,6 +36,9 @@ namespace SchoolLibrary.Data.Models
         /// </summary>
         public DateTime? VisibleFrom { get; set; }
 
+        /// <summary>The groups it is for; empty means everybody. Always loaded, so it is never shown to all by mistake.</summary>
+        public ICollection<CourseGroup> Groups { get; set; } = new List<CourseGroup>();
+
         /// <summary>
         /// The course's announcements topic: made with the course, always first, cannot be moved or deleted.
         /// One per course.

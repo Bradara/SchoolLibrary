@@ -68,6 +68,8 @@ namespace SchoolLibrary.Data.Models
 
         public ICollection<CourseMember> Members { get; set; } = new List<CourseMember>();
 
+        public ICollection<CourseGroup> Groups { get; set; } = new List<CourseGroup>();
+
         public ICollection<CourseTopic> Topics { get; set; } = new List<CourseTopic>();
 
         public ICollection<CourseAnnouncement> Announcements { get; set; } = new List<CourseAnnouncement>();

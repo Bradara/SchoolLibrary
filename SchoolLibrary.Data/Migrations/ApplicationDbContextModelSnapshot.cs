@@ -67,6 +67,36 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("CourseGradeLevels");
                 });
 
+            modelBuilder.Entity("CourseItemGroups", b =>
+                {
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("GroupId", "ItemId");
+
+                    b.HasIndex("ItemId");
+
+                    b.ToTable("CourseItemGroups");
+                });
+
+            modelBuilder.Entity("CourseTopicGroups", b =>
+                {
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TopicId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("GroupId", "TopicId");
+
+                    b.HasIndex("TopicId");
+
+                    b.ToTable("CourseTopicGroups");
+                });
+
             modelBuilder.Entity("GradeLevelResource", b =>
                 {
                     b.Property<int>("GradeLevelsId")
@@ -935,6 +965,30 @@ namespace SchoolLibrary.Data.Migrations
                     b.ToTable("CourseAnnouncements");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CourseGroups");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItem", b =>
                 {
                     b.Property<int>("Id")
@@ -1014,6 +1068,9 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<int>("CourseId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("GroupId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("JoinedOn")
                         .HasColumnType("timestamp with time zone");
 
@@ -1029,6 +1086,8 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GroupId");
+
                     b.HasIndex("UserId");
 
                     b.HasIndex("CourseId", "UserId")
@@ -1036,6 +1095,8 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.ToTable("CourseMembers", t =>
                         {
+                            t.HasCheckConstraint("CK_CourseMembers_GroupStudent", "\"GroupId\" IS NULL OR \"Role\" = 1");
+
                             t.HasCheckConstraint("CK_CourseMembers_PendingStudent", "\"Status\" = 0 OR \"Role\" = 1");
 
                             t.HasCheckConstraint("CK_CourseMembers_Role", "\"Role\" BETWEEN 0 AND 1");
@@ -2325,6 +2386,36 @@ namespace SchoolLibrary.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CourseItemGroups", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.CourseGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.CourseItem", null)
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CourseTopicGroups", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.CourseGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("SchoolLibrary.Data.Models.CourseTopic", null)
+                        .WithMany()
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GradeLevelResource", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.GradeLevel", null)
@@ -2645,6 +2736,17 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseGroup", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Course", "Course")
+                        .WithMany("Groups")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseItem", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.Assignment", "Assignment")
@@ -2692,6 +2794,11 @@ namespace SchoolLibrary.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SchoolLibrary.Data.Models.CourseGroup", "Group")
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -2699,6 +2806,8 @@ namespace SchoolLibrary.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+
+                    b.Navigation("Group");
 
                     b.Navigation("User");
                 });
@@ -3136,9 +3245,16 @@ namespace SchoolLibrary.Data.Migrations
                 {
                     b.Navigation("Announcements");
 
+                    b.Navigation("Groups");
+
                     b.Navigation("Members");
 
                     b.Navigation("Topics");
+                });
+
+            modelBuilder.Entity("SchoolLibrary.Data.Models.CourseGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.CourseTopic", b =>

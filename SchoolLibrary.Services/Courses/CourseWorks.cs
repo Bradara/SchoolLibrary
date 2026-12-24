@@ -77,21 +77,21 @@ internal static class CourseWorks
                 var at = items.Where(i => i.ExamAssignmentId == e.Id).ToList();
                 return (Index: at.Count == 0 ? int.MaxValue : items.IndexOf(at[0]), Place: new CoursePlace(
                     new GradebookColumn(GradebookColumnKind.Exam, e.Id, e.Quiz.Title, at.FirstOrDefault()?.Topic.Title,
-                        !at.Any(CourseVisibility.IsShown), ExamGrading.For(e), null, e.ResultsReleased, null, 0, ShownFrom(at)), e.IsOpen, 0, null));
+                        !at.Any(CourseVisibility.IsPublished), ExamGrading.For(e), null, e.ResultsReleased, null, 0, ShownFrom(at)), e.IsOpen, 0, null));
             })
             .Concat(assignments.Select(a =>
             {
                 var at = items.Where(i => i.AssignmentId == a.Id).ToList();
                 return (Index: at.Count == 0 ? int.MaxValue : items.IndexOf(at[0]), Place: new CoursePlace(
                     new GradebookColumn(GradebookColumnKind.Assignment, a.Id, a.Title, at.FirstOrDefault()?.Topic.Title,
-                        !at.Any(CourseVisibility.IsShown), ExamGrading.ForAssignment(a), a.DueOn, true, null, 0, ShownFrom(at)), a.IsOpen, a.MaxPoints, a));
+                        !at.Any(CourseVisibility.IsPublished), ExamGrading.ForAssignment(a), a.DueOn, true, null, 0, ShownFrom(at)), a.IsOpen, a.MaxPoints, a));
             }));
         return places.OrderBy(p => p.Index).ThenBy(p => p.Place.Column.Kind).ThenBy(p => p.Place.Column.Id).Select(p => p.Place).ToList();
     }
 
     // The first time one of its places in the course is shown; null when one is shown already
     private static DateTime? ShownFrom(IReadOnlyCollection<CourseItem> items) =>
-        items.Any(CourseVisibility.IsShown) ? null : items.Min(CourseVisibility.ShownFrom);
+        items.Any(CourseVisibility.IsPublished) ? null : items.Min(CourseVisibility.ShownFrom);
 
     // The stored score has the points the teacher gave by hand
     private static async Task<List<CourseWork>> ExamWorksAsync(ApplicationDbContext context, int courseId, string? userId)

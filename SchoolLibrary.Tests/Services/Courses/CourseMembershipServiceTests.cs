@@ -295,12 +295,13 @@ public class CourseMembershipServiceTests
     {
         var course = AddCourse();
         _context.UserRoles.Add(new IdentityUserRole<string> { UserId = Student, RoleId = Roles.Teacher });
+        Member(course.Id, Student)!.Group = new CourseGroup { Name = "А", CourseId = course.Id };
         _context.SaveChanges();
 
         var result = await _service.AddMembersAsync(course.Id, new[] { Student }, CourseRole.Teacher, OwnerViewer);
 
         Assert.Equal(1, result.Value);
-        Assert.Equal(CourseRole.Teacher, Member(course.Id, Student)!.Role);
+        Assert.Equal((CourseRole.Teacher, null), (Member(course.Id, Student)!.Role, Member(course.Id, Student)!.GroupId));
     }
 
     [Fact]

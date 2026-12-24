@@ -12,7 +12,7 @@ internal static class AssignmentAccess
 {
     /// <summary>
     /// The course's teachers and administrators always; an active student while it sits in a visible item of a
-    /// visible topic, or once they handed in work (their work does not disappear when the item is hidden).
+    /// visible topic (both for everybody or for the student's group), or once they handed in work (their work does not disappear when the item is hidden).
     /// Never guests, visitors or those waiting for approval. The assignment comes with its course.
     /// </summary>
     public static async Task<bool> CanReadAsync(ApplicationDbContext context, Assignment assignment, ResourceViewer viewer)
@@ -28,7 +28,7 @@ internal static class AssignmentAccess
             return false;
         }
 
-        return await context.CourseItems.Where(CourseVisibility.ShownItem()).AnyAsync(i => i.AssignmentId == assignment.Id)
+        return await context.CourseItems.Where(CourseVisibility.ShownItem(viewer.UserId)).AnyAsync(i => i.AssignmentId == assignment.Id)
             || await context.AssignmentSubmissions.AnyAsync(s => s.AssignmentId == assignment.Id
                 && s.UserId == viewer.UserId && s.Status != SubmissionStatus.Draft);
     }

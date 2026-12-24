@@ -98,6 +98,7 @@ public class CourseCopyService : ICourseCopyService
             .Include(c => c.License)
             .Include(c => c.Categories)
             .Include(c => c.GradeLevels)
+            .Include(c => c.Groups)
             .Include(c => c.Topics).ThenInclude(t => t.Items).ThenInclude(i => i.Resource)
             .Include(c => c.Topics).ThenInclude(t => t.Items).ThenInclude(i => i.Quiz)
             .Include(c => c.Topics).ThenInclude(t => t.Items).ThenInclude(i => i.ExamAssignment)
@@ -283,10 +284,17 @@ public class CourseCopyService : ICourseCopyService
 
     private static void CopyTopics(Course source, Course course, bool byOther, Targets targets)
     {
+        // The groups come without their students: what was for one group does not become visible to all. Another teacher
+        // gets nothing that is for a group, as a guest does.
+        var groups = byOther
+            ? new Dictionary<int, CourseGroup>()
+            : source.Groups.ToDictionary(g => g.Id, g => new CourseGroup { Name = g.Name });
+        course.Groups = groups.Values.ToList();
+
         foreach (var topic in source.Topics.OrderByDescending(t => t.IsAnnouncements).ThenBy(t => t.Order).ThenBy(t => t.Id))
         {
             // Another teacher gets only what everybody sees now; a course always has its announcements topic
-            var shown = !byOther || CourseVisibility.IsShown(topic);
+            var shown = !byOther || CourseVisibility.IsShown(topic, groupId: null);
             if (!shown && !topic.IsAnnouncements)
             {
                 continue;
@@ -298,10 +306,11 @@ public class CourseCopyService : ICourseCopyService
                 Title = shown ? topic.Title : CourseTopic.AnnouncementsTitle,
                 Summary = shown ? topic.Summary : null,
                 IsAnnouncements = topic.IsAnnouncements,
-                IsHidden = !byOther && CourseVisibility.HiddenInCopy(topic)
+                IsHidden = !byOther && CourseVisibility.HiddenInCopy(topic),
+                Groups = byOther ? new List<CourseGroup>() : topic.Groups.Select(g => groups[g.Id]).ToList()
             };
 
-            foreach (var item in topic.Items.Where(i => !byOther || CourseVisibility.IsShown(i)).OrderBy(i => i.Order).ThenBy(i => i.Id))
+            foreach (var item in topic.Items.Where(i => !byOther || CourseVisibility.IsShown(i, groupId: null)).OrderBy(i => i.Order).ThenBy(i => i.Id))
             {
                 var target = targets.For(item.Resource, item.Quiz, item.ExamAssignment, item.AssignmentId);
                 if (target != null)
@@ -314,7 +323,8 @@ public class CourseCopyService : ICourseCopyService
                         ExamAssignment = target.Exam,
                         Assignment = target.Assignment,
                         Note = item.Note,
-                        IsHidden = !byOther && CourseVisibility.HiddenInCopy(item)
+                        IsHidden = !byOther && CourseVisibility.HiddenInCopy(item),
+                        Groups = byOther ? new List<CourseGroup>() : item.Groups.Select(g => groups[g.Id]).ToList()
                     });
                 }
             }

@@ -22,7 +22,7 @@ public static class PracticeAccess
         }
 
         var userId = viewer.UserId;
-        var shown = CourseVisibility.ShownItem();
+        var shown = CourseVisibility.ShownItem(userId);
         if (userId == null)
         {
             return query.Where(q => q.CourseId == null
