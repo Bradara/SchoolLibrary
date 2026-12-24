@@ -168,6 +168,26 @@ public class CourseProgressServiceTests
     }
 
     [Fact]
+    public async Task WhatIsShownLater_IsNotNamed_UnlessTheStudentHasWorkInIt()
+    {
+        var later = Homework("По-късно");
+        var laterExam = Exam("Изпит по-късно");
+        var done = Homework("Предадено");
+        var started = Exam("Започнат");
+        foreach (var item in new[] { Place(assignment: later), Place(exam: laterExam), Place(assignment: done), Place(exam: started) })
+        {
+            item.VisibleFrom = DateTime.UtcNow.AddDays(1);
+        }
+
+        _context.SaveChanges();
+        Work(done, "a", SubmissionStatus.Submitted);
+        Attempt(started, "a", null);
+
+        Assert.Equal(["Предадено", "Започнат"], (await GetAsync()).Works.Select(w => w.Column.Title));
+        Assert.Empty((await GetAsync("b")).Works);
+    }
+
+    [Fact]
     public async Task ToDo_IsWhatCanStillBeHandedIn_TheNearestDeadlineFirst()
     {
         var noDeadline = Homework("Без срок");

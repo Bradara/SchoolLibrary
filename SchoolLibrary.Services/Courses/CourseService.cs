@@ -126,11 +126,13 @@ public class CourseService : ICourseService
         {
             var items = topic.Items
                 .OrderBy(i => i.Order).ThenBy(i => i.Id)
-                .Select(i => ToItem(i, course, viewer, role))
+                .Select(i => ToItem(i, course, viewer, role) is { } view
+                    ? view with { ShownFrom = CourseVisibility.Upcoming(i.VisibleFrom) }
+                    : null)
                 .OfType<CourseItemView>()
                 .ToList();
             result.Add(new CourseTopicView(topic.Id, topic.IsAnnouncements ? 0 : ++number, topic.Title, topic.Summary,
-                topic.IsHidden, items, topic.IsAnnouncements));
+                topic.IsHidden, items, topic.IsAnnouncements, CourseVisibility.Upcoming(topic.VisibleFrom)));
         }
 
         return result;
@@ -701,9 +703,38 @@ public class CourseService : ICourseService
         }
 
         loaded.Value!.IsHidden = hidden;
+        loaded.Value.VisibleFrom = null;
         await _context.SaveChangesAsync();
         return ServiceResult.Success();
     }
+
+    public async Task<ServiceResult> SetTopicVisibleFromAsync(int topicId, DateTime? visibleFrom, ResourceViewer viewer)
+    {
+        var loaded = await LoadTopicAsync(topicId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        if (VisibleFromError(visibleFrom) is { } error)
+        {
+            return ServiceResult.Failure(ServiceError.Invalid, error);
+        }
+
+        var topic = loaded.Value!;
+        topic.VisibleFrom = CourseVisibility.Upcoming(visibleFrom?.ToUniversalTime());
+        topic.IsHidden = topic.IsHidden && visibleFrom == null;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    // A year far ahead is a typing mistake that would hide the content for good
+    private static string? VisibleFromError(DateTime? visibleFrom) =>
+        visibleFrom?.ToUniversalTime() > DateTime.UtcNow.AddYears(MaxYearsAhead)
+            ? $"Датата може да е най-много {MaxYearsAhead} години напред."
+            : null;
+
+    private const int MaxYearsAhead = 2;
 
     public async Task<ServiceResult> DeleteTopicAsync(int topicId, ResourceViewer viewer)
     {
@@ -932,6 +963,27 @@ public class CourseService : ICourseService
         }
 
         loaded.Value!.IsHidden = hidden;
+        loaded.Value.VisibleFrom = null;
+        await _context.SaveChangesAsync();
+        return ServiceResult.Success();
+    }
+
+    public async Task<ServiceResult> SetItemVisibleFromAsync(int itemId, DateTime? visibleFrom, ResourceViewer viewer)
+    {
+        var loaded = await LoadItemAsync(itemId, viewer);
+        if (!loaded.Succeeded)
+        {
+            return loaded;
+        }
+
+        if (VisibleFromError(visibleFrom) is { } error)
+        {
+            return ServiceResult.Failure(ServiceError.Invalid, error);
+        }
+
+        var item = loaded.Value!;
+        item.VisibleFrom = CourseVisibility.Upcoming(visibleFrom?.ToUniversalTime());
+        item.IsHidden = item.IsHidden && visibleFrom == null;
         await _context.SaveChangesAsync();
         return ServiceResult.Success();
     }

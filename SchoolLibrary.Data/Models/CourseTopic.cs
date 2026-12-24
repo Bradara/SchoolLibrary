@@ -32,6 +32,11 @@ namespace SchoolLibrary.Data.Models
         public bool IsHidden { get; set; }
 
         /// <summary>
+        /// When the students start to see it (UTC); null means at once. Until then only the course's teachers do.
+        /// </summary>
+        public DateTime? VisibleFrom { get; set; }
+
+        /// <summary>
         /// The course's announcements topic: made with the course, always first, cannot be moved or deleted.
         /// One per course.
         /// </summary>

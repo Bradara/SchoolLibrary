@@ -62,6 +62,7 @@ public sealed record CourseView(
 
 /// <summary>
 /// A topic as the viewer sees it. The announcements topic is first and has no number; the others count from 1.
+/// <see cref="ShownFrom"/> is only for the course's teachers: when the students will start to see it (UTC).
 /// </summary>
 public sealed record CourseTopicView(
     int Id,
@@ -70,7 +71,8 @@ public sealed record CourseTopicView(
     string? Summary,
     bool IsHidden,
     IReadOnlyList<CourseItemView> Items,
-    bool IsAnnouncements = false)
+    bool IsAnnouncements = false,
+    DateTime? ShownFrom = null)
 {
     /// <summary>"2. Дроби", or just the name of the announcements topic.</summary>
     public string NumberedTitle => IsAnnouncements ? Title : $"{Number}. {Title}";
@@ -81,7 +83,7 @@ public sealed record CourseTopicView(
 
 /// <summary>
 /// One item as the viewer sees it. The flags after <see cref="Note"/> matter only to the course's teachers:
-/// why students may not see an item although it is not hidden.
+/// why students may not see an item although it is not hidden, and from when they will (<see cref="ShownFrom"/>, UTC).
 /// </summary>
 public sealed record CourseItemView(
     int Id,
@@ -98,7 +100,8 @@ public sealed record CourseItemView(
     bool IsClosed = false,
     string? ClassName = null,
     bool IsCourseExam = false,
-    DateTime? DueOn = null);
+    DateTime? DueOn = null,
+    DateTime? ShownFrom = null);
 
 /// <summary>
 /// Where a resource, practice or exam made "in the course" goes: shown on the creation form. The owner's id picks the

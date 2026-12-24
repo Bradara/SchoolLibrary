@@ -53,7 +53,14 @@ public interface ICourseService
     /// <summary>Moves a topic one place up (negative) or down (positive).</summary>
     Task<ServiceResult> MoveTopicAsync(int topicId, int direction, ResourceViewer viewer);
 
+    /// <summary>Hides the topic or shows it at once; a planned time of showing is dropped.</summary>
     Task<ServiceResult> SetTopicHiddenAsync(int topicId, bool hidden, ResourceViewer viewer);
+
+    /// <summary>
+    /// Shows the topic from a time on: until then the students do not know of it. A hidden topic stops being hidden and
+    /// waits for the time; a time that has passed shows it at once. Null drops the time and leaves a hidden topic hidden.
+    /// </summary>
+    Task<ServiceResult> SetTopicVisibleFromAsync(int topicId, DateTime? visibleFrom, ResourceViewer viewer);
 
     /// <summary>Deletes a topic and its items; the resources and quizzes themselves stay.</summary>
     Task<ServiceResult> DeleteTopicAsync(int topicId, ResourceViewer viewer);
@@ -69,7 +76,11 @@ public interface ICourseService
     /// <summary>Moves an item to the end of another topic of the same course.</summary>
     Task<ServiceResult> MoveItemToTopicAsync(int itemId, int topicId, ResourceViewer viewer);
 
+    /// <summary>Hides the item or shows it at once; a planned time of showing is dropped.</summary>
     Task<ServiceResult> SetItemHiddenAsync(int itemId, bool hidden, ResourceViewer viewer);
+
+    /// <summary>Shows the item from a time on, like <see cref="SetTopicVisibleFromAsync"/>; its topic must be shown too.</summary>
+    Task<ServiceResult> SetItemVisibleFromAsync(int itemId, DateTime? visibleFrom, ResourceViewer viewer);
 
     Task<ServiceResult> SetItemNoteAsync(int itemId, string? note, ResourceViewer viewer);
 }

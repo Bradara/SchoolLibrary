@@ -37,5 +37,10 @@ namespace SchoolLibrary.Data.Models
 
         /// <summary>A hidden item is seen only by the course's teachers.</summary>
         public bool IsHidden { get; set; }
+
+        /// <summary>
+        /// When the students start to see it (UTC); null means at once. Until then only the course's teachers do.
+        /// </summary>
+        public DateTime? VisibleFrom { get; set; }
     }
 }

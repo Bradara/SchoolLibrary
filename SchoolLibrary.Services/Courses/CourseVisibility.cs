@@ -14,15 +14,28 @@ namespace SchoolLibrary.Services.Courses;
 /// </remarks>
 public static class CourseVisibility
 {
-    /// <summary>The topics shown, in SQL.</summary>
-    public static Expression<Func<CourseTopic, bool>> ShownTopic() => t => !t.IsHidden;
+    /// <summary>The topics shown now, in SQL.</summary>
+    public static Expression<Func<CourseTopic, bool>> ShownTopic()
+    {
+        var now = DateTime.UtcNow;
+        return t => !t.IsHidden && (t.VisibleFrom == null || t.VisibleFrom <= now);
+    }
 
-    /// <summary>The items shown, in SQL: a shown item of a shown topic.</summary>
-    public static Expression<Func<CourseItem, bool>> ShownItem() => i => !i.IsHidden && !i.Topic.IsHidden;
+    /// <summary>The items shown now, in SQL: a shown item of a shown topic.</summary>
+    public static Expression<Func<CourseItem, bool>> ShownItem()
+    {
+        var now = DateTime.UtcNow;
+        return i => !i.IsHidden && (i.VisibleFrom == null || i.VisibleFrom <= now)
+            && !i.Topic.IsHidden && (i.Topic.VisibleFrom == null || i.Topic.VisibleFrom <= now);
+    }
 
-    /// <summary>Whether the topic is shown.</summary>
-    public static bool IsShown(CourseTopic topic) => !topic.IsHidden;
+    /// <summary>Whether the topic is shown now.</summary>
+    public static bool IsShown(CourseTopic topic) => !topic.IsHidden && Upcoming(topic.VisibleFrom) == null;
 
-    /// <summary>Whether the item is shown; it comes with its topic.</summary>
-    public static bool IsShown(CourseItem item) => !item.IsHidden && IsShown(item.Topic);
+    /// <summary>Whether the item is shown now; it comes with its topic.</summary>
+    public static bool IsShown(CourseItem item) =>
+        !item.IsHidden && Upcoming(item.VisibleFrom) == null && IsShown(item.Topic);
+
+    /// <summary>The time of showing while it is still ahead; null once it has come, or without one.</summary>
+    public static DateTime? Upcoming(DateTime? visibleFrom) => visibleFrom > DateTime.UtcNow ? visibleFrom : null;
 }

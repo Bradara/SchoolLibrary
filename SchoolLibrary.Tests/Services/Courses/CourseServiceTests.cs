@@ -538,6 +538,88 @@ public class CourseServiceTests
     }
 
     [Fact]
+    public async Task VisibleFrom_HidingAndATime_ReplaceEachOther()
+    {
+        var topic = AddTopic(AddCourse(), "Тема");
+        var item = AddItem(topic, AddResource("A"));
+        var time = DateTime.UtcNow.AddDays(3);
+        async Task<((bool, DateTime?) Topic, (bool, DateTime?) Item)> StateAsync()
+        {
+            var t = await _context.CourseTopics.AsNoTracking().SingleAsync();
+            var i = await _context.CourseItems.AsNoTracking().SingleAsync();
+            return ((t.IsHidden, t.VisibleFrom), (i.IsHidden, i.VisibleFrom));
+        }
+
+        async Task SetAsync(DateTime? visibleFrom)
+        {
+            Assert.True((await _service.SetTopicVisibleFromAsync(topic.Id, visibleFrom, OwnerViewer)).Succeeded);
+            Assert.True((await _service.SetItemVisibleFromAsync(item.Id, visibleFrom, CoTeacherViewer)).Succeeded);
+        }
+
+        async Task HideAsync(bool hidden)
+        {
+            await _service.SetTopicHiddenAsync(topic.Id, hidden, OwnerViewer);
+            await _service.SetItemHiddenAsync(item.Id, hidden, OwnerViewer);
+        }
+
+        await HideAsync(true);
+        await SetAsync(null);
+        Assert.Equal(((true, null), (true, null)), await StateAsync());
+        await SetAsync(time.ToLocalTime());
+        Assert.Equal(((false, time), (false, time)), await StateAsync());
+        await HideAsync(true);
+        Assert.Equal(((true, null), (true, null)), await StateAsync());
+        await SetAsync(time);
+        await HideAsync(false);
+        Assert.Equal(((false, null), (false, null)), await StateAsync());
+        await SetAsync(time);
+        await SetAsync(DateTime.UtcNow.AddDays(-1));
+        Assert.Equal(((false, null), (false, null)), await StateAsync());
+    }
+
+    [Fact]
+    public async Task VisibleFrom_IsForTheTeachers_AndNotTooFarAhead()
+    {
+        var topic = AddTopic(AddCourse(), "Тема");
+        var item = AddItem(topic, AddResource("A"));
+        var time = DateTime.UtcNow.AddDays(3);
+
+        Assert.Equal(ServiceError.Forbidden, (await _service.SetTopicVisibleFromAsync(topic.Id, time, StudentViewer)).Error);
+        Assert.Equal(ServiceError.Forbidden, (await _service.SetItemVisibleFromAsync(item.Id, time, StudentViewer)).Error);
+        Assert.Equal(ServiceError.Invalid, (await _service.SetTopicVisibleFromAsync(topic.Id, time.AddYears(20), OwnerViewer)).Error);
+        Assert.Equal(ServiceError.Invalid, (await _service.SetItemVisibleFromAsync(item.Id, time.AddYears(20), OwnerViewer)).Error);
+        Assert.Null((await _context.CourseTopics.AsNoTracking().SingleAsync()).VisibleFrom);
+    }
+
+    [Fact]
+    public async Task VisibleFrom_StudentsDoNotKnowOfIt_TeachersSeeTheTime()
+    {
+        var course = AddCourse();
+        var open = AddTopic(course, "Сега");
+        var later = AddTopic(course, "После");
+        AddItem(open, AddResource("Сега"));
+        var item = AddItem(open, AddResource("Утре"));
+        AddItem(later, AddResource("В следващата тема"));
+        var time = DateTime.UtcNow.AddDays(1);
+        await _service.SetItemVisibleFromAsync(item.Id, time, OwnerViewer);
+        await _service.SetTopicVisibleFromAsync(later.Id, time, OwnerViewer);
+
+        foreach (var student in new[]
+                 {
+                     (await _service.GetAsync(course.Id, StudentViewer))!, (await _service.GetAsync(course.Id, OwnerViewer, asStudent: true))!
+                 })
+        {
+            Assert.Equal(["Сега"], student.Topics.Select(t => t.Title));
+            Assert.Equal(["Сега"], student.Topics[0].Items.Select(i => i.Title));
+        }
+
+        var teacher = (await _service.GetAsync(course.Id, OwnerViewer))!;
+        Assert.Equal([null, time], teacher.Topics.Select(t => t.ShownFrom));
+        Assert.Equal([null, time], teacher.Topics[0].Items.Select(i => i.ShownFrom));
+        Assert.All(teacher.Topics, t => Assert.False(t.IsHidden));
+    }
+
+    [Fact]
     public async Task DeleteTopic_RemovesItsItems_KeepsTheResources_AndRenumbersTheRest()
     {
         var course = AddCourse();

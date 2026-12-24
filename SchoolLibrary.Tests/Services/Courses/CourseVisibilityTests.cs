@@ -27,6 +27,30 @@ public class CourseVisibilityTests
         Assert.Equal(shown, await context.CourseItems.AnyAsync(CourseVisibility.ShownItem()));
     }
 
+    [Theory]
+    [InlineData(null, null, true, true)]
+    [InlineData(-1, -1, true, true)]
+    [InlineData(1, null, false, false)]
+    [InlineData(null, 1, true, false)]
+    [InlineData(1, -1, false, false)]
+    public async Task WhatHasATime_IsShownWhenItComes_InSqlAndInMemory(int? topicMinutes, int? itemMinutes, bool topicShown, bool itemShown)
+    {
+        static DateTime? After(int? minutes) => minutes == null ? null : DateTime.UtcNow.AddMinutes(minutes.Value);
+        var context = TestDbContextFactory.Create();
+        var item = new CourseItem { Order = 1, VisibleFrom = After(itemMinutes) };
+        var topic = new CourseTopic { Title = "Тема", Order = 1, VisibleFrom = After(topicMinutes), Items = { item } };
+        context.Courses.Add(new Course { Title = "Курс", CreatedOn = DateTime.UtcNow, Topics = { topic } });
+        context.SaveChanges();
+
+        Assert.Equal((topicShown, itemShown), (CourseVisibility.IsShown(topic), CourseVisibility.IsShown(item)));
+        Assert.Equal(topicShown, await context.CourseTopics.AnyAsync(CourseVisibility.ShownTopic()));
+        Assert.Equal(itemShown, await context.CourseItems.AnyAsync(CourseVisibility.ShownItem()));
+
+        // Hidden wins over a time that has come
+        topic.IsHidden = item.IsHidden = true;
+        Assert.False(CourseVisibility.IsShown(topic) || CourseVisibility.IsShown(item));
+    }
+
     // The other tests use the in-memory provider, which runs what a database cannot translate
     [Fact]
     public void TheQueriesOverCourseContent_AreTranslatedForPostgreSql()
@@ -44,6 +68,8 @@ public class CourseVisibilityTests
             {
                 Assert.Contains("\"CourseTopics\"", sql);
                 Assert.Equal(2, sql.Split("\"IsHidden\"").Length - 1);
+                // The time is a parameter of each query, not a constant kept with the compiled one
+                Assert.Matches("\"VisibleFrom\" <= @", sql);
             }
         }
     }
