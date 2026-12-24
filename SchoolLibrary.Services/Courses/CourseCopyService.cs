@@ -34,6 +34,7 @@ public class CourseCopyService : ICourseCopyService
             .Include(c => c.GradeLevels)
             .Include(c => c.Topics).ThenInclude(t => t.Items).ThenInclude(i => i.Resource)
             .Include(c => c.Topics).ThenInclude(t => t.Items).ThenInclude(i => i.Quiz)
+            .Include(c => c.Topics).ThenInclude(t => t.Items).ThenInclude(i => i.ExamAssignment)
             .FirstOrDefaultAsync(c => c.Id == courseId, cancellationToken);
         if (source == null)
         {
@@ -67,27 +68,30 @@ public class CourseCopyService : ICourseCopyService
             GradeLevels = source.GradeLevels.ToList()
         };
 
-        var storedKeys = new List<string>();
+        var files = new CopiedFiles(_storage);
         try
         {
-            var (copies, missing) = await CopyResourcesAsync(source.Id, course, now, storedKeys, cancellationToken);
-            var unavailable = CopySteps(copies, viewer) + CopyTopics(source, course, copies, viewer);
+            var resources = await CopyResourcesAsync(source.Id, course, now, files, cancellationToken);
+            var work = new CourseWorkCopier(_context, files, source, course, now);
+            await work.CopyAsync(cancellationToken);
+            var targets = new Targets(source.Id, viewer, resources, work);
+            CopySteps(resources, targets);
+            CopyTopics(source, course, targets);
 
             _context.Courses.Add(course);
-            // Added on their own too: a material may be in the course without being in a topic
-            _context.Resources.AddRange(copies.Values.Select(c => c.Copy));
+            // Added on their own too: something may be in the course without being in a topic
+            _context.Resources.AddRange(resources.Values.Select(c => c.Copy));
+            _context.Quizzes.AddRange(work.Quizzes.Values);
+            _context.ExamAssignments.AddRange(work.Exams.Values);
+            _context.Assignments.AddRange(work.Assignments.Values);
             await _context.SaveChangesAsync(cancellationToken);
 
-            return ServiceResult<CourseCopy>.Success(new CourseCopy(course.Id, course.Title, missing, unavailable));
+            return ServiceResult<CourseCopy>.Success(new CourseCopy(course.Id, course.Title, files.Missing, targets.Unavailable,
+                targets.ClassExams, work.SkippedDraws, work.SectionName));
         }
         catch
         {
-            // Not cancelled together with the copying: the files would stay without a row
-            foreach (var key in storedKeys)
-            {
-                await _storage.DeleteAsync(key, CancellationToken.None);
-            }
-
+            await files.DiscardAsync();
             throw;
         }
     }
@@ -98,8 +102,8 @@ public class CourseCopyService : ICourseCopyService
         : ReaderText.OneLine(TitlePrefix + title, Course.MaxTitleLength);
 
     // The course's own materials by the id of the original. One whose file is gone is left out and named.
-    private async Task<(Dictionary<int, (Resource Original, Resource Copy)> Copies, List<string> Missing)> CopyResourcesAsync(
-        int courseId, Course course, DateTime now, List<string> storedKeys, CancellationToken cancellationToken)
+    private async Task<Dictionary<int, (Resource Original, Resource Copy)>> CopyResourcesAsync(
+        int courseId, Course course, DateTime now, CopiedFiles files, CancellationToken cancellationToken)
     {
         var originals = await _context.Resources
             .Where(r => r.CourseId == courseId)
@@ -108,20 +112,20 @@ public class CourseCopyService : ICourseCopyService
             .Include(r => r.File)
             .Include(r => r.Steps).ThenInclude(s => s.Resource)
             .Include(r => r.Steps).ThenInclude(s => s.Quiz)
+            .Include(r => r.Steps).ThenInclude(s => s.ExamAssignment)
             .OrderBy(r => r.Id)
             .ToListAsync(cancellationToken);
 
         var copies = new Dictionary<int, (Resource, Resource)>();
-        var missing = new List<string>();
         foreach (var original in originals)
         {
             ResourceFile? file = null;
             if (original.File != null)
             {
-                file = await CopyFileAsync(original.File, now, storedKeys, cancellationToken);
+                file = await CopyFileAsync(original.File, now, files, cancellationToken);
                 if (file == null)
                 {
-                    missing.Add(original.Title);
+                    files.Missing.Add(original.Title);
                     continue;
                 }
             }
@@ -146,14 +150,14 @@ public class CourseCopyService : ICourseCopyService
             }));
         }
 
-        return (copies, missing);
+        return copies;
     }
 
     // The file and its cover under new keys, so deleting one course never empties the other; null when the file is gone
-    private async Task<ResourceFile?> CopyFileAsync(
-        ResourceFile original, DateTime now, List<string> storedKeys, CancellationToken cancellationToken)
+    private static async Task<ResourceFile?> CopyFileAsync(
+        ResourceFile original, DateTime now, CopiedFiles files, CancellationToken cancellationToken)
     {
-        var key = await CopyStoredAsync(original.StorageKey, storedKeys, cancellationToken);
+        var key = await files.CopyAsync(original.StorageKey, cancellationToken);
         if (key == null)
         {
             return null;
@@ -161,7 +165,7 @@ public class CourseCopyService : ICourseCopyService
 
         var coverKey = original.CoverKey == null
             ? null
-            : await CopyStoredAsync(original.CoverKey, storedKeys, cancellationToken);
+            : await files.CopyAsync(original.CoverKey, cancellationToken);
 
         return new ResourceFile
         {
@@ -176,57 +180,31 @@ public class CourseCopyService : ICourseCopyService
         };
     }
 
-    private async Task<string?> CopyStoredAsync(string key, List<string> storedKeys, CancellationToken cancellationToken)
+    // The steps of the course's own lessons
+    private static void CopySteps(Dictionary<int, (Resource Original, Resource Copy)> resources, Targets targets)
     {
-        await using var stored = await _storage.OpenReadAsync(key, cancellationToken);
-        if (stored == null)
-        {
-            return null;
-        }
-
-        // The object storage needs to know the length, which a stream from the network does not tell
-        using var content = new MemoryStream();
-        await stored.CopyToAsync(content, cancellationToken);
-        content.Position = 0;
-
-        // Same folder and extension: "resources/{guid}.pdf", "covers/{guid}.jpg"
-        var newKey = $"{key[..(key.LastIndexOf('/') + 1)]}{Guid.NewGuid():N}{Path.GetExtension(key)}";
-        // Remembered before writing: a write that fails halfway may leave a part of the file
-        storedKeys.Add(newKey);
-        await _storage.SaveAsync(newKey, content, cancellationToken);
-        return newKey;
-    }
-
-    // The steps of the course's own lessons. Returns how many were left out as not available to the viewer.
-    private static int CopySteps(Dictionary<int, (Resource Original, Resource Copy)> copies, ResourceViewer viewer)
-    {
-        var unavailable = 0;
-        foreach (var (original, copy) in copies.Values)
+        foreach (var (original, copy) in resources.Values)
         {
             foreach (var step in original.Steps.OrderBy(s => s.Order).ThenBy(s => s.Id))
             {
-                var target = TargetOf(step.Resource, step.Quiz, original.CourseId!.Value, copies, viewer, ref unavailable);
+                var target = targets.For(step.Resource, step.Quiz, step.ExamAssignment, null);
                 if (target != null)
                 {
                     copy.Steps.Add(new LessonItem
                     {
                         Order = copy.Steps.Count + 1,
-                        Resource = target.Own,
-                        ResourceId = target.ResourceId,
-                        QuizId = target.QuizId,
+                        Resource = target.Resource,
+                        Quiz = target.Quiz,
+                        ExamAssignment = target.Exam,
                         Note = step.Note
                     });
                 }
             }
         }
-
-        return unavailable;
     }
 
-    private static int CopyTopics(
-        Course source, Course course, Dictionary<int, (Resource Original, Resource Copy)> copies, ResourceViewer viewer)
+    private static void CopyTopics(Course source, Course course, Targets targets)
     {
-        var unavailable = 0;
         foreach (var topic in source.Topics.OrderBy(t => t.Order).ThenBy(t => t.Id))
         {
             var copy = new CourseTopic
@@ -240,15 +218,16 @@ public class CourseCopyService : ICourseCopyService
 
             foreach (var item in topic.Items.OrderBy(i => i.Order).ThenBy(i => i.Id))
             {
-                var target = TargetOf(item.Resource, item.Quiz, source.Id, copies, viewer, ref unavailable);
+                var target = targets.For(item.Resource, item.Quiz, item.ExamAssignment, item.AssignmentId);
                 if (target != null)
                 {
                     copy.Items.Add(new CourseItem
                     {
                         Order = copy.Items.Count + 1,
-                        Resource = target.Own,
-                        ResourceId = target.ResourceId,
-                        QuizId = target.QuizId,
+                        Resource = target.Resource,
+                        Quiz = target.Quiz,
+                        ExamAssignment = target.Exam,
+                        Assignment = target.Assignment,
                         Note = item.Note,
                         IsHidden = CourseVisibility.HiddenInCopy(item)
                     });
@@ -257,37 +236,62 @@ public class CourseCopyService : ICourseCopyService
 
             course.Topics.Add(copy);
         }
-
-        return unavailable;
     }
 
-    // What an item or a step of the copy points to; null when there is nothing to point to
-    private static Target? TargetOf(
-        Resource? resource, Quiz? quiz, int courseId, Dictionary<int, (Resource Original, Resource Copy)> copies,
-        ResourceViewer viewer, ref int unavailable)
+    private sealed record Target(Resource? Resource = null, Quiz? Quiz = null, ExamAssignment? Exam = null, Assignment? Assignment = null);
+
+    /// <summary>What the items and steps of the copy point to, and how many were left out.</summary>
+    private sealed class Targets(
+        int courseId, ResourceViewer viewer, Dictionary<int, (Resource Original, Resource Copy)> resources, CourseWorkCopier work)
     {
-        if (resource != null)
+        public int Unavailable { get; private set; }
+
+        public int ClassExams { get; private set; }
+
+        /// <summary>The copy of the course's own content, or the same catalog content; null when it is left out.</summary>
+        public Target? For(Resource? resource, Quiz? quiz, ExamAssignment? exam, int? assignmentId)
         {
-            if (resource.CourseId == courseId)
+            if (resource?.CourseId == courseId)
             {
                 // Not among the copies only when its file is gone, and then it is named in the result
-                return copies.TryGetValue(resource.Id, out var own) ? new Target(own.Copy, null, null) : null;
+                return resources.TryGetValue(resource.Id, out var own) ? new Target(Resource: own.Copy) : null;
             }
 
             // A catalog resource stays a link, unless the viewer may not see it (hidden by its owner since then)
-            if (resource.CourseId == null && ResourceVisibility.CanView(resource, viewer))
+            if (resource is { CourseId: null } && ResourceVisibility.CanView(resource, viewer))
             {
-                return new Target(null, resource.Id, null);
+                return new Target(Resource: resource);
             }
 
-            unavailable++;
+            if (quiz?.CourseId == courseId)
+            {
+                return new Target(Quiz: work.Quizzes[quiz.Id]);
+            }
+
+            if (quiz is { CourseId: null })
+            {
+                return new Target(Quiz: quiz);
+            }
+
+            if (exam?.CourseId == courseId)
+            {
+                return new Target(Exam: work.Exams[exam.Id]);
+            }
+
+            // An exam for a class belongs to that class and has its results already
+            if (exam?.SchoolClassId != null)
+            {
+                ClassExams++;
+                return null;
+            }
+
+            if (assignmentId != null)
+            {
+                return new Target(Assignment: work.Assignments[assignmentId.Value]);
+            }
+
+            Unavailable++;
             return null;
         }
-
-        // A practice from the catalog stays a link. The course's own practices, exams and assignments are not
-        // copied here: they need copies of their questions and settings.
-        return quiz is { CourseId: null } ? new Target(null, null, quiz.Id) : null;
     }
-
-    private sealed record Target(Resource? Own, int? ResourceId, int? QuizId);
 }

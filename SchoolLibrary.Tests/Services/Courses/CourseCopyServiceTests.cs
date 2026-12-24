@@ -303,6 +303,350 @@ public class CourseCopyServiceTests
         Assert.Equal("Копие на Дроби", (await CopyAsync()).Result.Title);
     }
 
+    // ---------- Practices, exams and assignments ----------
+
+    private Question AddQuestion(Quiz? quiz = null, Section? section = null, string text = "Колко е 1/2 + 1/2?")
+    {
+        var question = new Question
+        {
+            Text = text, TextFormat = TextFormat.Markdown, Type = QuestionType.ShortAnswer, Points = 3, CaseSensitive = true,
+            Statement = "Условие", CodeLanguage = "python3", AllOrNothing = false, CheckPenaltyPercent = 25, AnswerPreload = "x = 1",
+            Order = 4, QuizId = quiz?.Id, SectionId = section?.Id
+        };
+        question.Options.Add(new AnswerOption { Text = "1", Fraction = 100, MatchText = "едно", Tolerance = 0.5m, Order = 1 });
+        question.TestCases.Add(new CodeTestCase { Stdin = "2", Expected = "4", IsExample = true, IsHidden = true, Weight = 2, Order = 1 });
+        _context.Questions.Add(question);
+        _context.SaveChanges();
+        return question;
+    }
+
+    private void AddImage(Question question, int number, bool stored = true)
+    {
+        var key = $"questions/{question.Id}-{number}.png";
+        question.Images.Add(new QuestionImage
+        {
+            Number = number, StorageKey = key, FileName = "схема.png", ContentType = "image/png", SizeBytes = 2, AltText = "Схема"
+        });
+        if (stored)
+        {
+            _storage.Files[key] = new byte[] { 7, 7 };
+        }
+
+        _context.SaveChanges();
+    }
+
+    private Section AddSection(string owner)
+    {
+        var section = new Section { Name = "Банка на " + owner, OwnerId = owner, CreatedOn = DateTime.UtcNow };
+        _context.Sections.Add(section);
+        _context.SaveChanges();
+        return section;
+    }
+
+    private void AddQuizItem(Quiz quiz, Question? question = null, Section? section = null)
+    {
+        _context.QuizItems.Add(new QuizItem
+        {
+            QuizId = quiz.Id, Order = 1, QuestionId = question?.Id, SectionId = section?.Id, PickCount = section == null ? null : 5,
+            Kind = section == null ? QuizItemKind.FixedQuestion : QuizItemKind.RandomFromSection
+        });
+        _context.SaveChanges();
+    }
+
+    private ExamAssignment AddExam(Quiz quiz, GradeScale? scale = null, SchoolClass? schoolClass = null, bool inTopic = true)
+    {
+        var exam = new ExamAssignment
+        {
+            QuizId = quiz.Id, CourseId = schoolClass == null ? _course.Id : null, SchoolClass = schoolClass, Code = "OLD" + quiz.Id,
+            TimeLimitMinutes = 30, MaxLeaves = 2, CodeHints = false, OneQuestionPerPage = false, IsOpen = true, ResultsReleased = true,
+            GradingMethod = GradingMethod.Thresholds, GradeScale = scale, CreatedOn = DateTime.UtcNow.AddYears(-1)
+        };
+        exam.Attempts.Add(new QuizAttempt { QuizId = quiz.Id, StudentName = "Ива", UserId = Student, Token = Guid.NewGuid(), StartedOn = DateTime.UtcNow });
+        _context.ExamAssignments.Add(exam);
+        _context.SaveChanges();
+        if (inTopic)
+        {
+            _context.CourseItems.Add(new CourseItem { TopicId = _topic.Id, Order = _context.CourseItems.Count() + 1, ExamAssignmentId = exam.Id });
+            _context.SaveChanges();
+        }
+
+        return exam;
+    }
+
+    private Assignment AddAssignment(GradeScale? scale = null)
+    {
+        var assignment = new Assignment
+        {
+            CourseId = _course.Id, Title = "Проект", Instructions = "Направете", DueOn = DateTime.UtcNow.AddMonths(-6), AllowLate = false,
+            AcceptsText = false, AcceptsFiles = true, MaxPoints = 25, HasGrade = true, GradingMethod = GradingMethod.TimesSix,
+            GradeScale = scale, IsOpen = false, CreatedOn = DateTime.UtcNow.AddYears(-1)
+        };
+        assignment.Files.Add(new AssignmentFile { StorageKey = "assignments/a.pdf", FileName = "условие.pdf", SizeBytes = 3, UploadedOn = DateTime.UtcNow });
+        assignment.Submissions.Add(new AssignmentSubmission { UserId = Student, Number = 1, Status = SubmissionStatus.Submitted, Text = "Готово", SubmittedOn = DateTime.UtcNow });
+        _storage.Files["assignments/a.pdf"] = new byte[] { 1, 2, 3 };
+        _context.Assignments.Add(assignment);
+        _context.SaveChanges();
+        _context.CourseItems.Add(new CourseItem { TopicId = _topic.Id, Order = _context.CourseItems.Count() + 1, AssignmentId = assignment.Id });
+        _context.SaveChanges();
+        return assignment;
+    }
+
+    private static GradeScale Scale(string owner, string name = "Строга", decimal three = 40) =>
+        new() { Name = name, OwnerId = owner, Three = three, Four = 60, Five = 75, Six = 90, CreatedOn = DateTime.UtcNow };
+
+    // Every column of the row except the keys and the named ones: a column added later must be copied too, or named here
+    private void AssertSameColumns<T>(T original, T copy, params string[] except) where T : class
+    {
+        foreach (var property in _context.Model.FindEntityType(typeof(T))!.GetProperties())
+        {
+            if (!property.IsKey() && !property.IsForeignKey() && !except.Contains(property.Name))
+            {
+                Assert.True(Equals(property.PropertyInfo!.GetValue(original), property.PropertyInfo.GetValue(copy)),
+                    $"{typeof(T).Name}.{property.Name} is not copied");
+            }
+        }
+    }
+
+    private Task<Quiz> LoadQuizAsync(System.Linq.Expressions.Expression<Func<Quiz, bool>> where) => _context.Quizzes.AsNoTracking()
+        .Include(q => q.Questions).ThenInclude(q => q.Options).Include(q => q.Questions).ThenInclude(q => q.TestCases)
+        .Include(q => q.Items).ThenInclude(i => i.Question).ThenInclude(q => q!.Section)
+        .SingleAsync(where);
+
+    [Fact]
+    public async Task APractice_IsCopiedWithItsQuestionsAndPictures()
+    {
+        var quiz = AddQuiz(own: true);
+        (quiz.Description, quiz.TimeLimitMinutes, quiz.MaxLeaves) = ("Преговор", 15, 3);
+        (quiz.ShuffleQuestions, quiz.ShuffleOptions, quiz.OneQuestionPerPage) = (false, false, false);
+        AddImage(AddQuestion(quiz), 1);
+        AddItem(quiz: quiz, note: "До петък");
+
+        var (result, course) = await CopyAsync(CoTeacher);
+
+        var original = await LoadQuizAsync(q => q.Id == quiz.Id);
+        var copy = await LoadQuizAsync(q => q.CourseId == course.Id);
+        Assert.Equal((CoTeacher, copy.Id), (copy.OwnerId, course.Topics.Last().Items.Single().QuizId!.Value));
+        AssertSameColumns(original, copy, nameof(Quiz.CreatedOn));
+        var (before, after) = (original.Questions.Single(), copy.Questions.Single());
+        AssertSameColumns(before, after);
+        AssertSameColumns(before.Options.Single(), after.Options.Single());
+        AssertSameColumns(before.TestCases.Single(), after.TestCases.Single());
+        var image = after.Images.Single();
+        AssertSameColumns(before.Images.Single(), image, nameof(QuestionImage.StorageKey));
+        Assert.Matches("^questions/[0-9a-f]{32}\\.png$", image.StorageKey);
+        Assert.Equal(new byte[] { 7, 7 }, _storage.Files[image.StorageKey]);
+        Assert.Empty(result.MissingFiles);
+    }
+
+    [Fact]
+    public async Task APictureThatIsGone_IsNamed_AndItsMarkerGoes()
+    {
+        var question = AddQuestion(AddQuiz(own: true), text: "Вижте [[img:1]] и [[img:2]]");
+        AddImage(question, 1, stored: false);
+        AddImage(question, 2);
+
+        var (result, course) = await CopyAsync();
+
+        Assert.Contains("Упражнение", Assert.Single(result.MissingFiles));
+        var copy = (await LoadQuizAsync(q => q.CourseId == course.Id)).Questions.Single();
+        Assert.DoesNotContain("[[img:1]]", copy.Text);
+        Assert.Contains("[[img:2]]", copy.Text);
+        Assert.Equal(2, copy.Images.Single().Number);
+    }
+
+    [Fact]
+    public async Task OnesOwnBank_StaysLinked()
+    {
+        var quiz = AddQuiz(own: true);
+        var section = AddSection(Owner);
+        var question = AddQuestion(section: section);
+        AddQuizItem(quiz, question);
+        AddQuizItem(quiz, section: section);
+
+        var (result, course) = await CopyAsync();
+
+        var items = (await LoadQuizAsync(q => q.CourseId == course.Id)).Items.OrderBy(i => i.Id).ToList();
+        Assert.Equal(new int?[] { question.Id, null }, items.Select(i => i.QuestionId));
+        Assert.Equal((section.Id, 5, QuizItemKind.RandomFromSection), (items[1].SectionId!.Value, items[1].PickCount!.Value, items[1].Kind));
+        Assert.Equal(1, await _context.Questions.CountAsync());
+        Assert.Null(result.BankSection);
+        Assert.Empty(result.SkippedDraws);
+    }
+
+    [Fact]
+    public async Task AnotherTeachersBank_IsNotOpened_ItsPickedQuestionsAreCopiedOnce_AndItsDrawsAreLeftOut()
+    {
+        var section = AddSection(Owner);
+        var question = AddQuestion(section: section);
+        AddQuestion(section: section, text: "Таен въпрос от банката");
+        var first = AddQuiz(own: true);
+        AddQuizItem(first, question);
+        AddQuizItem(first, section: section);
+        AddQuizItem(AddQuiz(own: true), question);
+        var onlyDraws = AddQuiz(own: true);
+        onlyDraws.Title = "Само случайни";
+        AddQuizItem(onlyDraws, section: section);
+
+        var (result, course) = await CopyAsync(CoTeacher);
+
+        var newSection = await _context.Sections.Include(s => s.Questions).ThenInclude(q => q.Options)
+            .Include(s => s.Categories).SingleAsync(s => s.OwnerId == CoTeacher);
+        Assert.Equal(("Въпроси от „Дроби“", result.BankSection), (newSection.Name, newSection.Name));
+        Assert.Equal(question.Text, Assert.Single(newSection.Questions).Text);
+        Assert.Single(newSection.Questions.Single().Options);
+        Assert.Single(newSection.Categories);
+
+        var items = await _context.QuizItems.Where(i => i.Quiz.CourseId == course.Id).ToListAsync();
+        Assert.Equal(2, items.Count);
+        Assert.All(items, i => Assert.Equal((newSection.Questions.Single().Id, null), (i.QuestionId, i.SectionId)));
+        Assert.Equal(new[] { "Упражнение", "Само случайни" }, result.SkippedDraws);
+        Assert.False((await _context.Quizzes.SingleAsync(q => q.CourseId == course.Id && q.Title == "Само случайни")).IsPublished);
+    }
+
+    [Fact]
+    public async Task AnExam_GetsANewCode_IsClosed_AndHasNoResults()
+    {
+        var quiz = AddQuiz(own: true);
+        var exam = AddExam(quiz, Scale(Owner));
+        var second = AddExam(AddQuiz(own: true), inTopic: false);
+
+        var (_, course) = await CopyAsync();
+
+        var copies = await _context.ExamAssignments.AsNoTracking().Include(e => e.Quiz).Include(e => e.Attempts)
+            .Where(e => e.CourseId == course.Id).OrderBy(e => e.Id).ToListAsync();
+        Assert.Equal(2, copies.Count);
+        var copy = copies.Single(e => e.Id == course.Topics.Last().Items.Single().ExamAssignmentId);
+        AssertSameColumns(exam, copy, nameof(ExamAssignment.Code), nameof(ExamAssignment.IsOpen),
+            nameof(ExamAssignment.ResultsReleased), nameof(ExamAssignment.CreatedOn));
+        Assert.Equal((course.Id, course.Id, exam.GradeScaleId), (copy.CourseId!.Value, copy.Quiz.CourseId!.Value, copy.GradeScaleId));
+        Assert.All(copies, e => Assert.Equal((false, false, 0, 6), (e.IsOpen, e.ResultsReleased, e.Attempts.Count, e.Code.Length)));
+        Assert.Equal(4, new[] { exam.Code, second.Code }.Concat(copies.Select(e => e.Code)).Distinct().Count());
+        Assert.True((await _context.ExamAssignments.SingleAsync(e => e.Id == exam.Id)).IsOpen);
+    }
+
+    [Theory]
+    [InlineData(Owner, false)]
+    [InlineData(CoTeacher, true)]
+    public async Task AnExamOnACatalogQuiz_KeepsOnesOwnQuiz_AndCopiesAnotherTeachers(string userId, bool copied)
+    {
+        var quiz = AddQuiz(own: false);
+        AddQuestion(quiz);
+        AddExam(quiz);
+
+        var (_, course) = await CopyAsync(userId);
+
+        var exam = await _context.ExamAssignments.Include(e => e.Quiz).ThenInclude(q => q.Questions).SingleAsync(e => e.CourseId == course.Id);
+        Assert.Equal(copied, exam.QuizId != quiz.Id);
+        Assert.Equal(copied ? course.Id : null, exam.Quiz.CourseId);
+        Assert.Equal(userId, exam.Quiz.OwnerId);
+        Assert.Single(exam.Quiz.Questions);
+    }
+
+    [Fact]
+    public async Task AnExamOfASchoolClass_StaysWithTheClass()
+    {
+        AddExam(AddQuiz(own: false), schoolClass: new SchoolClass { Name = "5а", OwnerId = Owner });
+
+        var (result, course) = await CopyAsync();
+
+        Assert.Equal((1, 0), (result.ClassExams, result.Unavailable));
+        Assert.Empty(course.Topics.Last().Items);
+        Assert.Equal(1, await _context.ExamAssignments.CountAsync());
+    }
+
+    [Fact]
+    public async Task AnAssignment_IsOpen_WithoutADeadlineAndWithoutTheStudentsWork()
+    {
+        var original = AddAssignment();
+
+        var (_, course) = await CopyAsync();
+
+        var copy = await _context.Assignments.Include(a => a.Files).Include(a => a.Submissions).SingleAsync(a => a.CourseId == course.Id);
+        Assert.Equal(copy.Id, course.Topics.Last().Items.Single().AssignmentId);
+        AssertSameColumns(original, copy, nameof(Assignment.DueOn), nameof(Assignment.IsOpen), nameof(Assignment.CreatedOn));
+        Assert.Equal((null, true, 0), (copy.DueOn, copy.IsOpen, copy.Submissions.Count));
+        var file = copy.Files.Single();
+        AssertSameColumns(original.Files.Single(), file, nameof(AssignmentFile.StorageKey), nameof(AssignmentFile.UploadedOn));
+        Assert.Matches("^assignments/[0-9a-f]{32}\\.pdf$", file.StorageKey);
+        Assert.Equal(new byte[] { 1, 2, 3 }, _storage.Files[file.StorageKey]);
+    }
+
+    [Fact]
+    public async Task AnAssignmentsFileThatIsGone_IsNamed()
+    {
+        AddAssignment();
+        _storage.Files.Clear();
+
+        var (result, course) = await CopyAsync();
+
+        Assert.Equal(new[] { "„условие.pdf“ към заданието „Проект“" }, result.MissingFiles);
+        Assert.Empty((await _context.Assignments.Include(a => a.Files).SingleAsync(a => a.CourseId == course.Id)).Files);
+    }
+
+    [Fact]
+    public async Task AnotherTeachersScale_IsCopiedOnce_UnderAFreeName()
+    {
+        _context.GradeScales.Add(Scale(CoTeacher, "СТРОГА", three: 35));
+        var scale = Scale(Owner);
+        AddExam(AddQuiz(own: true), scale);
+        AddAssignment(scale);
+
+        var (_, course) = await CopyAsync(CoTeacher);
+
+        var copy = await _context.GradeScales.SingleAsync(s => s.OwnerId == CoTeacher && s.Three == 40);
+        Assert.Equal("Строга (2)", copy.Name);
+        AssertSameColumns(scale, copy, nameof(GradeScale.Name), nameof(GradeScale.CreatedOn));
+        Assert.Equal(copy.Id, (await _context.ExamAssignments.SingleAsync(e => e.CourseId == course.Id)).GradeScaleId);
+        Assert.Equal(copy.Id, (await _context.Assignments.SingleAsync(a => a.CourseId == course.Id)).GradeScaleId);
+    }
+
+    [Fact]
+    public async Task AScaleLikeOneOfTheCopiers_IsNotRepeated()
+    {
+        var own = Scale(CoTeacher, "Моята");
+        _context.GradeScales.Add(own);
+        AddExam(AddQuiz(own: true), Scale(Owner));
+
+        var (_, course) = await CopyAsync(CoTeacher);
+
+        Assert.Equal(own.Id, (await _context.ExamAssignments.SingleAsync(e => e.CourseId == course.Id)).GradeScaleId);
+        Assert.Equal(2, await _context.GradeScales.CountAsync());
+    }
+
+    [Fact]
+    public async Task StepsOfALesson_PointToTheCopiedPracticeAndExam()
+    {
+        var lesson = AddResource("lesson", kind: ResourceKind.Lesson);
+        var quiz = AddQuiz(own: true);
+        var exam = AddExam(quiz, inTopic: false);
+        _context.LessonItems.AddRange(
+            new LessonItem { LessonId = lesson.Id, Order = 1, QuizId = quiz.Id },
+            new LessonItem { LessonId = lesson.Id, Order = 2, ExamAssignmentId = exam.Id });
+        AddItem(lesson);
+
+        var (_, course) = await CopyAsync();
+
+        var steps = await _context.LessonItems.Include(s => s.Quiz).Include(s => s.ExamAssignment)
+            .Where(s => s.LessonId == course.Topics.Last().Items.Single().ResourceId).OrderBy(s => s.Order).ToListAsync();
+        Assert.Equal(new int?[] { course.Id, course.Id }, new[] { steps[0].Quiz!.CourseId, steps[1].ExamAssignment!.CourseId });
+    }
+
+    [Fact]
+    public async Task TheColumnsOfMaterialsTopicsAndItems_AreCopied()
+    {
+        var original = AddUpload("book", cover: true);
+        var item = AddItem(original, note: "Стр. 5");
+
+        var (_, course) = await CopyAsync();
+
+        var copied = course.Topics.Last().Items.Single();
+        AssertSameColumns(original, copied.Resource!, nameof(Resource.CreatedOn));
+        AssertSameColumns(original.File!, copied.Resource!.File!, nameof(ResourceFile.StorageKey), nameof(ResourceFile.CoverKey), nameof(ResourceFile.UploadedOn));
+        AssertSameColumns(item, copied);
+        AssertSameColumns(_topic, course.Topics.Last());
+        AssertSameColumns(_course, course, nameof(Course.Title), nameof(Course.Access), nameof(Course.EnrollCode), nameof(Course.CreatedOn));
+    }
+
     [Fact]
     public async Task OnlyTheCoursesTeachers_MayCopy()
     {
