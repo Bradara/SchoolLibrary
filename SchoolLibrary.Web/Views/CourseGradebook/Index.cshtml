@@ -33,14 +33,21 @@ else if (Model.All.Rows.Count == 0)
 }
 else
 {
-    <nav class="kind-switch mb-3" aria-label="Какво да се покаже">
-        @foreach (var tab in tabs)
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <nav class="kind-switch" aria-label="Какво да се покаже">
+            @foreach (var tab in tabs)
+            {
+                var active = tab.Kind == Model.Show;
+                <a asp-action="Index" asp-route-id="@course.Id" asp-route-show="@tab.Kind"
+                   class="@(active ? "active" : null)" aria-current="@(active ? "page" : null)">@tab.Label<span class="count">@Model.CountOf(tab.Kind)</span></a>
+            }
+        </nav>
+        @if (book.Columns.Count > 0)
         {
-            var active = tab.Kind == Model.Show;
-            <a asp-action="Index" asp-route-id="@course.Id" asp-route-show="@tab.Kind"
-               class="@(active ? "active" : null)" aria-current="@(active ? "page" : null)">@tab.Label<span class="count">@Model.CountOf(tab.Kind)</span></a>
+            <a class="btn btn-sm btn-outline-secondary ms-sm-auto" asp-action="Export" asp-route-id="@course.Id" asp-route-show="@Model.Show"
+               title="CSV файл с това, което се вижда в таблицата"><i class="bi bi-download" aria-hidden="true"></i> Свали за Excel</a>
         }
-    </nav>
+    </div>
 
     if (book.Columns.Count == 0)
     {
@@ -97,7 +104,7 @@ else
                             {
                                 <td class="text-center"><partial name="_Cell" model="new GradebookCellModel(book.Columns[i], row.Cells[i], row)" /></td>
                             }
-                            <td class="text-center fw-semibold">@(row.Average is { } average ? GradebookLabels.Average(average) : "—")</td>
+                            <td class="text-center fw-semibold">@(row.Average is { } average ? GradebookText.Average(average) : "—")</td>
                         </tr>
                     }
                 </tbody>
@@ -106,7 +113,7 @@ else
                         <th scope="row" class="gradebook-name">Средна</th>
                         @foreach (var column in book.Columns)
                         {
-                            <td class="text-center fw-semibold">@(column.Average is { } average ? GradebookLabels.Average(average) : "—")</td>
+                            <td class="text-center fw-semibold">@(column.Average is { } average ? GradebookText.Average(average) : "—")</td>
                         }
                         <td></td>
                     </tr>

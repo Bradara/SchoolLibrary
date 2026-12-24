@@ -8,7 +8,7 @@
 }
 @if (cell.WorkId == null)
 {
-    if (GradebookLabels.State(cell.State) is { } text)
+    if (GradebookText.State(cell.State) is { } text)
     {
         <span class="badge @GradebookLabels.StateClass(cell.State) fw-normal">@text</span>
     }
@@ -22,7 +22,7 @@ else
     <a class="gradebook-cell" href="@Model.Link(Url)" aria-label="@Model.AriaLabel">
         @if (cell.State != GradebookState.Graded)
         {
-            <span class="badge @GradebookLabels.StateClass(cell.State) fw-normal">@GradebookLabels.State(cell.State)</span>
+            <span class="badge @GradebookLabels.StateClass(cell.State) fw-normal">@GradebookText.State(cell.State)</span>
         }
         else
         {

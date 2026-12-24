@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using SchoolLibrary.Services.Courses;
 using SchoolLibrary.Services.Quizzes;
@@ -38,34 +37,19 @@ namespace SchoolLibrary.ViewModels
         {
             get
             {
-                var result = Cell.State != GradebookState.Graded ? GradebookLabels.State(Cell.State)
+                var result = Cell.State != GradebookState.Graded ? GradebookText.State(Cell.State)
                     : (Cell.Mark is { } mark ? $"оценка {Column.Grading!.Format(mark)}, " : null) + GradebookLabels.Points(Cell) + " точки";
                 return $"{Row.StudentName}, {Column.Title}: {result}{(Cell.IsLate ? ", закъсняло" : null)}";
             }
         }
     }
 
-    /// <summary>Texts of the gradebook.</summary>
+    /// <summary>Texts and looks of the gradebook that only the page needs.</summary>
     public static class GradebookLabels
     {
-        /// <summary>An average mark, always with two decimals and a comma: "4,50".</summary>
-        public static string Average(decimal average) =>
-            average.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
-
         /// <summary>The points of a graded cell: "7,5 / 10".</summary>
         public static string Points(GradebookCell cell) =>
             $"{QuizPoints.Format(cell.Points ?? 0)} / {QuizPoints.Format(cell.MaxPoints ?? 0)}";
-
-        /// <summary>The state of a cell without points; null when there is nothing to say.</summary>
-        public static string? State(GradebookState state) => state switch
-        {
-            GradebookState.InProgress => "решава",
-            GradebookState.Waiting => "за проверка",
-            GradebookState.Checking => "програмите се проверяват",
-            GradebookState.Returned => "върнато",
-            GradebookState.Missing => "липсва",
-            _ => null
-        };
 
         public static string StateClass(GradebookState state) => state switch
         {

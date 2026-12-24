@@ -22,12 +22,26 @@ namespace SchoolLibrary.Controllers
         public async Task<IActionResult> Index(int id, GradebookColumnKind? show = null)
         {
             var result = await _gradebook.GetAsync(id, ResourceViewer.For(User));
+            return result.Succeeded ? View(new GradebookPageViewModel(result.Value!, Known(show))) : Refusal(result.Error);
+        }
+
+        // GET: CourseGradebook/Export/5?show=Exam — what the page shows, as a CSV file for Excel
+        public async Task<IActionResult> Export(int id, GradebookColumnKind? show = null)
+        {
+            var result = await _gradebook.GetAsync(id, ResourceViewer.For(User));
             if (!result.Succeeded)
             {
-                return result.Error == ServiceError.NotFound ? NotFound() : Forbid();
+                return Refusal(result.Error);
             }
 
-            return View(new GradebookPageViewModel(result.Value!, show is { } kind && Enum.IsDefined(kind) ? kind : null));
+            var kind = Known(show);
+            var book = result.Value!.Only(kind);
+            return File(GradebookCsv.Build(book), GradebookCsv.ContentType, GradebookCsv.FileNameFor(book, kind, DateTime.Now));
         }
+
+        private static GradebookColumnKind? Known(GradebookColumnKind? show) =>
+            show is { } kind && Enum.IsDefined(kind) ? kind : null;
+
+        private IActionResult Refusal(ServiceError? error) => error == ServiceError.NotFound ? NotFound() : Forbid();
     }
 }

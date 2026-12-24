@@ -63,6 +63,28 @@ public class CourseGradebookTests
     }
 
     [Fact]
+    public async Task Export_IsNotFoundOrForbidden_AsTheServiceSays()
+    {
+        Assert.IsType<NotFoundResult>(await Controller(ServiceResult<CourseGradebook>.Failure(ServiceError.NotFound, "x")).Export(5));
+        Assert.IsType<ForbidResult>(await Controller(ServiceResult<CourseGradebook>.Failure(ServiceError.Forbidden, "x")).Export(5));
+    }
+
+    [Theory]
+    [InlineData(null, "Дневник", true, true)]
+    [InlineData(GradebookColumnKind.Assignment, "Задания", false, true)]
+    [InlineData((GradebookColumnKind)99, "Дневник", true, true)]
+    [InlineData(GradebookColumnKind.Exam, "Изпити", true, false)]
+    public async Task Export_GivesWhatThePageShows(GradebookColumnKind? show, string name, bool exam, bool homework)
+    {
+        var file = Assert.IsType<FileContentResult>(await Controller(ServiceResult<CourseGradebook>.Success(Book())).Export(5, show));
+
+        var text = System.Text.Encoding.UTF8.GetString(file.FileContents);
+        Assert.Equal((exam, homework), (text.Contains("Изпит — оценка"), text.Contains("Домашно — оценка")));
+        Assert.Equal("text/csv; charset=utf-8", file.ContentType);
+        Assert.StartsWith(name + " - Курс - ", file.FileDownloadName);
+    }
+
+    [Fact]
     public void Only_KeepsTheCellsOfTheColumns_AndTheirAverage()
     {
         var homework = Book().Only(GradebookColumnKind.Assignment);
@@ -104,13 +126,13 @@ public class CourseGradebookTests
     [Fact]
     public void Labels_CoverEveryState()
     {
-        Assert.Equal("4,50", GradebookLabels.Average(4.5m));
+        Assert.Equal("4,50", GradebookText.Average(4.5m));
         foreach (var state in Enum.GetValues<GradebookState>().Except([GradebookState.NotStarted, GradebookState.Graded]))
         {
-            Assert.False(string.IsNullOrEmpty(GradebookLabels.State(state)));
+            Assert.False(string.IsNullOrEmpty(GradebookText.State(state)));
         }
 
-        Assert.Null(GradebookLabels.State(GradebookState.NotStarted));
+        Assert.Null(GradebookText.State(GradebookState.NotStarted));
         Assert.Equal("text-bg-danger", GradebookLabels.StateClass(GradebookState.Missing));
         Assert.Equal("text-bg-warning", GradebookLabels.StateClass(GradebookState.Waiting));
     }
