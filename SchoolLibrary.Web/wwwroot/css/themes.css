@@ -12,6 +12,7 @@ html {
   --sl-on-primary: #fff;
 
   /* Text and border of the outline buttons; the label turns to --sl-on-outline when filled */
+  --sl-outline-primary: var(--sl-primary);
   --sl-secondary: #5c636a;
   --sl-danger: #dc3545;
   --sl-success: #198754;
@@ -27,6 +28,7 @@ html[data-theme="light"] {
 /* ---------- Dark: Bootstrap dark defaults ---------- */
 html[data-theme="dark"] {
   --sl-sidebar-bg: #1b1e21;
+  --sl-outline-primary: #6ea8fe;
   --sl-secondary: #adb5bd;
   --sl-danger: #ea868f;
   --sl-success: #75b798;
@@ -52,6 +54,7 @@ html[data-theme="sand"] {
   --bs-link-color-rgb: 143, 74, 23;
   --bs-link-hover-color: #6f3710;
   --bs-link-hover-color-rgb: 111, 55, 16;
+  --bs-code-color: #a61e63;
   --bs-primary: #a8571a;
   --bs-primary-rgb: 168, 87, 26;
   --bs-primary-text-emphasis: #5d300e;
@@ -124,14 +127,16 @@ html[data-theme="dracula"] {
 }
 
 .btn-outline-primary {
-  --bs-btn-color: var(--sl-primary);
-  --bs-btn-border-color: var(--sl-primary);
-  --bs-btn-hover-color: var(--sl-on-primary);
-  --bs-btn-hover-bg: var(--sl-primary);
-  --bs-btn-hover-border-color: var(--sl-primary);
-  --bs-btn-active-color: var(--sl-on-primary);
-  --bs-btn-active-bg: var(--sl-primary);
-  --bs-btn-active-border-color: var(--sl-primary);
+  --bs-btn-color: var(--sl-outline-primary);
+  --bs-btn-border-color: var(--sl-outline-primary);
+  --bs-btn-hover-color: var(--sl-on-outline);
+  --bs-btn-hover-bg: var(--sl-outline-primary);
+  --bs-btn-hover-border-color: var(--sl-outline-primary);
+  --bs-btn-active-color: var(--sl-on-outline);
+  --bs-btn-active-bg: var(--sl-outline-primary);
+  --bs-btn-active-border-color: var(--sl-outline-primary);
+  --bs-btn-disabled-color: var(--sl-outline-primary);
+  --bs-btn-disabled-border-color: var(--sl-outline-primary);
   --bs-btn-focus-shadow-rgb: var(--sl-primary-rgb);
 }
 

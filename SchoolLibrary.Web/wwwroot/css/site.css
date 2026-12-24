@@ -2411,6 +2411,8 @@ a.lesson-step:focus-visible {
   overflow-wrap: anywhere;
   font-weight: 600;
   text-decoration: none;
+  /* The plain link color is too pale on the grey header of the light theme */
+  color: color-mix(in srgb, var(--bs-link-color) 85%, var(--bs-emphasis-color));
 }
 
 .gradebook-note {
