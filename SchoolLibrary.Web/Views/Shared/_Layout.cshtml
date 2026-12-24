@@ -68,7 +68,19 @@
 
         <div class="app-content">
             <main role="main" class="app-main">
-                @RenderBody()
+                @if (ViewData[SchoolLibrary.ViewModels.CourseContentsModel.ViewDataKey] is SchoolLibrary.ViewModels.CourseContentsModel courseContents)
+                {
+                    <div class="with-course-contents">
+                        <partial name="_CourseContents" model="courseContents" />
+                        <div class="course-main">
+                            @RenderBody()
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @RenderBody()
+                }
             </main>
 
             <footer class="app-footer border-top text-body-secondary">

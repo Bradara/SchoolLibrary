@@ -1,7 +1,8 @@
 @using SchoolLibrary.ViewModels
 @model CoursePathBarModel
 
-@* The course bar on an item opened from a course: the course and the topic, the topic's items, and the way on *@
+@* The course bar on an item opened from a course: the course and the topic, and the way on. The
+   items of the topic are in the contents beside the page (_CourseContents) *@
 @{
     var course = Model.Course;
     var topic = Model.Topic;
@@ -15,7 +16,7 @@
         <span class="lesson-path-count">@Model.Position / @Model.Count</span>
     </div>
     <div class="small mt-1">
-        <a href="@CourseLinks.Topic(Url, course, topic)" class="link-secondary">@topic.FullTitle</a>
+        <a href="@CourseLinks.Topic(Url, course, topic)" class="course-path-topic">@topic.FullTitle</a>
         @if (topic.IsHidden)
         {
             <span class="badge text-bg-secondary ms-1">скрита</span>
@@ -29,44 +30,6 @@
             <partial name="~/Views/Courses/_GroupsBadge.cshtml" model="Model.Item.Groups.Count > 0 ? Model.Item.Groups : topic.Groups" />
         }
     </div>
-
-    @if (topic.Items.Count > 1)
-    {
-        <div class="lesson-path-row">
-            <ol class="lesson-path-steps">
-                @foreach (var item in topic.Items)
-                {
-                    var url = CourseLinks.Item(Url, course, item);
-                    var isCurrent = item.Id == Model.Item.Id;
-                    var muted = item.IsNotShown || item.IsClosed || item.NotForStudents;
-                    var hint = item.Label
-                        + (item.ClassName != null ? " · " + item.ClassName : "")
-                        + (item.IsClosed ? " · приключил" : "")
-                        + (item.IsHidden ? " · скрито за учениците" : "")
-                        + (item.ShownFrom is { } itemFrom ? " · показва се от " + AssignmentLabels.Time(itemFrom) : "")
-                        + (item.Groups.Count > 0 ? " · само за " + string.Join(", ", item.Groups.Select(g => g.Name)) : "")
-                        + ": " + item.Title;
-                    <li>
-                        @if (url == null)
-                        {
-                            <span class="lesson-step is-muted" title="Вече не е достъпен: @item.Title">
-                                <i class="bi @item.Icon" aria-hidden="true"></i>
-                                <span class="title">@item.Title</span>
-                            </span>
-                        }
-                        else
-                        {
-                            <a href="@url" class="lesson-step @(muted ? "is-muted" : "")" title="@hint"
-                               aria-current="@(isCurrent ? "step" : null)">
-                                <i class="bi @item.Icon" aria-hidden="true"></i>
-                                <span class="title">@item.Title</span>
-                            </a>
-                        }
-                    </li>
-                }
-            </ol>
-        </div>
-    }
 
     @if (Model.Item.Note != null)
     {

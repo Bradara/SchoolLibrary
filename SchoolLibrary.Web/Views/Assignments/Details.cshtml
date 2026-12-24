@@ -5,6 +5,7 @@
 @{
     var assignment = Model.Assignment;
     var coursePath = ViewData[CoursePathBarModel.ViewDataKey] as CoursePathBarModel;
+    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(coursePath);
     var students = ViewData[SchoolLibrary.Controllers.AssignmentsController.StudentsKey]
         as IReadOnlyList<SchoolLibrary.Services.Assignments.StudentWorkRow> ?? [];
     ViewData["Title"] = assignment.Title;

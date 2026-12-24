@@ -5,6 +5,7 @@
     ViewData["Title"] = Model.Title;
     var started = Model.Token != null;
     var coursePath = ViewData[SchoolLibrary.ViewModels.CoursePathBarModel.ViewDataKey] as SchoolLibrary.ViewModels.CoursePathBarModel;
+    ViewData[SchoolLibrary.ViewModels.CourseContentsModel.ViewDataKey] = SchoolLibrary.ViewModels.CourseContentsModel.For(coursePath);
 }
 
 <nav aria-label="breadcrumb">

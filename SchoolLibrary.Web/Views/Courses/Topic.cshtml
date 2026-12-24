@@ -6,6 +6,7 @@
     var course = Model.Course;
     var topic = Model.Topic;
     ViewData["Title"] = $"{topic.Title} — {course.Title}";
+    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(course, topic.Id);
     var courseUrl = Url.Action("Details", new { id = course.Id, preview = course.IsPreview ? "true" : null, group = course.PreviewGroup?.Id });
 }
 

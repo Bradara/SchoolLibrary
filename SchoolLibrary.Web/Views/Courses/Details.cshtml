@@ -7,6 +7,7 @@
 @using SchoolLibrary.Extensions
 @{
     ViewData["Title"] = Model.Title;
+    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(Model);
     var role = Model.IsPreview ? null : CourseLabels.Role(Model.Role);
     var teacherTools = Model.SeesHidden && !Model.IsPreview;
     var signedIn = User.Identity?.IsAuthenticated == true;

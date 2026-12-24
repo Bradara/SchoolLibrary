@@ -16,6 +16,7 @@
     ViewData["CodeCheckMode"] = "practice";
     var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
     var coursePath = ViewData[SchoolLibrary.ViewModels.CoursePathBarModel.ViewDataKey] as SchoolLibrary.ViewModels.CoursePathBarModel;
+    ViewData[SchoolLibrary.ViewModels.CourseContentsModel.ViewDataKey] = SchoolLibrary.ViewModels.CourseContentsModel.For(coursePath);
     var storageKey = run == null ? $"sl-practice-{quiz.Id}" : null;
     var saveUrl = run == null ? null : Url.Action("SavePractice", new { session = run.SessionId });
     var savedOn = run is { Answers.Count: > 0 } ? run.UpdatedOn.ToString("O") : null;

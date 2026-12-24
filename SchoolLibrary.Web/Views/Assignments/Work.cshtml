@@ -7,6 +7,7 @@
 @{
     var assignment = Model.Assignment;
     var coursePath = ViewData[CoursePathBarModel.ViewDataKey] as CoursePathBarModel;
+    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(coursePath);
     var last = Model.Last;
     // With handed-in work the form opens only after the student asks to change it
     var works = Model.CanWork && (last == null || Model.Draft != null);

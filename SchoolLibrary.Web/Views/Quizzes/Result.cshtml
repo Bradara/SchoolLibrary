@@ -6,6 +6,7 @@
     var lessonPath = ViewData["LessonPath"] as SchoolLibrary.ViewModels.LessonPathBarModel;
     int? lessonId = lessonPath?.Path.LessonId;
     var coursePath = ViewData[SchoolLibrary.ViewModels.CoursePathBarModel.ViewDataKey] as SchoolLibrary.ViewModels.CoursePathBarModel;
+    ViewData[SchoolLibrary.ViewModels.CourseContentsModel.ViewDataKey] = SchoolLibrary.ViewModels.CourseContentsModel.For(coursePath);
     var run = ViewData["PracticeRun"] as PracticeRun; // a signed-in student's: archived in the profile, nothing is in the browser
 }
 

@@ -5,6 +5,7 @@
 
 @{
     ViewData["Title"] = Model.Resource.Title;
+    ViewData[CourseContentsModel.ViewDataKey] = CourseContentsModel.For(Model.CoursePath);
 }
 
 <nav aria-label="breadcrumb">

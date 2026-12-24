@@ -1218,9 +1218,9 @@ mark.sl-diff {
 }
 
 .sl-quiz-nav-item.sl-quiz-nav-current {
-  border-color: var(--bs-primary);
-  box-shadow: inset 0 0 0 2px var(--bs-primary);
-  color: var(--bs-primary);
+  border-color: var(--sl-outline-primary);
+  box-shadow: inset 0 0 0 2px var(--sl-outline-primary);
+  color: var(--sl-outline-primary);
 }
 
 .sl-quiz-nav-swatch {
@@ -2862,4 +2862,171 @@ a.lesson-step:focus-visible {
   flex: 1 1 16rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The topic in the course bar */
+.course-path-topic {
+  color: inherit;
+}
+
+.course-path .lesson-path-nav {
+  margin-top: .5rem;
+}
+
+/* ---------- The contents of a course beside its pages (_CourseContents) ---------- */
+.course-main {
+  min-width: 0;
+}
+
+.course-contents-toggle {
+  margin-bottom: 1rem;
+}
+
+.course-contents-box {
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+  background: var(--bs-body-bg);
+  font-size: .9rem;
+}
+
+@media (max-width: 1199.98px) {
+  .course-contents-box {
+    margin-bottom: 1rem;
+  }
+
+  /* The title above it is not shown here */
+  .course-contents .course-contents-title + details {
+    border-top: 0;
+  }
+}
+
+@media (min-width: 1200px) {
+  .with-course-contents {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: 1.5rem;
+  }
+
+  /* First in the page, so on a narrow screen the button is on top; on a wide one it stands on the right */
+  .course-contents {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .course-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .course-contents-box {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+.course-contents-title {
+  padding: .6rem .9rem;
+  font-weight: 600;
+  background: var(--bs-tertiary-bg);
+}
+
+.course-contents details + details,
+.course-contents-title + details {
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.course-contents summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem .8rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.course-contents summary::-webkit-details-marker {
+  display: none;
+}
+
+.course-contents .is-current > summary {
+  font-weight: 600;
+}
+
+.course-contents .dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--subj) 70%, #000);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.course-contents .name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.course-contents .chevron {
+  margin-left: auto;
+  font-size: .75rem;
+  transition: transform .15s;
+}
+
+.course-contents details[open] > summary .chevron {
+  transform: rotate(180deg);
+}
+
+.course-contents ul {
+  padding-bottom: .4rem;
+}
+
+.course-contents li > a,
+.course-contents .entry {
+  display: flex;
+  gap: .5rem;
+  padding: .3rem .8rem .3rem 1.1rem;
+  /* Room for the mark of the open page */
+  border-left: .25rem solid transparent;
+  color: inherit;
+  text-decoration: none;
+}
+
+.course-contents .is-muted {
+  color: var(--bs-secondary-color);
+}
+
+.course-contents li.is-muted .name {
+  font-style: italic;
+}
+
+.course-contents summary:hover,
+.course-contents li > a:hover {
+  background: var(--bs-secondary-bg);
+}
+
+.course-contents a[aria-current] {
+  border-left-color: var(--subj);
+  background: var(--bs-secondary-bg);
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
+}
+
+/* Inside, because the box clips what is around its edge */
+.course-contents summary:focus-visible,
+.course-contents li > a:focus-visible {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-contents .chevron {
+    transition: none;
+  }
 }

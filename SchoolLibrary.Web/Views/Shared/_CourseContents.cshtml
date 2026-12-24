@@ -1,0 +1,59 @@
+@* The contents of a course: beside the page on a wide screen, folded behind a button above it on a narrow one.
+   Native <details>, so it works without scripts; the shared name keeps one topic open at a time *@
+@using SchoolLibrary.ViewModels
+@model CourseContentsModel
+@{
+    var course = Model.Course;
+}
+
+<aside class="course-contents">
+    <button type="button" class="btn btn-outline-secondary w-100 d-xl-none course-contents-toggle" data-bs-toggle="collapse"
+            data-bs-target="#course-contents" aria-expanded="false" aria-controls="course-contents">
+        <i class="bi bi-list-nested" aria-hidden="true"></i> Съдържание на курса
+    </button>
+    <nav id="course-contents" class="collapse d-xl-block course-contents-box" aria-label="Съдържание на курса">
+        <div class="course-contents-title d-none d-xl-block" aria-hidden="true"><i class="bi bi-list-nested"></i> Съдържание</div>
+        @foreach (var topic in course.Topics)
+        {
+            var here = Model.IsCurrent(topic);
+            var state = CourseContentsModel.Hint(topic);
+            <details name="course-contents" open="@here" class="@(here ? "is-current" : null)" style="--subj:@ItemThumb.TopicColor(topic)">
+                <summary title="@state">
+                    <span class="dot" aria-hidden="true">@if (topic.IsAnnouncements)
+                    {<i class="bi bi-megaphone"></i>}
+                    else
+                    {@topic.Number}</span>
+                    <span class="name @(topic.IsNotShown ? "is-muted" : null)">@topic.Title</span>
+                    @if (state != null)
+                    {
+                        <span class="visually-hidden">(@state)</span>
+                    }
+                    <i class="bi bi-chevron-down chevron" aria-hidden="true"></i>
+                </summary>
+                <ul class="list-unstyled mb-0">
+                    <li>
+                        <a href="@CourseLinks.Topic(Url, course, topic)" aria-current="@(here && Model.ItemId == null ? "page" : null)">
+                            <i class="bi bi-grid" aria-hidden="true"></i> <span class="name">Цялата тема</span>
+                        </a>
+                    </li>
+                    @foreach (var item in topic.Items)
+                    {
+                        var url = CourseLinks.Item(Url, course, item);
+                        var hint = CourseContentsModel.Hint(item);
+                        <li class="@(CourseContentsModel.IsMuted(item) ? "is-muted" : null)">
+                            @if (url == null)
+                            {
+                                <span class="entry" title="@hint"><i class="bi @item.Icon" aria-hidden="true"></i> <span class="name">@item.Title<span class="visually-hidden"> (@hint)</span></span></span>
+                            }
+                            else
+                            {
+                                <a href="@url" title="@hint" aria-current="@(Model.IsCurrent(item) ? "page" : null)"><i class="bi @item.Icon" aria-hidden="true"></i> <span class="name">@item.Title<span class="visually-hidden"> (@hint)</span></span></a>
+                            }
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+    </nav>
+    <script src="~/js/sl-course-contents.js" asp-append-version="true"></script>
+</aside>
