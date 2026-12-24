@@ -2036,14 +2036,16 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CourseId");
-
                     b.HasIndex("LicenseId");
 
                     b.HasIndex("NormalizedUrl")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"CourseId\" IS NULL");
 
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("CourseId", "NormalizedUrl")
+                        .IsUnique();
 
                     b.ToTable("Resources", t =>
                         {

@@ -418,7 +418,7 @@ namespace SchoolLibrary.Controllers
                     return placement != null ? BackToCourse(placement) : RedirectToAction(nameof(Index));
                 }
 
-                await AddFailureAsync(vm, result);
+                await AddFailureAsync(vm, result, placement?.CourseId);
             }
 
             await LoadOptionsAsync(vm);
@@ -707,6 +707,7 @@ namespace SchoolLibrary.Controllers
                 ModelState.Remove(nameof(vm.Url));
             }
 
+            ServiceResult? failure = null;
             if (ModelState.IsValid)
             {
                 var result = await _resources.UpdateAsync(id, ToInput(vm), CurrentUserId, IsAdministrator);
@@ -721,10 +722,19 @@ namespace SchoolLibrary.Controllers
                     return ToActionResult(result);
                 }
 
-                await AddFailureAsync(vm, result);
+                failure = result;
             }
 
-            await LoadFileAsync(vm);
+            // What the form does not send back: the file of an upload and the course that owns the resource
+            var stored = (await _resources.GetForEditAsync(id, CurrentUserId, IsAdministrator)).Value;
+            vm.FileName = stored?.File?.FileName;
+            vm.FileSizeBytes = stored?.File?.SizeBytes ?? 0;
+            vm.InCourse = stored?.CourseId != null;
+            if (failure != null)
+            {
+                await AddFailureAsync(vm, failure, stored?.CourseId);
+            }
+
             await LoadOptionsAsync(vm);
             return View(vm);
         }
@@ -804,19 +814,6 @@ namespace SchoolLibrary.Controllers
             return null;
         }
 
-        // The file shown on the edit form of an uploaded resource, after a failed save
-        private async Task LoadFileAsync(ResourceFormViewModel vm)
-        {
-            if (!vm.IsUpload)
-            {
-                return;
-            }
-
-            var result = await _resources.GetForEditAsync(vm.Id, CurrentUserId, IsAdministrator);
-            vm.FileName = result.Value?.File?.FileName;
-            vm.FileSizeBytes = result.Value?.File?.SizeBytes ?? 0;
-        }
-
         // GET: Resources/Delete
         public async Task<IActionResult> Delete(int? id)
         {
@@ -870,14 +867,15 @@ namespace SchoolLibrary.Controllers
             _ => BadRequest(result.Message)
         };
 
-        // Shows the failure on the form; for a duplicate link also remembers which resource already has it
-        private async Task AddFailureAsync(ResourceFormViewModel vm, ServiceResult result)
+        // Shows the failure on the form; for a duplicate link also remembers which resource of the same place (the
+        // catalog or this course) already has it
+        private async Task AddFailureAsync(ResourceFormViewModel vm, ServiceResult result, int? courseId)
         {
             ModelState.AddModelError(string.Empty, result.Message!);
 
             if (result.Error == ServiceError.Conflict)
             {
-                vm.DuplicateOfId = (await _resources.FindByUrlAsync(vm.Url))?.Id;
+                vm.DuplicateOfId = (await _resources.FindByUrlAsync(vm.Url, courseId))?.Id;
             }
         }
 

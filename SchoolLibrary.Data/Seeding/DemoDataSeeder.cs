@@ -148,7 +148,7 @@ public static class DemoDataSeeder
         foreach (var (title, url, description) in Lessons)
         {
             var normalized = Common.UrlNormalizer.Normalize(url);
-            if (await db.Resources.AnyAsync(r => r.NormalizedUrl == normalized))
+            if (await db.Resources.AnyAsync(r => r.CourseId == null && r.NormalizedUrl == normalized))
             {
                 continue;
             }

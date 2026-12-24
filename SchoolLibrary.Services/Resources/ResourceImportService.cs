@@ -218,13 +218,14 @@ public class ResourceImportService : IResourceImportService
         return list.ToDictionary(p => p.Key.Trim(), p => p.Value, StringComparer.OrdinalIgnoreCase);
     }
 
+    // The import adds to the catalog, so only the catalog's links count (a course's own material is not named)
     private async Task<Dictionary<string, (int Id, string Title)>> FindExistingAsync(IEnumerable<string> normalizedUrls)
     {
         var urls = normalizedUrls.Distinct().ToList();
 
         var found = await _context.Resources
             .AsNoTracking()
-            .Where(r => r.NormalizedUrl != null && urls.Contains(r.NormalizedUrl))
+            .Where(r => r.CourseId == null && r.NormalizedUrl != null && urls.Contains(r.NormalizedUrl))
             .OrderBy(r => r.Id)
             .Select(r => new { r.NormalizedUrl, r.Id, r.Title })
             .ToListAsync();

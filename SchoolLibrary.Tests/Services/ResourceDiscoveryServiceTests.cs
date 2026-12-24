@@ -173,7 +173,7 @@ public class ResourceDiscoveryServiceTests
     [Fact]
     public async Task SearchAsync_MarksTheCandidatesTheCatalogAlreadyHas()
     {
-        _resources.Setup(r => r.FindByUrlAsync("https://a.example/known")).ReturnsAsync(new Resource { Id = 42 });
+        _resources.Setup(r => r.FindByUrlAsync("https://a.example/known", null)).ReturnsAsync(new Resource { Id = 42 });
         var provider = Provider("a", Candidate("https://a.example/known"), Candidate("https://a.example/new"));
 
         var result = await Create(provider).SearchAsync("тема", null);

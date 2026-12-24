@@ -14,7 +14,6 @@ public class ResourceUploadService : IResourceUploadService
 {
     private const string NotAllowedMessage = "Разрешени са само файлове PDF, EPUB и Markdown (.pdf, .epub, .md).";
     private const string NoFileMessage = "Изберете файл за качване.";
-    private const string DuplicateMessage = "Този файл вече е качен в библиотеката.";
 
     // "%PDF-" and the ZIP local-file header (an EPUB is a ZIP container)
     private static readonly byte[] PdfMagic = { 0x25, 0x50, 0x44, 0x46, 0x2D };
@@ -166,9 +165,9 @@ public class ResourceUploadService : IResourceUploadService
         }
 
         var hash = HashOf(bytes!);
-        if (await _context.ResourceFiles.AnyAsync(f => f.Sha256 == hash, cancellationToken))
+        if (await IsDuplicateAsync(hash, topic?.CourseId, cancellationToken))
         {
-            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage);
+            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage(topic?.CourseId));
         }
 
         var categoryIds = input.CategoryIds.Distinct().ToList();
@@ -285,9 +284,9 @@ public class ResourceUploadService : IResourceUploadService
             return ServiceResult<Resource>.Failure(ServiceError.Conflict, "Това е същият файл, който вече е качен.");
         }
 
-        if (await _context.ResourceFiles.AnyAsync(f => f.Sha256 == hash, cancellationToken))
+        if (await IsDuplicateAsync(hash, resource.CourseId, cancellationToken))
         {
-            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage);
+            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage(resource.CourseId));
         }
 
         var stored = resource.File;
@@ -364,6 +363,14 @@ public class ResourceUploadService : IResourceUploadService
         var type = DetectType(file.FileName, bytes);
         return type == null ? (null, null, NotAllowedMessage) : (bytes, type, null);
     }
+
+    private static string DuplicateMessage(int? courseId) => courseId == null
+        ? "Този файл вече е качен в библиотеката."
+        : "Този файл вече е качен в курса.";
+
+    // A file is unique in the catalog (no course) and, separately, among the own materials of each course
+    private Task<bool> IsDuplicateAsync(string hash, int? courseId, CancellationToken cancellationToken) =>
+        _context.ResourceFiles.AnyAsync(f => f.Sha256 == hash && f.Resource.CourseId == courseId, cancellationToken);
 
     private static string HashOf(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 

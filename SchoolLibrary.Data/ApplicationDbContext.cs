@@ -148,10 +148,17 @@ namespace SchoolLibrary.Data
             builder.Entity<Report>()
                 .HasIndex(r => new { r.Status, r.CreatedOn });
 
-            // One resource per link. PostgreSQL allows several NULLs in a unique index,
-            // so resources that were not backfilled yet do not clash
+            // One resource per link in the catalog, and one per link in every course: a course's own material does
+            // not take the link away from the catalog or from another course. PostgreSQL allows several NULLs in a
+            // unique index, so uploads and resources that were not backfilled yet do not clash
             builder.Entity<Resource>()
                 .HasIndex(r => r.NormalizedUrl)
+                .IsUnique()
+                .HasFilter("\"CourseId\" IS NULL");
+
+            // The catalog's rows have no course and are not held by this index (a NULL never equals another NULL)
+            builder.Entity<Resource>()
+                .HasIndex(r => new { r.CourseId, r.NormalizedUrl })
                 .IsUnique();
 
             // The icon and the color go into a class attribute and an inline CSS variable:

@@ -143,4 +143,19 @@ public class CourseModelTests
         Assert.NotNull(model.FindEntityType("CourseCategories"));
         Assert.NotNull(model.FindEntityType("CourseGradeLevels"));
     }
+
+    [Fact]
+    public void ALink_IsUniqueInTheCatalog_AndSeparatelyInEveryCourse()
+    {
+        var catalog = Entity<Resource>().GetIndexes()
+            .Single(i => Columns(i).SequenceEqual(new[] { nameof(Resource.NormalizedUrl) }));
+        Assert.True(catalog.IsUnique);
+        Assert.Equal("\"CourseId\" IS NULL", catalog.GetFilter());
+
+        var course = Entity<Resource>().GetIndexes()
+            .Single(i => Columns(i).SequenceEqual(new[] { nameof(Resource.CourseId), nameof(Resource.NormalizedUrl) }));
+        Assert.True(course.IsUnique);
+        // Every row with a course must be held: an uploaded one has no link and does not clash
+        Assert.True(course.GetFilter() is null or "\"NormalizedUrl\" IS NOT NULL");
+    }
 }

@@ -176,7 +176,8 @@ public static class ApplicationDbSeeder
         await db.SaveChangesAsync();
     }
 
-    // Fills the normalized link of resources added before the column existed and reports shared links.
+    // Fills the normalized link of resources added before the column existed and reports links shared inside the
+    // catalog or inside one course (the same link in two courses is fine).
     // Uploaded resources have no link: their NormalizedUrl stays null (many nulls are allowed by the
     // unique index), so they are left out of the backfill and the duplicate report.
     private static async Task BackfillNormalizedUrlsAsync(ApplicationDbContext db, ILogger? logger)
@@ -211,9 +212,9 @@ public static class ApplicationDbSeeder
 
         var duplicates = await db.Resources
             .Where(r => r.NormalizedUrl != null)
-            .GroupBy(r => r.NormalizedUrl)
+            .GroupBy(r => new { r.CourseId, r.NormalizedUrl })
             .Where(g => g.Count() > 1)
-            .Select(g => new { Url = g.Key, Ids = g.Select(r => r.Id).ToList() })
+            .Select(g => new { Url = g.Key.NormalizedUrl, Ids = g.Select(r => r.Id).ToList() })
             .ToListAsync();
 
         foreach (var duplicate in duplicates)

@@ -29,8 +29,11 @@ public interface IResourceService
     /// <summary>The uploaded file of a resource, or null when it has none or the viewer may not see it.</summary>
     Task<ResourceFile?> GetFileAsync(int resourceId, ResourceViewer viewer);
 
-    /// <summary>The resource that already uses this link (in any spelling), or null when the link is new.</summary>
-    Task<Resource?> FindByUrlAsync(string url);
+    /// <summary>
+    /// The resource that already uses this link (in any spelling), or null when the link is new. Looks only in the
+    /// catalog, or only among the own materials of <paramref name="courseId"/>, so it never tells about another course.
+    /// </summary>
+    Task<Resource?> FindByUrlAsync(string url, int? courseId = null);
 
     /// <summary>Loads a resource for editing. Its owner may edit it; administrators may edit resources without an owner.</summary>
     Task<ServiceResult<Resource>> GetForEditAsync(int id, string userId, bool isAdministrator);

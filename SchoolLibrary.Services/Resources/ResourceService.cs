@@ -17,7 +17,6 @@ public class ResourceService : IResourceService
     public const int UrlMaxLength = 500;
 
     private const string NotFoundMessage = "Ресурсът не е намерен.";
-    private const string DuplicateMessage = "Този материал вече съществува в библиотеката.";
     private const string ForbiddenMessage = "Нямате права за това действие.";
 
     private readonly ApplicationDbContext _context;
@@ -134,7 +133,7 @@ public class ResourceService : IResourceService
             .FirstOrDefaultAsync(f => f.ResourceId == resourceId && visible.Any(r => r.Id == resourceId));
     }
 
-    public async Task<Resource?> FindByUrlAsync(string url)
+    public async Task<Resource?> FindByUrlAsync(string url, int? courseId = null)
     {
         var normalized = UrlNormalizer.Normalize(url);
         if (normalized == null)
@@ -145,7 +144,7 @@ public class ResourceService : IResourceService
         return await _context.Resources
             .AsNoTracking()
             .OrderBy(r => r.Id)
-            .FirstOrDefaultAsync(r => r.NormalizedUrl == normalized);
+            .FirstOrDefaultAsync(r => r.CourseId == courseId && r.NormalizedUrl == normalized);
     }
 
     public async Task<ServiceResult<Resource>> GetForEditAsync(int id, string userId, bool isAdministrator)
@@ -211,9 +210,9 @@ public class ResourceService : IResourceService
             return ServiceResult<Resource>.Failure(ServiceError.Invalid, validation);
         }
 
-        if (await IsDuplicateAsync(input.Url, excludeId: null))
+        if (await IsDuplicateAsync(input.Url, topic?.CourseId, excludeId: null))
         {
-            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage);
+            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage(topic?.CourseId));
         }
 
         var resource = new Resource
@@ -275,9 +274,9 @@ public class ResourceService : IResourceService
             return ServiceResult<Resource>.Failure(ServiceError.Invalid, validation);
         }
 
-        if (await IsDuplicateAsync(input.Url, excludeId: id))
+        if (await IsDuplicateAsync(input.Url, resource.CourseId, excludeId: id))
         {
-            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage);
+            return ServiceResult<Resource>.Failure(ServiceError.Conflict, DuplicateMessage(resource.CourseId));
         }
 
         var error = await ApplyInputAsync(resource, input);
@@ -335,11 +334,16 @@ public class ResourceService : IResourceService
         return ServiceResult<Resource>.Success(resource);
     }
 
-    private async Task<bool> IsDuplicateAsync(string url, int? excludeId)
+    private static string DuplicateMessage(int? courseId) => courseId == null
+        ? "Този материал вече съществува в библиотеката."
+        : "Този материал вече е добавен в курса.";
+
+    // Links are unique in the catalog (no course) and, separately, among the own materials of each course
+    private async Task<bool> IsDuplicateAsync(string url, int? courseId, int? excludeId)
     {
         var normalized = UrlNormalizer.Normalize(url);
         return normalized != null
-            && await _context.Resources.AnyAsync(r => r.NormalizedUrl == normalized && r.Id != excludeId);
+            && await _context.Resources.AnyAsync(r => r.CourseId == courseId && r.NormalizedUrl == normalized && r.Id != excludeId);
     }
 
     private static IQueryable<Resource> ApplyFilter(IQueryable<Resource> query, ResourceFilter filter)

@@ -782,6 +782,20 @@ public class ResourcesControllerTests
     }
 
     [Fact]
+    public async Task Create_Post_InACourse_LooksForTheSameLinkOnlyInThatCourse()
+    {
+        _resources.Setup(r => r.CreateAsync(It.IsAny<ResourceInput>(), "u1")).ReturnsAsync(Failed(ServiceError.Conflict, "Вече е в курса."));
+        _resources.Setup(r => r.FindByUrlAsync("https://example.com/a", 3)).ReturnsAsync(new Resource { Id = 42 });
+        var form = ValidForm();
+        form.CourseTopicId = 7;
+
+        var result = await Controller().Create(form, CoursesAllowing().Object);
+
+        Assert.Equal(42, Assert.IsType<ResourceFormViewModel>(Assert.IsType<ViewResult>(result).Model).DuplicateOfId);
+        _resources.Verify(r => r.FindByUrlAsync(It.IsAny<string>(), null), Times.Never);
+    }
+
+    [Fact]
     public async Task Create_Post_InACourse_SendsTheTopic_AndGoesBackToTheCourse()
     {
         _resources.Setup(r => r.CreateAsync(It.Is<ResourceInput>(i => i.CourseTopicId == 7), "u1"))
@@ -851,7 +865,7 @@ public class ResourcesControllerTests
     public async Task Create_Post_ALinkThatIsAlreadyInTheLibrary_OffersAnAddressOfTheExistingResource()
     {
         _resources.Setup(r => r.CreateAsync(It.IsAny<ResourceInput>(), "u1")).ReturnsAsync(Failed(ServiceError.Conflict, "Вече съществува."));
-        _resources.Setup(r => r.FindByUrlAsync("https://example.com/a")).ReturnsAsync(new Resource { Id = 42 });
+        _resources.Setup(r => r.FindByUrlAsync("https://example.com/a", null)).ReturnsAsync(new Resource { Id = 42 });
         var controller = Controller();
 
         var result = await controller.Create(ValidForm());
@@ -981,13 +995,30 @@ public class ResourcesControllerTests
         var form = ValidForm();
         form.Id = 5;
         _resources.Setup(r => r.UpdateAsync(5, It.IsAny<ResourceInput>(), "u1", false)).ReturnsAsync(Failed(error, "Проблем с формата."));
-        _resources.Setup(r => r.FindByUrlAsync(It.IsAny<string>())).ReturnsAsync(new Resource { Id = 42 });
+        _resources.Setup(r => r.FindByUrlAsync(It.IsAny<string>(), It.IsAny<int?>())).ReturnsAsync(new Resource { Id = 42 });
+        _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 5 }));
         var controller = Controller();
 
         var result = await controller.Edit(5, form);
 
         Assert.IsType<ViewResult>(result);
         Assert.Contains(controller.ModelState[string.Empty]!.Errors, e => e.ErrorMessage == "Проблем с формата.");
+    }
+
+    [Fact]
+    public async Task Edit_Post_ALinkAlreadyInTheCourse_OffersTheCoursesMaterial_AndStaysACoursesForm()
+    {
+        var form = ValidForm();
+        form.Id = 5;
+        _resources.Setup(r => r.UpdateAsync(5, It.IsAny<ResourceInput>(), "u1", false)).ReturnsAsync(Failed(ServiceError.Conflict, "Вече е в курса."));
+        _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 5, CourseId = 3 }));
+        _resources.Setup(r => r.FindByUrlAsync("https://example.com/a", 3)).ReturnsAsync(new Resource { Id = 42 });
+
+        var result = await Controller().Edit(5, form);
+
+        var model = Assert.IsType<ResourceFormViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(42, model.DuplicateOfId);
+        Assert.True(model.InCourse);
     }
 
     // ---------- deleting ----------

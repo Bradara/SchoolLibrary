@@ -628,4 +628,128 @@ public class CourseContentTests
         Assert.Equal(ServiceError.NotFound, (await service.GetOwnContentAsync(course.Id, StrangerViewer)).Error);
         Assert.True((await service.GetOwnContentAsync(course.Id, TestViewers.Administrator())).Succeeded);
     }
+
+    // ---------- The same link and the same file in several places ----------
+
+    private const string SharedLink = "https://example.com/shared";
+
+    private ResourceInput SharedInput(int? topicId, string title = "Общ материал") => new()
+    {
+        Title = title, Author = "Автор", Url = SharedLink, Kind = ResourceKind.External, LicenseId = _license.Id,
+        CourseTopicId = topicId, CategoryIds = new() { _math.Id }, GradeLevelIds = new() { _fifth.Id }
+    };
+
+    [Fact]
+    public async Task TheSameLink_MayBeInTheCatalogAndInEveryCourse_ButOncePerPlace()
+    {
+        var resources = new ResourceService(_context);
+        var first = AddTopic(AddCourse());
+        var second = AddTopic(AddCourse());
+
+        foreach (var topic in new int?[] { null, first.Id, second.Id })
+        {
+            var added = await resources.CreateAsync(SharedInput(topic), Owner);
+            Assert.True(added.Succeeded, added.Message);
+
+            var again = await resources.CreateAsync(SharedInput(topic), Owner);
+            Assert.Equal(ServiceError.Conflict, again.Error);
+            Assert.Contains(topic == null ? "в библиотеката" : "в курса", again.Message);
+        }
+
+        Assert.Equal(3, _context.Resources.Count());
+    }
+
+    [Fact]
+    public async Task TheSameLink_InAnotherTopicOfTheCourse_IsRefused()
+    {
+        var resources = new ResourceService(_context);
+        var course = AddCourse();
+        await resources.CreateAsync(SharedInput(AddTopic(course).Id), Owner);
+
+        Assert.Equal(ServiceError.Conflict, (await resources.CreateAsync(SharedInput(AddTopic(course).Id), CoTeacher)).Error);
+    }
+
+    [Fact]
+    public async Task FindByUrl_NeverTellsAboutAnotherCourse()
+    {
+        var resources = new ResourceService(_context);
+        var course = AddCourse();
+        var other = AddCourse();
+        var own = (await resources.CreateAsync(SharedInput(AddTopic(course).Id), Owner)).Value!;
+
+        Assert.Null(await resources.FindByUrlAsync(SharedLink));
+        Assert.Null(await resources.FindByUrlAsync(SharedLink, other.Id));
+        Assert.Equal(own.Id, (await resources.FindByUrlAsync(SharedLink, course.Id))!.Id);
+    }
+
+    [Fact]
+    public async Task Update_ChecksTheLinkInThePlaceOfTheResource()
+    {
+        var resources = new ResourceService(_context);
+        var topic = AddTopic(AddCourse());
+        await resources.CreateAsync(SharedInput(null), Owner);
+        var inCourse = AddResource(topic.CourseId);
+        var inCatalog = AddResource();
+
+        // The link is taken in the catalog only
+        Assert.Equal(ServiceError.Conflict, (await resources.UpdateAsync(inCatalog.Id, SharedInput(null), Owner, false)).Error);
+        Assert.True((await resources.UpdateAsync(inCourse.Id, SharedInput(null), Owner, false)).Succeeded);
+
+        // Now also in the course
+        var another = AddResource(topic.CourseId);
+        var refused = await resources.UpdateAsync(another.Id, SharedInput(null), Owner, false);
+        Assert.Equal(ServiceError.Conflict, refused.Error);
+        Assert.Contains("в курса", refused.Message);
+    }
+
+    [Fact]
+    public async Task TheSameFile_MayBeInTheCatalogAndInEveryCourse_ButOncePerPlace()
+    {
+        var uploads = new ResourceUploadService(_context, _storage);
+        var first = AddTopic(AddCourse());
+        var second = AddTopic(AddCourse());
+
+        foreach (var topic in new int?[] { null, first.Id, second.Id })
+        {
+            Assert.True((await uploads.CreateDocumentAsync(SharedInput(topic), "# Бележки", Owner)).Succeeded);
+
+            var again = await uploads.CreateDocumentAsync(SharedInput(topic), "# Бележки", Owner);
+            Assert.Equal(ServiceError.Conflict, again.Error);
+            Assert.Contains(topic == null ? "в библиотеката" : "в курса", again.Message);
+        }
+
+        // Every copy has a file of its own: deleting one does not empty the others
+        Assert.Equal(3, _storage.Files.Count);
+        Assert.Equal(3, _context.ResourceFiles.Select(f => f.StorageKey).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task ANewVersionOfAFile_IsComparedOnlyInThePlaceOfTheResource()
+    {
+        var uploads = new ResourceUploadService(_context, _storage);
+        var topic = AddTopic(AddCourse());
+        await uploads.CreateDocumentAsync(SharedInput(null), "# Общ текст", Owner);
+        var inCourse = (await uploads.CreateDocumentAsync(SharedInput(topic.Id), "# Първи", Owner)).Value!;
+        var another = (await uploads.CreateDocumentAsync(SharedInput(topic.Id), "# Втори", Owner)).Value!;
+
+        Assert.True((await uploads.UpdateDocumentAsync(inCourse.Id, "# Общ текст", Owner, false)).Succeeded);
+
+        var refused = await uploads.UpdateDocumentAsync(another.Id, "# Общ текст", Owner, false);
+        Assert.Equal(ServiceError.Conflict, refused.Error);
+        Assert.Contains("в курса", refused.Message);
+    }
+
+    [Fact]
+    public async Task Import_DoesNotTellAboutACoursesMaterial()
+    {
+        var resources = new ResourceService(_context);
+        await resources.CreateAsync(SharedInput(AddTopic(AddCourse()).Id, "Таен урок"), Owner);
+        var import = new ResourceImportService(_context, resources);
+        var csv = $"title;author;url;license;subjects;grades\nОбщ материал;Автор;{SharedLink};{_license.Name};{_math.Name};5";
+
+        var preview = await import.PreviewAsync(csv);
+
+        Assert.Equal(ResourceImportRowStatus.New, Assert.Single(preview.Rows).Status);
+        Assert.Equal(1, (await import.ImportAsync(csv)).ImportedCount);
+    }
 }
