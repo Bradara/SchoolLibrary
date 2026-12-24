@@ -807,7 +807,7 @@ public class ResourcesControllerTests
 
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal("Courses", redirect.ControllerName);
-        Assert.Equal("Details", redirect.ActionName);
+        Assert.Equal("Content", redirect.ActionName);
         Assert.Equal(3, redirect.RouteValues!["id"]);
         Assert.Equal("topic-7", redirect.Fragment);
     }

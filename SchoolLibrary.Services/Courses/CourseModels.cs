@@ -62,7 +62,8 @@ public sealed record CourseView(
     CourseOrigin? BasedOn = null,
     bool CanCopy = false,
     IReadOnlyList<CourseGroupView>? Groups = null,
-    CourseGroupView? PreviewGroup = null)
+    CourseGroupView? PreviewGroup = null,
+    string? SubjectColor = null)
 {
     /// <summary>The groups of the course by name, only for its teachers (in a preview as well).</summary>
     public IReadOnlyList<CourseGroupView> Groups { get; init; } = Groups ?? [];

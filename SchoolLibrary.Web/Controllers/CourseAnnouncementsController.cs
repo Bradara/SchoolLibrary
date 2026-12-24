@@ -49,7 +49,7 @@ namespace SchoolLibrary.Controllers
             }
 
             TempData[result.Succeeded ? "SuccessMessage" : "ErrorMessage"] = result.Succeeded ? success : result.Message;
-            return RedirectToAction("Details", "Courses", new { id = courseId }, "announcements");
+            return RedirectToAction("Content", "Courses", new { id = courseId }, "announcements");
         }
     }
 }

@@ -118,7 +118,7 @@ namespace SchoolLibrary.Controllers
                 1 => "Добавен е 1 елемент.",
                 var n => $"Добавени са {n} елемента."
             };
-            return RedirectToAction("Details", "Courses", new { id = courseId }, $"topic-{topicId}");
+            return RedirectToAction("Content", "Courses", new { id = courseId }, $"topic-{topicId}");
         }
 
         [HttpPost]
@@ -175,7 +175,7 @@ namespace SchoolLibrary.Controllers
                 ? $"{what} ще се покаже на учениците на {AssignmentLabels.Time(upcoming)}."
                 : $"Избраният час вече е минал, затова {what.ToLowerInvariant()} се показва веднага.";
 
-        // Back to the course page at the changed place, with the outcome as a message; not found stays not found
+        // Back to the editing page at the changed place, with the outcome as a message; not found stays not found
         private IActionResult Back(ServiceResult result, int courseId, string? fragment, string? success = null)
         {
             if (result.Error == ServiceError.NotFound)
@@ -197,7 +197,7 @@ namespace SchoolLibrary.Controllers
                 TempData["SuccessMessage"] = success;
             }
 
-            return RedirectToAction("Details", "Courses", new { id = courseId }, fragment);
+            return RedirectToAction("Content", "Courses", new { id = courseId }, fragment);
         }
     }
 }

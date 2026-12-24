@@ -197,15 +197,15 @@ public record CourseCardModel(CourseListItem Item, bool ShowOwner = true)
     public string HeaderIcon => Item.Subjects.Count > 0 ? SubjectLook.Of(Item.Subjects[0]).Icon : "bi-easel2";
 
     /// <summary>The description as plain text (it is Markdown), cut to a few lines; null when there is none.</summary>
-    public string? PlainDescription
+    public string? PlainDescription => Plain(Item.Description, DescriptionLength);
+
+    /// <summary>A Markdown text as one plain line of at most <paramref name="length"/> characters; null when nothing is left.</summary>
+    public static string? Plain(string? markdown, int length)
     {
-        get
-        {
-            // A formula would show as its source ("$\frac{1}{2}$"), so it is named instead
-            var text = Item.Description == null ? null : FormulaRegex.Replace(Item.Description, "[формула]");
-            var plain = QuestionSummary.Of(text, TextFormat.Markdown);
-            return plain.Length == 0 ? null : plain.Length <= DescriptionLength ? plain : plain[..DescriptionLength].TrimEnd() + "…";
-        }
+        // A formula would show as its source ("$\frac{1}{2}$"), so it is named instead
+        var text = markdown == null ? null : FormulaRegex.Replace(markdown, "[формула]");
+        var plain = QuestionSummary.Of(text, TextFormat.Markdown);
+        return plain.Length == 0 ? null : plain.Length <= length ? plain : plain[..length].TrimEnd() + "…";
     }
 
     /// <summary>"1 тема", "5 теми", "без теми".</summary>
@@ -390,9 +390,9 @@ public static class CourseLinks
             group = course.PreviewGroup?.Id
         });
 
-    /// <summary>The course page at a topic, where its teachers edit it.</summary>
+    /// <summary>The editing page of the course at a topic.</summary>
     public static string? TopicEditor(IUrlHelper url, CourseView course, CourseTopicView topic) =>
-        url.Action("Details", "Courses", new { id = course.Id }, null, null, "topic-" + topic.Id.ToString(CultureInfo.InvariantCulture));
+        url.Action("Content", "Courses", new { id = course.Id }, null, null, "topic-" + topic.Id.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>
     /// The page of an item. A teacher goes to an exam's management page, a student to the exam entry (a course exam's own

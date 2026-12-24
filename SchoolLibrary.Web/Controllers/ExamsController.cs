@@ -199,7 +199,7 @@ namespace SchoolLibrary.Controllers
             if (placement != null)
             {
                 TempData["SuccessMessage"] = "Изпитът е добавен в курса. Учениците го започват от темата — без код.";
-                return RedirectToAction("Details", "Courses", new { id = placement.CourseId }, $"topic-{placement.TopicId}");
+                return RedirectToAction("Content", "Courses", new { id = placement.CourseId }, $"topic-{placement.TopicId}");
             }
 
             TempData["SuccessMessage"] = $"Изпитът е назначен. Код за учениците: {result.Value!.Code}";

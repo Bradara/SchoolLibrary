@@ -1,0 +1,15 @@
+@* "2 видеа, 1 упражнение" as icons with numbers; the names are for a screen reader (and in the tooltip of the card) *@
+@model SchoolLibrary.ViewModels.TopicCardModel
+@if (Model.Kinds.Count == 0)
+{
+    <div class="topic-kinds">Още няма съдържание</div>
+}
+else
+{
+    <ul class="list-unstyled topic-kinds">
+        @foreach (var (icon, label, count) in Model.Kinds)
+        {
+            <li><i class="bi @icon" aria-hidden="true"></i> @count<span class="visually-hidden"> × @label</span></li>
+        }
+    </ul>
+}

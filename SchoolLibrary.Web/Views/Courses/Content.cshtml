@@ -1,0 +1,64 @@
+@* Where the course's teachers edit its topics and items; the course itself shows them as cards *@
+@model SchoolLibrary.Services.Courses.CourseView
+@using SchoolLibrary.Controllers
+@using SchoolLibrary.Services.Courses
+@using SchoolLibrary.ViewModels
+@{
+    ViewData["Title"] = "Редакция: " + Model.Title;
+    var announcements = ViewData[CoursesController.AnnouncementsKey] as IReadOnlyList<CourseAnnouncementView>;
+    var waitingWork = ViewData[CoursesController.WaitingWorkKey] as IReadOnlyDictionary<int, int>;
+}
+
+<partial name="_MessagePartial" />
+
+<nav aria-label="Път" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-action="Index">Курсове</a></li>
+        <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@Model.Id">@Model.Title</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Редакция</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h1 class="h2 mb-0 me-auto">Редакция: @Model.Title</h1>
+    <a href="#new-topic" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Нова тема</a>
+    <a asp-action="Details" asp-route-id="@Model.Id" asp-route-preview="true" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye" aria-hidden="true"></i> Преглед като ученик</a>
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> Към курса</a>
+</div>
+
+<div class="row g-4 mt-1">
+    @if (Model.Topics.Count > 1)
+    {
+        <nav class="col-lg-3 order-lg-2" aria-label="Теми на курса">
+            <div class="course-toc">
+                <h2 class="section-title">Теми</h2>
+                <ol class="list-unstyled small mb-0">
+                    @foreach (var topic in Model.Topics)
+                    {
+                        <li><a href="#topic-@topic.Id" class="@(topic.IsNotShown ? "text-body-secondary" : null)">@topic.NumberedTitle</a></li>
+                    }
+                </ol>
+            </div>
+        </nav>
+    }
+    <div class="@(Model.Topics.Count > 1 ? "col-lg-9 order-lg-1" : "col-12")">
+        @for (var i = 0; i < Model.Topics.Count; i++)
+        {
+            <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i, null, announcements, null, waitingWork)" />
+        }
+        @if (Model.Topics.All(t => t.IsAnnouncements))
+        {
+            <p class="text-body-secondary">Курсът още няма теми. Добавете първата отдолу, а после в нея — ресурси, тестове и изпити.</p>
+        }
+
+        <form method="post" asp-controller="CourseContent" asp-action="AddTopic" class="card card-body mb-3" id="new-topic">
+            <input type="hidden" name="courseId" value="@Model.Id" />
+            <h2 class="h6">Нова тема</h2>
+            <label class="form-label small mb-1" for="new-topic-title">Име</label>
+            <input class="form-control mb-2" id="new-topic-title" name="title" maxlength="200" required placeholder="напр. Тема 1. Дроби" />
+            <label class="form-label small mb-1" for="new-topic-summary">Кратко описание (по желание)</label>
+            <textarea class="form-control mb-2" id="new-topic-summary" name="summary" rows="2" maxlength="1000"></textarea>
+            <div><button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави тема</button></div>
+        </form>
+    </div>
+</div>

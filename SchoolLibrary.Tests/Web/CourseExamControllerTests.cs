@@ -146,7 +146,7 @@ public class CourseExamControllerTests
         var redirect = Assert.IsType<RedirectToActionResult>(await Teacher().Create(vm, _courses.Object));
 
         Assert.Equal((7, (int?)null), (sent!.CourseTopicId!.Value, sent.SchoolClassId));
-        Assert.Equal(("Courses", "Details", (object?)2, "topic-7"),
+        Assert.Equal(("Courses", "Content", (object?)2, "topic-7"),
             (redirect.ControllerName, redirect.ActionName, redirect.RouteValues!["id"], redirect.Fragment));
     }
 

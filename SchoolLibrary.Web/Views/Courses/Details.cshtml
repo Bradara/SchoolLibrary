@@ -1,5 +1,5 @@
-@* The course as the viewer sees it. Its teachers edit the topics and items here; a visitor of an open or public
-   course can join; a member can leave. "Преглед като ученик" shows the page without the hidden parts *@
+@* The course as the viewer sees it, its topics as cards. Its teachers edit them on the page "Редакция"; a visitor of an
+   open or public course can join; a member can leave. "Преглед като ученик" shows the page without the hidden parts *@
 @model SchoolLibrary.Services.Courses.CourseView
 @using SchoolLibrary.Data.Enums
 @using SchoolLibrary.Services.Courses
@@ -32,7 +32,7 @@
 {
     <div class="alert alert-info d-flex flex-wrap align-items-center gap-2">
         <span class="me-auto"><i class="bi bi-eye" aria-hidden="true"></i> Така курса го вижда записан ученик@(Model.PreviewGroup != null ? $" от група „{Model.PreviewGroup.Name}“" : Model.Groups.Count > 0 ? " без група" : null): без скритите теми и елементи и без материалите, които не са за ученици.</span>
-        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm btn-primary">Обратно към редакцията</a>
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm btn-primary">Край на прегледа</a>
         @if (Model.Groups.Count > 0)
         {
             <nav class="chip-row w-100" aria-label="Преглед като ученик от група">
@@ -49,55 +49,58 @@
     </div>
 }
 
-<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <h1 class="h2 mb-0 me-2">@Model.Title</h1>
-    <span class="badge text-bg-light border"><i class="bi @CourseLabels.AccessIcon(Model.Access)" aria-hidden="true"></i> @CourseLabels.Access(Model.Access)</span>
-    @if (role != null)
-    {
-        <span class="badge text-bg-secondary">@role</span>
-    }
-    @if (Model.IsArchived)
-    {
-        <span class="badge text-bg-warning">Архивиран — само за четене</span>
-    }
-    @if (Model.IsHiddenByAdmin)
-    {
-        <span class="badge text-bg-danger">Скрит от администратор</span>
-    }
-</div>
+<header class="topic-hero mb-3" style="--subj:@SubjectLook.Of(null, Model.SubjectColor).Color">
+    <partial name="_TopicArt" model="TopicArt.ForCourse(Model.Title)" />
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <h1 class="h2 mb-0 me-2">@Model.Title</h1>
+        <span class="badge text-bg-light border"><i class="bi @CourseLabels.AccessIcon(Model.Access)" aria-hidden="true"></i> @CourseLabels.Access(Model.Access)</span>
+        @if (role != null)
+        {
+            <span class="badge text-bg-secondary">@role</span>
+        }
+        @if (Model.IsArchived)
+        {
+            <span class="badge text-bg-warning">Архивиран — само за четене</span>
+        }
+        @if (Model.IsHiddenByAdmin)
+        {
+            <span class="badge text-bg-danger">Скрит от администратор</span>
+        }
+    </div>
 
-<p class="text-body-secondary small mb-3">
-    @(Model.OwnerName ?? "Изтрит профил")
-    @if (Model.Subjects.Count > 0)
-    {
-        @(" · ")@string.Join(", ", Model.Subjects)
-    }
-    @if (Model.Grades.Count > 0)
-    {
-        @(" · ")@string.Join(", ", Model.Grades)
-    }
-    @if (Model.LicenseName != null)
-    {
-        @(" · ")@Model.LicenseName
-    }
-    @if (Model.BasedOn is { } origin)
-    {
-        <span class="d-block">
-            По курса @if (origin.CourseId != null)
-            {<a asp-action="Details" asp-route-id="@origin.CourseId">„@origin.Title“</a>}
-            else
-            {<text>„@origin.Title“</text>}
-            @if (origin.AuthorName != null)
-            {<text> на @origin.AuthorName</text>}
-        </span>
-    }
-</p>
+    <p class="small mb-0">
+        @(Model.OwnerName ?? "Изтрит профил")
+        @if (Model.Subjects.Count > 0)
+        {
+            @(" · ")@string.Join(", ", Model.Subjects)
+        }
+        @if (Model.Grades.Count > 0)
+        {
+            @(" · ")@string.Join(", ", Model.Grades)
+        }
+        @if (Model.LicenseName != null)
+        {
+            @(" · ")@Model.LicenseName
+        }
+        @if (Model.BasedOn is { } origin)
+        {
+            <span class="d-block">
+                По курса @if (origin.CourseId != null)
+                {<a asp-action="Details" asp-route-id="@origin.CourseId" class="link-light">„@origin.Title“</a>}
+                else
+                {<text>„@origin.Title“</text>}
+                @if (origin.AuthorName != null)
+                {<text> на @origin.AuthorName</text>}
+            </span>
+        }
+    </p>
+</header>
 
 @* What the viewer can do with the course as a whole *@
 <div class="d-flex flex-wrap gap-2 mb-3">
     @if (edits)
     {
-        <a href="#new-topic" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Нова тема</a>
+        <a asp-action="Content" asp-route-id="@Model.Id" class="btn btn-sm btn-primary"><i class="bi bi-pencil" aria-hidden="true"></i> Редакция</a>
     }
     @if (teacherTools)
     {
@@ -197,51 +200,27 @@
 }
 else
 {
-    <div class="row g-4 mt-1">
-        @if (Model.Topics.Count > 1)
-        {
-            <nav class="col-lg-3 order-lg-2" aria-label="Теми на курса">
-                <div class="course-toc">
-                    <h2 class="section-title">Теми</h2>
-                    <ol class="list-unstyled small mb-0">
-                        @foreach (var topic in Model.Topics)
-                        {
-                            <li><a href="#topic-@topic.Id" class="@(topic.IsNotShown ? "text-body-secondary" : null)">@topic.NumberedTitle</a></li>
-                        }
-                    </ol>
-                </div>
-            </nav>
-        }
-        <div class="@(Model.Topics.Count > 1 ? "col-lg-9 order-lg-1" : "col-12")">
-            @for (var i = 0; i < Model.Topics.Count; i++)
-            {
-                <partial name="_CourseTopic" model="new CourseTopicModel(Model, Model.Topics[i], i, progress, announcements, submissions, waitingWork)" />
-            }
-            @if (Model.Topics.All(t => t.IsAnnouncements))
-            {
-                <p class="text-body-secondary">@(edits ? "Курсът още няма теми. Добавете първата отдолу, а после в нея — ресурси, тестове и изпити." : "Курсът все още няма теми.")</p>
-            }
+    var topics = Model.Topics.Select((t, i) => new TopicCardModel(new CourseTopicModel(Model, t, i, progress, announcements, submissions, waitingWork))).ToList();
+    var news = topics.FirstOrDefault(t => t.Topic.IsAnnouncements);
 
-            @if (edits)
-            {
-                <form method="post" asp-controller="CourseContent" asp-action="AddTopic" class="card card-body mb-3" id="new-topic">
-                    <input type="hidden" name="courseId" value="@Model.Id" />
-                    <h2 class="h6">Нова тема</h2>
-                    <label class="form-label small mb-1" for="new-topic-title">Име</label>
-                    <input class="form-control mb-2" id="new-topic-title" name="title" maxlength="200" required placeholder="напр. Тема 1. Дроби" />
-                    <label class="form-label small mb-1" for="new-topic-summary">Кратко описание (по желание)</label>
-                    <textarea class="form-control mb-2" id="new-topic-summary" name="summary" rows="2" maxlength="1000"></textarea>
-                    <div><button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Добави тема</button></div>
-                </form>
-            }
-        </div>
-    </div>
-}
-
-@section Scripts {
-    @if (!signedIn && Model.ContentVisible)
+    @* An empty strip is of use only to those who write there *@
+    @if (news != null && (edits || news.Topic.Items.Count > 0 || announcements is { Count: > 0 }))
     {
-        @* A visitor's practice answers are kept in this browser: the page says which practices were started or handed in *@
-        <script src="~/js/sl-course-progress.js" asp-append-version="true"></script>
+        <partial name="_AnnouncementStrip" model="news" />
+    }
+
+    <ul class="list-unstyled item-cards topic-cards">
+        @foreach (var topic in topics.Where(t => !t.Topic.IsAnnouncements))
+        {
+            <partial name="_TopicCard" model="topic" />
+        }
+        @if (edits)
+        {
+            <li class="new-topic-card"><a asp-action="Content" asp-route-id="@Model.Id" asp-fragment="new-topic"><i class="bi bi-plus-lg" aria-hidden="true"></i> Нова тема</a></li>
+        }
+    </ul>
+    @if (Model.Topics.All(t => t.IsAnnouncements) && !edits)
+    {
+        <p class="text-body-secondary">Курсът все още няма теми.</p>
     }
 }

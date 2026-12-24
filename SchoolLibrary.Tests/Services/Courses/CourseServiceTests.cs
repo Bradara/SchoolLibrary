@@ -1011,4 +1011,17 @@ public class CourseServiceTests
         Assert.Equal((Data.Common.ResourceMediaType.Video, (string?)null), (items[0].Media, items[0].CoverVersion));
         Assert.Equal((Data.Common.ResourceMediaType.Pdf, "0a1b"), (items[1].Media, items[1].CoverVersion));
     }
+
+    [Fact]
+    public async Task Get_GivesTheColorOfTheFirstSubjectByName()
+    {
+        var course = AddCourse();
+        Assert.Null((await _service.GetAsync(course.Id, OwnerViewer))!.SubjectColor);
+
+        course.Categories.Add(new Category { Name = "Химия", Color = "#e03131" });
+        course.Categories.Add(new Category { Name = "Биология", Color = "#2f9e44" });
+        _context.SaveChanges();
+
+        Assert.Equal("#2f9e44", (await _service.GetAsync(course.Id, OwnerViewer))!.SubjectColor);
+    }
 }

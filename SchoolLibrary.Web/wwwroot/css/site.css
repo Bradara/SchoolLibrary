@@ -2339,7 +2339,7 @@ a.lesson-step:focus-visible {
     padding: 1.4rem 1.5rem;
     border-radius: 1rem;
     color: #fff;
-    background: linear-gradient(115deg, color-mix(in srgb, var(--subj) 50%, #000), color-mix(in srgb, var(--subj) 76%, #000));
+    background: color-mix(in srgb, var(--subj) 76%, #000) linear-gradient(115deg, color-mix(in srgb, var(--subj) 50%, #000), color-mix(in srgb, var(--subj) 76%, #000));
     overflow-wrap: anywhere;
 }
 
@@ -2464,6 +2464,148 @@ a.lesson-step:focus-visible {
     white-space: normal;
 }
 
+/* The topics on the course page: a cover with the number and the pictures of the first items */
+.topic-cards {
+    grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+}
+
+.topic-cover {
+    position: relative;
+    isolation: isolate;
+    height: 8.25rem;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--subj) 86%, #000) linear-gradient(130deg, color-mix(in srgb, var(--subj) 86%, #000), color-mix(in srgb, var(--subj) 50%, #000));
+}
+
+.topic-cover .topic-art {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    opacity: .26;
+}
+
+.topic-cover .num {
+    position: absolute;
+    top: .2rem;
+    left: .9rem;
+    font-size: 3.2rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #fff;
+    text-shadow: 0 .1rem .5rem rgba(0, 0, 0, .45);
+}
+
+.topic-cover .fan {
+    position: absolute;
+    right: 1rem;
+    bottom: .1rem;
+    display: flex;
+}
+
+.topic-cover .fan > span {
+    width: 5.4rem;
+    margin-left: -2.2rem;
+    transform: rotate(calc((var(--i) - 1) * 7deg)) translateY(calc(var(--i) * 3px));
+    transition: transform .2s;
+}
+
+.topic-cover .fan .item-thumb {
+    border-radius: .4rem;
+    box-shadow: 0 .2rem .6rem rgba(0, 0, 0, .45);
+}
+
+.topic-card:hover .fan > span {
+    transform: rotate(calc((var(--i) - 1) * 11deg)) translateY(-.5rem);
+}
+
+.topic-card.is-hidden .topic-cover {
+    filter: grayscale(.7);
+}
+
+.topic-card-summary {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+
+.topic-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .2rem .8rem;
+    margin: 0;
+    font-size: .875rem;
+    color: var(--bs-secondary-color);
+}
+
+.new-topic-card > a {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    height: 100%;
+    min-height: 5rem;
+    border: 2px dashed var(--bs-border-color);
+    border-radius: .9rem;
+    text-decoration: none;
+}
+
+.new-topic-card > a:hover {
+    border-color: currentColor;
+}
+
+/* The newest announcement above the topics */
+.news-strip {
+    position: relative;
+    display: flex;
+    gap: .9rem;
+    padding: .8rem 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-left: 4px solid var(--sl-primary, var(--bs-primary));
+    border-radius: .75rem;
+    background: var(--bs-body-bg);
+}
+
+.news-strip.is-hidden {
+    border-style: dashed;
+}
+
+.news-strip:hover {
+    background: var(--bs-tertiary-bg);
+}
+
+.news-strip .news-icon {
+    font-size: 1.5rem;
+    line-height: 1.2;
+}
+
+.news-strip .news-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.news-strip h2 a {
+    color: var(--bs-emphasis-color);
+    text-decoration: none;
+}
+
+.news-strip h2 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.news-strip h2 a:focus-visible {
+    outline: 0;
+}
+
+.news-strip:has(h2 a:focus-visible) {
+    outline: 3px solid var(--bs-link-color);
+    outline-offset: 2px;
+}
+
 /* On a phone: the picture on the left, so several items fit on the screen */
 @media (max-width: 575.98px) {
     .topic-hero .topic-art {
@@ -2474,18 +2616,22 @@ a.lesson-step:focus-visible {
         gap: .75rem;
     }
 
-    .item-card {
+    .item-card:not(.topic-card) {
         flex-direction: row;
     }
 
-    .item-card .item-thumb {
+    .topic-cover {
+        height: 6.5rem;
+    }
+
+    .item-card:not(.topic-card) .item-thumb {
         flex: 0 0 7.5rem;
         align-self: stretch;
         min-height: 4.7rem;
         aspect-ratio: auto;
     }
 
-    .item-card .item-thumb svg {
+    .item-card:not(.topic-card) .item-thumb svg {
         position: absolute;
         inset: 0;
     }
@@ -2517,6 +2663,10 @@ a.lesson-step:focus-visible {
 
     .item-card:has(a):hover {
         transform: none;
+    }
+
+    .topic-cover .fan > span {
+        transition: none;
     }
 }
 

@@ -257,7 +257,7 @@ public class CoursesControllerTests
         });
 
         var redirect = Assert.IsType<RedirectToActionResult>(result);
-        Assert.Equal(nameof(CoursesController.Details), redirect.ActionName);
+        Assert.Equal(nameof(CoursesController.Content), redirect.ActionName);
         Assert.Equal(7, redirect.RouteValues!["id"]);
         Assert.NotNull(controller.TempDataText("SuccessMessage"));
         Assert.Equal(new[] { 2 }, sent!.CategoryIds);

@@ -927,7 +927,7 @@ namespace SchoolLibrary.Controllers
         }
 
         private IActionResult BackToCourse(CourseTopicPlacement placement) =>
-            RedirectToAction("Details", "Courses", new { id = placement.CourseId }, $"topic-{placement.TopicId}");
+            RedirectToAction("Content", "Courses", new { id = placement.CourseId }, $"topic-{placement.TopicId}");
 
         private async Task LoadOptionsAsync(ResourceFormViewModel vm)
         {

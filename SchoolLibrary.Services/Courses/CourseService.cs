@@ -111,7 +111,8 @@ public class CourseService : ICourseService
             await OriginAsync(course, viewer),
             !isPreview && CourseRights.CanCopy(course, role, viewer),
             groups,
-            previewGroup);
+            previewGroup,
+            course.Categories.OrderBy(c => c.Name, StringComparer.Create(BulgarianCulture, false)).FirstOrDefault()?.Color);
     }
 
     private async Task<IReadOnlyList<CourseGroupView>> GroupsAsync(int courseId) =>

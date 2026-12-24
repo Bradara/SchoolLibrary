@@ -125,6 +125,27 @@ namespace SchoolLibrary.Controllers
             return View(course);
         }
 
+        // GET: Courses/Content/5 — where the course's teachers edit the topics and the items. Whoever only reads the
+        // course (also its teachers while it is archived) goes to the course page
+        public async Task<IActionResult> Content(int id, [FromServices] ICourseAnnouncementService? announcements = null,
+            [FromServices] IReviewService? reviews = null)
+        {
+            var course = await _courses.GetAsync(id, Viewer);
+            if (course == null)
+            {
+                return NotFound();
+            }
+
+            if (!course.CanEditContent)
+            {
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            await LoadStatesAsync(course, course.Topics.SelectMany(t => t.Items).ToList(), null, null, reviews);
+            ViewData[AnnouncementsKey] = announcements != null ? await announcements.GetForAsync(course) : null;
+            return View(course);
+        }
+
         // GET: Courses/Topic/12?courseId=5 — one topic with its items as cards. The same rights and the same preview as
         // the course page; a topic the viewer does not see is "not found".
         [AllowAnonymous]
@@ -221,7 +242,7 @@ namespace SchoolLibrary.Controllers
                 if (result.Succeeded)
                 {
                     TempData["SuccessMessage"] = "Курсът е създаден. Добавете теми и съдържание.";
-                    return RedirectToAction(nameof(Details), new { id = result.Value });
+                    return RedirectToAction(nameof(Content), new { id = result.Value });
                 }
 
                 if (result.Error == ServiceError.Forbidden)

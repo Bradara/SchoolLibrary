@@ -1,0 +1,53 @@
+@* A topic on the course page as a card. The title link covers the whole card *@
+@model SchoolLibrary.ViewModels.TopicCardModel
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.List.Course;
+    var topic = Model.Topic;
+}
+<li class="item-card topic-card @(topic.IsNotShown ? "is-hidden" : null)" id="topic-@topic.Id" style="--subj:@ItemThumb.TopicColor(topic)">
+    <div class="topic-cover" aria-hidden="true">
+        <partial name="_TopicArt" model="TopicArt.For(topic)" />
+        <span class="num">@topic.Number</span>
+        <span class="fan">
+            @for (var i = 0; i < Model.Shown.Count; i++)
+            {
+                <span style="--i:@i"><partial name="_ItemThumb" model="ItemThumb.For(Model.Shown[i], topic)" /></span>
+            }
+        </span>
+    </div>
+    <div class="item-card-body">
+        <h2 class="item-card-title"><a href="@CourseLinks.Topic(Url, course, topic)" title="@Model.KindsText"><span class="visually-hidden">Тема @topic.Number: </span>@topic.Title</a></h2>
+        @if (!string.IsNullOrWhiteSpace(topic.Summary))
+        {
+            <p class="small text-body-secondary topic-card-summary">@topic.Summary</p>
+        }
+        <div class="item-card-state">
+            @if (Model.Waiting > 0)
+            {
+                <span class="badge text-bg-warning fw-normal"><i class="bi bi-inbox" aria-hidden="true"></i> @Model.Waiting за проверка</span>
+            }
+            @if (Model.Returned > 0)
+            {
+                <span class="badge text-bg-warning fw-normal"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> @Model.Returned за поправка</span>
+            }
+            @if (Model.Started > 0)
+            {
+                <span class="badge text-bg-light border fw-normal"><i class="bi bi-hourglass-split" aria-hidden="true"></i> @(Model.Started == 1 ? "1 започнато" : $"{Model.Started} започнати")</span>
+            }
+            @if (topic.IsHidden)
+            {
+                <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита</span>
+            }
+            @if (topic.ShownFrom is { } from)
+            {
+                <partial name="_ShownFromBadge" model="from" />
+            }
+            @if (topic.Groups.Count > 0)
+            {
+                <partial name="_GroupsBadge" model="topic.Groups" />
+            }
+        </div>
+        <partial name="_TopicKinds" model="Model" />
+    </div>
+</li>

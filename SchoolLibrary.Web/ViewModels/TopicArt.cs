@@ -15,6 +15,9 @@ public sealed record TopicArt(int Pattern, string Title)
 
     public static TopicArt For(CourseTopicView topic) => new(topic.Number % Patterns, topic.Title);
 
+    /// <summary>The pattern of a whole course: any of them, but always the same one.</summary>
+    public static TopicArt ForCourse(string title) => new(ItemThumb.Vary(title, 0, 0, Patterns - 1), title);
+
     public int Vary(int part, int min, int max) => ItemThumb.Vary(Title, part, min, max);
 
     /// <summary>The points of the network pattern.</summary>

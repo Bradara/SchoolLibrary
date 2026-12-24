@@ -1,0 +1,45 @@
+@* The newest announcement on the course page; the strip opens all of them with the materials of that topic *@
+@model SchoolLibrary.ViewModels.TopicCardModel
+@using SchoolLibrary.ViewModels
+@{
+    var course = Model.List.Course;
+    var topic = Model.Topic;
+    var all = Model.List.Announcements ?? [];
+    var newest = all.Count > 0 ? all[0] : null;
+}
+<section class="news-strip mb-4 @(topic.IsNotShown ? "is-hidden" : null)" aria-labelledby="news-title">
+    <i class="bi bi-megaphone news-icon" aria-hidden="true"></i>
+    <div class="news-text">
+        <h2 class="h6 mb-1" id="news-title">
+            <a href="@CourseLinks.Topic(Url, course, topic)">@topic.Title</a>
+            @if (all.Count > 1)
+            {
+                <span class="badge text-bg-light border fw-normal">@all.Count</span>
+            }
+            @if (topic.IsHidden)
+            {
+                <span class="badge text-bg-secondary fw-normal"><i class="bi bi-eye-slash" aria-hidden="true"></i> скрита</span>
+            }
+            @if (topic.ShownFrom is { } from)
+            {
+                <partial name="_ShownFromBadge" model="from" />
+            }
+            @if (topic.Groups.Count > 0)
+            {
+                <partial name="_GroupsBadge" model="topic.Groups" />
+            }
+        </h2>
+        @if (newest != null)
+        {
+            <p class="mb-0"><time class="small text-body-secondary" datetime="@newest.CreatedOn.ToString("yyyy-MM-ddTHH:mm:ssZ")">@newest.CreatedOn.ToLocalTime().ToString("dd.MM.yyyy")</time> @(CourseCardModel.Plain(newest.Text, 260) ?? "Отворете обявлението")</p>
+        }
+        else
+        {
+            <p class="mb-0 small text-body-secondary">Няма обявления.</p>
+        }
+        @if (topic.Items.Count > 0)
+        {
+            <partial name="_TopicKinds" model="Model" />
+        }
+    </div>
+</section>

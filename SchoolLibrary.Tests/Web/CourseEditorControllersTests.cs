@@ -4,6 +4,7 @@ using SchoolLibrary.Controllers;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Assignments;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
@@ -49,7 +50,7 @@ public class CourseEditorControllersTests
     {
         var redirect = Assert.IsType<RedirectToActionResult>(result);
         Assert.Equal("Courses", redirect.ControllerName);
-        Assert.Equal("Details", redirect.ActionName);
+        Assert.Equal("Content", redirect.ActionName);
         Assert.Equal(courseId, redirect.RouteValues!["id"]);
         Assert.Equal(fragment, redirect.Fragment);
     }
@@ -101,6 +102,57 @@ public class CourseEditorControllersTests
         var guest = Assert.IsType<ViewResult>(await Courses(null).Details(5, practice: practice.Object));
 
         Assert.Null(guest.ViewData[CoursesController.PracticeProgressKey]);
+    }
+
+    [Fact]
+    public async Task Content_IsForThoseWhoEdit_OthersGoToTheCourse()
+    {
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View(topics: TopicWithPractice()));
+        Assert.Equal(5, Assert.IsType<CourseView>(Assert.IsType<ViewResult>(await Courses().Content(5)).Model).Id);
+
+        // A student, and the teacher of an archived course
+        _courses.Setup(c => c.GetAsync(5, It.IsAny<ResourceViewer>(), null)).ReturnsAsync(View() with { CanEditContent = false });
+        var redirect = Assert.IsType<RedirectToActionResult>(await Courses("s1", Roles.Student).Content(5));
+        Assert.Equal(("Details", (object?)5), (redirect.ActionName, redirect.RouteValues!["id"]));
+
+        Assert.IsType<NotFoundResult>(await Courses().Content(6));
+    }
+
+    [Fact]
+    public void TopicCard_CountsTheKinds_AndShowsTheFirstPictures()
+    {
+        CourseItemView Item(int id, string label, bool available = true) =>
+            new(id, CourseItemKind.Resource, id, "х", "bi-" + label, label, null, IsAvailable: available);
+        var topic = new CourseTopicView(1, 1, "Дроби", null, false,
+            [Item(1, "Недостъпно", false), Item(2, "Видео"), Item(3, "PDF"), Item(4, "Видео"), Item(5, "Урок")]);
+
+        var card = new TopicCardModel(new CourseTopicModel(View(topics: topic), topic, 0));
+
+        Assert.Equal(new[] { 2, 3, 4 }, card.Shown.Select(i => i.Id));
+        Assert.Equal("Видео: 2, PDF: 1, Урок: 1", card.KindsText);
+        Assert.Null(new TopicCardModel(new CourseTopicModel(View(), topic with { Items = [] }, 0)).KindsText);
+    }
+
+    [Fact]
+    public void TopicCard_SaysWhatWaits()
+    {
+        var topic = new CourseTopicView(1, 1, "Дроби", null, false,
+        [
+            new(1, CourseItemKind.Quiz, 3, "У", "i", "Упражнение", null), new(2, CourseItemKind.Quiz, 4, "У", "i", "Упражнение", null),
+            new(3, CourseItemKind.Assignment, 7, "З", "i", "Задание", null), new(4, CourseItemKind.Assignment, 8, "З", "i", "Задание", null),
+            new(5, CourseItemKind.Assignment, 9, "З", "i", "Задание", null)
+        ]);
+        var student = new TopicCardModel(new CourseTopicModel(View(role: CourseViewerRole.Student, topics: topic), topic, 0,
+            new Dictionary<int, PracticeProgress> { [3] = new(true, null, null, 0), [4] = new(false, 80, 80, 1) },
+            Submissions: new Dictionary<int, SubmissionState>
+            {
+                [7] = new(true, null, null, 10), [8] = new(true, SubmissionStatus.Returned, null, 10), [9] = new(false, SubmissionStatus.Submitted, null, 10)
+            }));
+
+        Assert.Equal((2, 1, 0), (student.Started, student.Returned, student.Waiting));
+
+        var teacher = new TopicCardModel(new CourseTopicModel(View(topics: topic), topic, 0, WaitingWork: new Dictionary<int, int> { [7] = 2, [9] = 3 }));
+        Assert.Equal(5, teacher.Waiting);
     }
 
     [Fact]
