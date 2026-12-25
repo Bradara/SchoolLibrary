@@ -46,6 +46,18 @@ else
     </div>
 }
 
+<p class="small text-body-secondary">
+    <i class="bi bi-image" aria-hidden="true"></i>
+    @if (Model.Id == 0)
+    {
+        <text>След записа можете да сложите своя картинка — от „Картинка“ на страницата на ресурса.</text>
+    }
+    else
+    {
+        <a asp-action="Picture" asp-route-id="@Model.Id">Картинка на ресурса</a>
+    }
+</p>
+
 <div class="form-group mb-3">
     <label asp-for="Title" class="control-label"></label>
     <input asp-for="Title" class="form-control" />

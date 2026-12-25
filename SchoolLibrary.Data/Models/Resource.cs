@@ -67,6 +67,20 @@ namespace SchoolLibrary.Data.Models
         // Set only for uploaded resources (Kind == Upload): the file shown and previewed in the platform
         public ResourceFile? File { get; set; }
 
+        /// <summary>The largest picture accepted for a card (the browser makes it smaller before sending).</summary>
+        public const int MaxPictureBytes = 2 * 1024 * 1024;
+
+        /// <summary>
+        /// The key of the picture the teacher chose for the card ("pictures/{guid}.jpg"); it is shown instead of the
+        /// cover of the file or the drawing. Null without one.
+        /// </summary>
+        [MaxLength(ResourceFile.StorageKeyMaxLength)]
+        public string? PictureKey { get; set; }
+
+        /// <summary>The type of the picture, recognized from its bytes; null without a picture.</summary>
+        [MaxLength(ResourceFile.ContentTypeMaxLength)]
+        public string? PictureContentType { get; set; }
+
         /// <summary>
         /// The address for a link (href), or null when it is not an http(s) address. A "javascript:" or
         /// "data:" address that got into the database must never become a clickable link.

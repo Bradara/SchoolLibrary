@@ -25,11 +25,11 @@ public enum ThumbDrawing
 }
 
 /// <summary>
-/// The picture of a course item or a resource card: the real cover of a book or a PDF, or else a drawing for the kind
+/// The picture of a course item or a resource card: the one the teacher chose, the cover of a book or a PDF, or else a drawing for the kind
 /// in the color of the topic or of the subject. The drawing is made by the site itself (an SVG in the page): the visitor's browser
 /// never asks another site for it.
 /// </summary>
-/// <param name="CoverVersion">The version of the cover of resource <paramref name="TargetId"/>, or null for a drawing.</param>
+/// <param name="CoverVersion">The version of the picture or cover of resource <paramref name="TargetId"/>, or null for a drawing.</param>
 public sealed record ItemThumb(ThumbDrawing Drawing, string Color, string Title, int TargetId, string? CoverVersion = null)
 {
     // The subject colors in an order where neighbors differ clearly; without the gray, which is for the announcements
@@ -47,7 +47,7 @@ public sealed record ItemThumb(ThumbDrawing Drawing, string Color, string Title,
     /// </summary>
     public static ItemThumb For(Resource resource, string subjectColor) =>
         new(DrawingOf(ResourceMedia.Detect(resource)), TurnHue(subjectColor, Vary(resource.Title, 9, -45, 45)),
-            resource.Title, resource.Id, ResourceCovers.VersionOf(resource.File));
+            resource.Title, resource.Id, ResourceCovers.VersionOf(resource));
 
     /// <summary>The color "#rrggbb" with its hue turned by some degrees; the lightness and the saturation stay.</summary>
     public static string TurnHue(string color, int degrees)

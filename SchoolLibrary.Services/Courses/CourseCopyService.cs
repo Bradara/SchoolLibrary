@@ -209,6 +209,12 @@ public class CourseCopyService : ICourseCopyService
                 }
             }
 
+            // Another teacher gets the picture only when the license lets the material itself be copied. A picture that
+            // is gone is no loss: the card shows the cover or the drawing.
+            var pictureKey = original.PictureKey == null || (byOther && original.License is not { AllowsCopying: true })
+                ? null
+                : await files.CopyAsync(original.PictureKey, cancellationToken);
+
             copies.Add(original.Id, (original, new Resource
             {
                 Title = original.Title,
@@ -225,7 +231,9 @@ public class CourseCopyService : ICourseCopyService
                 Course = course,
                 Categories = original.Categories.ToList(),
                 GradeLevels = original.GradeLevels.ToList(),
-                File = file
+                File = file,
+                PictureKey = pictureKey,
+                PictureContentType = pictureKey == null ? null : original.PictureContentType
             }));
         }
 

@@ -409,6 +409,9 @@ else
                 <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Смени файла
             </a>
         }
+        <a asp-action="Picture" asp-route-id="@Model.Resource.Id" class="btn btn-outline-secondary">
+            <i class="bi bi-image" aria-hidden="true"></i> Картинка
+        </a>
         <a asp-action="Delete" asp-route-id="@Model.Resource.Id" class="btn btn-outline-danger">Изтрий</a>
         @if (Model.CanChangeAudience)
         {

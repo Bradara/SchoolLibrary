@@ -219,7 +219,7 @@ public class CourseService : ICourseService
             return new CourseItemView(item.Id, CourseItemKind.Resource, resource.Id, resource.Title, media.Icon, media.Label,
                 item.Note, item.IsHidden,
                 NotForStudents: !own && !resource.Audience.HasFlag(ResourceAudience.Students),
-                FromCatalog: !own, Media: media.Type, CoverVersion: ResourceCovers.VersionOf(resource.File));
+                FromCatalog: !own, Media: media.Type, CoverVersion: ResourceCovers.VersionOf(resource));
         }
 
         if (item.Quiz is { } quiz)
@@ -500,10 +500,14 @@ public class CourseService : ICourseService
             return ServiceResult.Failure(ServiceError.Conflict, HasAttemptsMessage);
         }
 
-        // The stored files go after the rows: an uploaded file and its cover, the pictures of the practices' questions
+        // The stored files go after the rows: an uploaded file and its cover, the pictures of the cards, the pictures of the practices' questions
         var files = await _context.ResourceFiles
             .Where(f => f.Resource.CourseId == courseId)
             .Select(f => new { f.StorageKey, f.CoverKey })
+            .ToListAsync();
+        var pictureKeys = await _context.Resources
+            .Where(r => r.CourseId == courseId && r.PictureKey != null)
+            .Select(r => r.PictureKey!)
             .ToListAsync();
         var imageKeys = await QuestionImageFiles.RemoveRowsAsync(_context,
             _context.QuestionImages.Where(i => i.Question.Quiz != null && i.Question.Quiz.CourseId == courseId));
@@ -543,6 +547,11 @@ public class CourseService : ICourseService
                 {
                     await _storage.DeleteAsync(file.CoverKey);
                 }
+            }
+
+            foreach (var key in pictureKeys)
+            {
+                await _storage.DeleteAsync(key);
             }
 
             await QuestionImageFiles.DeleteUnusedAsync(_context, _storage, imageKeys);

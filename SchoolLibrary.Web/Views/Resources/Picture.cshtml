@@ -1,0 +1,52 @@
+@* The picture on the card of a resource: chosen as a file, pasted (Ctrl+V) or dropped; sl-resource-picture.js shows it
+   and makes it smaller before it is sent *@
+@model SchoolLibrary.ViewModels.ResourcePictureViewModel
+@{
+    var resource = Model.Resource!;
+    ViewData["Title"] = "Картинка на ресурса";
+}
+
+<h1>Картинка на ресурса</h1>
+<p class="lead text-break">@resource.Title</p>
+
+<div class="row g-4">
+    <div class="col-md-5 col-lg-4">
+        <div class="res-card has-art" data-picture-preview>
+            <div class="art"><partial name="_ItemThumb" model="Model.Thumb" /></div>
+            <div class="body small text-body-secondary" data-picture-caption>
+                @(resource.PictureKey != null ? "Сега: ваша картинка." : Model.Thumb!.CoverVersion != null ? "Сега: корицата на файла." : "Сега: рисунка според вида.")
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7 col-lg-6">
+        <form asp-action="Picture" asp-route-id="@resource.Id" method="post" enctype="multipart/form-data" data-picture-form>
+            <div asp-validation-summary="All" class="text-danger"></div>
+            <label asp-for="File" class="form-label"></label>
+            <input asp-for="File" type="file" class="form-control" accept="image/png,image/jpeg,image/webp" required />
+            <div class="form-text">
+                PNG, JPEG или WebP, до 2 МБ. Най-добре стои широка картинка (16:9).
+                <span data-picture-js hidden>Можете и да поставите копирана картинка с Ctrl+V или да я пуснете върху страницата. Голямата картинка се смалява сама.</span>
+            </div>
+            <div class="text-danger mt-2" data-picture-error role="alert" hidden></div>
+            <p class="small text-body-secondary mt-3 mb-0">
+                Използвайте своя картинка или такава, която имате право да публикувате.
+                Виждат я всички, които виждат ресурса.
+            </p>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <button type="submit" class="btn btn-primary">Запази картинката</button>
+                <a asp-action="Details" asp-route-id="@resource.Id" class="btn btn-secondary">Отказ</a>
+            </div>
+        </form>
+        @if (resource.PictureKey != null)
+        {
+            <form asp-action="RemovePicture" asp-route-id="@resource.Id" method="post" class="mt-4 pt-3 border-top">
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash" aria-hidden="true"></i> Махни моята картинка</button>
+                <div class="form-text">Картата пак ще показва @(resource.File?.CoverKey != null ? "корицата на файла" : "рисунка според вида").</div>
+            </form>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/sl-resource-picture.js" asp-append-version="true"></script>
+}

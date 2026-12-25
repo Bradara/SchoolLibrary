@@ -2304,7 +2304,7 @@ a.lesson-step:focus-visible {
     color: var(--bs-secondary-color);
 }
 
-/* The whole cover in the middle, over its blurred copy */
+/* The whole cover or picture in the middle, over its blurred copy; a picture of 16:9 fills the card */
 .item-thumb .cover,
 .item-thumb .cover-bg {
     position: absolute;
@@ -2314,7 +2314,6 @@ a.lesson-step:focus-visible {
 }
 
 .item-thumb .cover {
-    padding: 4% 0;
     object-fit: contain;
 }
 

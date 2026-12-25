@@ -242,6 +242,19 @@ namespace SchoolLibrary.Data
                         "\"CoverContentType\" IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')");
                 });
 
+            // The picture a teacher chose for a card: the same rules as for a cover
+            builder.Entity<Resource>()
+                .HasIndex(r => r.PictureKey)
+                .IsUnique();
+
+            builder.Entity<Resource>()
+                .ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_Resources_Picture", "(\"PictureKey\" IS NULL) = (\"PictureContentType\" IS NULL)");
+                    t.HasCheckConstraint("CK_Resources_PictureContentType",
+                        "\"PictureContentType\" IN ('image/png', 'image/jpeg', 'image/webp')");
+                });
+
             // ---------- Quizzes ----------
 
             // Deleting a teacher keeps their quizzes (OwnerId becomes NULL, like resources)

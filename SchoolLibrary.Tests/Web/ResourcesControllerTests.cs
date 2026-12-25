@@ -116,54 +116,99 @@ public class ResourcesControllerTests
         Assert.IsType<NotFoundResult>(await Controller().Download(5));
     }
 
-    private static ResourceFile BookWithCover() => new()
-    {
-        ResourceId = 5,
-        StorageKey = "resources/b.epub",
-        ContentType = "application/epub+zip",
-        FileName = "книга.epub",
-        CoverKey = "covers/c.jpg",
-        CoverContentType = "image/jpeg"
-    };
+    private readonly Mock<IResourcePictureService> _pictures = new();
 
     [Fact]
     public async Task Cover_ReturnsThePicture_AsAPrivateCachedImage()
     {
-        _resources.Setup(r => r.GetFileAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync(BookWithCover());
-        _storage.Setup(s => s.OpenReadAsync("covers/c.jpg", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MemoryStream(new byte[] { 0xFF, 0xD8, 0xFF }));
+        _pictures.Setup(p => p.OpenAsync(5, It.IsAny<ResourceViewer>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoredResourcePicture(new MemoryStream(new byte[] { 0xFF, 0xD8, 0xFF }), "image/jpeg"));
         var controller = Controller();
 
-        var result = await controller.Cover(5);
+        var result = await controller.Cover(5, _pictures.Object);
 
         Assert.Equal("image/jpeg", Assert.IsType<FileStreamResult>(result).ContentType);
         Assert.StartsWith("private", controller.Response.Headers.CacheControl.ToString());
     }
 
     [Fact]
-    public async Task Cover_OfAFileWithoutCover_IsNotFound()
-    {
-        _resources.Setup(r => r.GetFileAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync(PdfFile());
+    public async Task Cover_WithoutAPictureTheViewerMaySee_IsNotFound() =>
+        Assert.IsType<NotFoundResult>(await Controller().Cover(5, _pictures.Object));
 
-        Assert.IsType<NotFoundResult>(await Controller().Cover(5));
+    [Fact]
+    public async Task Picture_ShowsWhatTheCardShowsNow()
+    {
+        var resource = UploadedResource();
+        resource.PictureKey = "pictures/0a1b.jpg";
+        _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(resource));
+
+        var view = Assert.IsType<ViewResult>(await Controller().Picture(5));
+
+        Assert.Equal("0a1b", Assert.IsType<ResourcePictureViewModel>(view.Model).Thumb!.CoverVersion);
     }
 
     [Fact]
-    public async Task Cover_OfAHiddenOrMissingResource_IsNotFound()
+    public async Task Picture_OfAnotherTeachersResource_IsForbidden()
     {
-        // The service hides the file of a resource the viewer may not see
-        _resources.Setup(r => r.GetFileAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync((ResourceFile?)null);
+        _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Forbidden, "x"));
+        _pictures.Setup(p => p.SetAsync(5, It.IsAny<UploadedFile?>(), "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Forbidden, "x"));
+        _pictures.Setup(p => p.RemoveAsync(5, "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Forbidden, "x"));
 
-        Assert.IsType<NotFoundResult>(await Controller().Cover(5));
+        Assert.IsType<ForbidResult>(await Controller().Picture(5));
+        Assert.IsType<ForbidResult>(await Controller().Picture(5, new ResourcePictureViewModel(), _pictures.Object));
+        Assert.IsType<ForbidResult>(await Controller().RemovePicture(5, _pictures.Object));
     }
 
     [Fact]
-    public async Task Cover_WhenTheBytesAreMissing_IsNotFound()
+    public async Task Picture_Post_SavesAndGoesToTheResource()
     {
-        _resources.Setup(r => r.GetFileAsync(5, It.IsAny<ResourceViewer>())).ReturnsAsync(BookWithCover());
-        _storage.Setup(s => s.OpenReadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((Stream?)null);
+        _pictures.Setup(p => p.SetAsync(5, It.Is<UploadedFile?>(f => f!.Length == 3), "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));
+        var controller = Controller();
 
-        Assert.IsType<NotFoundResult>(await Controller().Cover(5));
+        var result = Assert.IsType<RedirectToActionResult>(await controller.Picture(5,
+            new ResourcePictureViewModel { File = FormFile("a.jpg", new byte[] { 0xFF, 0xD8, 0xFF }) }, _pictures.Object));
+
+        Assert.Equal(nameof(ResourcesController.Details), result.ActionName);
+        Assert.Contains("запазена", controller.TempDataText("SuccessMessage"));
+    }
+
+    [Fact]
+    public async Task Picture_PostRefused_ShowsTheReasonOnTheForm()
+    {
+        _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));
+        _pictures.Setup(p => p.SetAsync(5, null, "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Invalid, "Изберете картинка."));
+        var controller = Controller();
+
+        var view = Assert.IsType<ViewResult>(await controller.Picture(5, new ResourcePictureViewModel(), _pictures.Object));
+
+        Assert.Equal("Picture", view.ViewName);
+        Assert.Contains(controller.ModelState[string.Empty]!.Errors, e => e.ErrorMessage == "Изберете картинка.");
+    }
+
+    [Fact]
+    public async Task RemovePicture_GoesBackToTheResource()
+    {
+        _pictures.Setup(p => p.RemoveAsync(5, "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));
+
+        Assert.Equal(nameof(ResourcesController.Details),
+            Assert.IsType<RedirectToActionResult>(await Controller().RemovePicture(5, _pictures.Object)).ActionName);
+    }
+
+    [Fact]
+    public async Task DeleteConfirmed_AlsoRemovesTheChosenPicture()
+    {
+        var resource = UploadedResource();
+        resource.PictureKey = "pictures/a.jpg";
+        _resources.Setup(r => r.DeleteAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(resource));
+
+        await Controller().DeleteConfirmed(5);
+
+        _storage.Verify(s => s.DeleteAsync("pictures/a.jpg", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static ServiceResult<Resource> Saved(int id = 5) =>

@@ -359,26 +359,82 @@ namespace SchoolLibrary.Controllers
                 : File(stream, file.ContentType, enableRangeProcessing: true);
         }
 
-        // GET: Resources/Cover/5?v=… — the cover picture of an uploaded book, with the same visibility as the file.
-        // The address changes with the cover (v), so the browser may keep it for a long time.
+        // GET: Resources/Cover/5?v=… — the picture of a resource: the one its teacher chose or the cover of the file,
+        // with the same visibility as the resource. The address changes with the picture (v), so the browser may keep
+        // it for a long time.
         [AllowAnonymous]
-        public async Task<IActionResult> Cover(int id)
+        public async Task<IActionResult> Cover(int id, [FromServices] IResourcePictureService pictures,
+            CancellationToken cancellationToken = default)
         {
-            var file = await _resources.GetFileAsync(id, Viewer);
-            if (file?.CoverKey == null || file.CoverContentType == null)
+            var picture = await pictures.OpenAsync(id, Viewer, cancellationToken);
+            if (picture == null)
             {
                 return NotFound();
             }
 
-            var stream = await _storage.OpenReadAsync(file.CoverKey);
-            if (stream == null)
-            {
-                return NotFound();
-            }
-
-            // Private: a cover of a resource hidden from some roles must not be kept by shared caches
+            // Private: a picture of a resource hidden from some roles must not be kept by shared caches
             Response.Headers.CacheControl = "private, max-age=604800";
-            return File(stream, file.CoverContentType);
+            return File(picture.Content, picture.ContentType);
+        }
+
+        // GET: Resources/Picture/5 — where the teacher chooses the picture on the card
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        public async Task<IActionResult> Picture(int id) => await PicturePageAsync(id, new ResourcePictureViewModel());
+
+        // POST: Resources/Picture/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        [RequestSizeLimit(Data.Models.Resource.MaxPictureBytes + 64 * 1024)]
+        public async Task<IActionResult> Picture(int id, ResourcePictureViewModel vm,
+            [FromServices] IResourcePictureService pictures, CancellationToken cancellationToken = default)
+        {
+            await using var stream = vm.File?.OpenReadStream();
+            var file = vm.File == null ? null : new UploadedFile(vm.File.FileName, vm.File.ContentType, vm.File.Length, stream!);
+            var result = await pictures.SetAsync(id, file, CurrentUserId, IsAdministrator, cancellationToken);
+            if (result.Succeeded)
+            {
+                TempData["SuccessMessage"] = "Картинката е запазена.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (result.Error != ServiceError.Invalid)
+            {
+                return ToActionResult(result);
+            }
+
+            ModelState.AddModelError(string.Empty, result.Message!);
+            return await PicturePageAsync(id, vm);
+        }
+
+        // POST: Resources/RemovePicture/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        public async Task<IActionResult> RemovePicture(int id, [FromServices] IResourcePictureService pictures,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await pictures.RemoveAsync(id, CurrentUserId, IsAdministrator, cancellationToken);
+            if (!result.Succeeded)
+            {
+                return ToActionResult(result);
+            }
+
+            TempData["SuccessMessage"] = "Картинката е махната.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        private async Task<IActionResult> PicturePageAsync(int id, ResourcePictureViewModel vm)
+        {
+            var result = await _resources.GetForEditAsync(id, CurrentUserId, IsAdministrator);
+            if (!result.Succeeded)
+            {
+                return ToActionResult(result);
+            }
+
+            vm.Resource = result.Value!;
+            vm.Thumb = new ResourceCardModel(vm.Resource, null, string.Empty).Thumb;
+            return View(nameof(Picture), vm);
         }
 
         // GET: Resources/Create
@@ -859,7 +915,12 @@ namespace SchoolLibrary.Controllers
                 }
             }
 
-            TempData["SuccessMessage"] = $"Ресурсът {result.Value!.Title} е изтрит успешно.";
+            if (result.Value!.PictureKey is { } pictureKey)
+            {
+                await _storage.DeleteAsync(pictureKey);
+            }
+
+            TempData["SuccessMessage"] = $"Ресурсът {result.Value.Title} е изтрит успешно.";
             return RedirectToAction(nameof(Index));
         }
 

@@ -168,6 +168,11 @@ html[data-theme="dracula"] {
   --bs-btn-disabled-border-color: var(--sl-danger);
 }
 
+/* Bootstrap's red is too pale for text in the darker themes */
+.text-danger {
+  color: var(--sl-danger) !important;
+}
+
 .btn-outline-success {
   --bs-btn-color: var(--sl-success);
   --bs-btn-border-color: var(--sl-success);

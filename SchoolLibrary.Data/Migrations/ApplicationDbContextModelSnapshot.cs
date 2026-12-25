@@ -2122,6 +2122,14 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<string>("OwnerId")
                         .HasColumnType("text");
 
+                    b.Property<string>("PictureContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PictureKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Source")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -2146,12 +2154,19 @@ namespace SchoolLibrary.Data.Migrations
 
                     b.HasIndex("OwnerId");
 
+                    b.HasIndex("PictureKey")
+                        .IsUnique();
+
                     b.HasIndex("CourseId", "NormalizedUrl")
                         .IsUnique();
 
                     b.ToTable("Resources", t =>
                         {
                             t.HasCheckConstraint("CK_Resources_Audience", "\"Audience\" BETWEEN 0 AND 15");
+
+                            t.HasCheckConstraint("CK_Resources_Picture", "(\"PictureKey\" IS NULL) = (\"PictureContentType\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Resources_PictureContentType", "\"PictureContentType\" IN ('image/png', 'image/jpeg', 'image/webp')");
                         });
                 });
 

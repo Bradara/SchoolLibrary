@@ -59,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IResourceUploadService, ResourceUploadService>();
         services.AddScoped<IDocumentImageService, DocumentImageService>();
         services.AddScoped<IResourceCoverService, ResourceCoverService>();
+        services.AddScoped<IResourcePictureService, ResourcePictureService>();
         services.AddScoped<IStatisticsService, StatisticsService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IAccountFilesService, AccountFilesService>();

@@ -216,6 +216,23 @@ public class CourseCopyServiceTests
     }
 
     [Fact]
+    public async Task ChosenPictures_GetKeysOfTheirOwn_AndGoWithTheirCourse()
+    {
+        var own = AddResource("own");
+        (own.PictureKey, own.PictureContentType) = ("pictures/own.jpg", "image/jpeg");
+        _storage.Files["pictures/own.jpg"] = new byte[] { 5 };
+        AddItem(own);
+
+        var (_, copy) = await CopyAsync();
+
+        var copied = copy.Topics.Last().Items.Single().Resource!;
+        Assert.Matches("^pictures/[0-9a-f]{32}\\.jpg$", copied.PictureKey);
+        Assert.Equal("image/jpeg", copied.PictureContentType);
+        await new CourseService(_context, _storage).DeleteAsync(_course.Id, TestViewers.Teacher(Owner));
+        Assert.Equal(new[] { copied.PictureKey! }, _storage.Files.Keys);
+    }
+
+    [Fact]
     public async Task ACoverThatIsGone_DoesNotStopTheFile()
     {
         AddItem(AddUpload("book", cover: true));
@@ -736,6 +753,30 @@ public class CourseCopyServiceTests
 
         // The course's own teachers are not stopped by it
         Assert.Empty((await CopyAsync(CoTeacher)).Result.NotAllowed);
+    }
+
+    [Fact]
+    public async Task AChosenPicture_GoesToAnotherTeacher_OnlyIfItsLicenseAllowsIt_AndALostOneStopsNothing()
+    {
+        AllowCopying();
+        var (free, strict, lost) = (AddResource("free"), AddResource("strict"), AddResource("lost"));
+        foreach (var resource in new[] { free, strict, lost })
+        {
+            (resource.PictureKey, resource.PictureContentType) = ($"pictures/{resource.Title}.png", "image/png");
+            resource.License = _license;
+            AddItem(resource);
+        }
+        strict.License = new License { Name = "С разрешение" };
+        _storage.Files["pictures/free.png"] = new byte[] { 1 };
+        _storage.Files["pictures/strict.png"] = new byte[] { 2 };
+        await _context.SaveChangesAsync();
+
+        var (_, copy) = await CopyAsync(Stranger);
+
+        var copied = copy.Topics.Last().Items.Select(i => i.Resource!).ToList();
+        Assert.Equal(new[] { true, false, false }, copied.Select(r => r.PictureKey != null));
+        Assert.Equal(new[] { true, false, false }, copied.Select(r => r.PictureContentType != null));
+        Assert.Equal(3, _storage.Files.Count);
     }
 
     [Fact]
