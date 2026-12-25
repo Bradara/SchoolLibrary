@@ -1,0 +1,50 @@
+@model IReadOnlyList<SchoolLibrary.Services.Resources.DocumentWithoutCover>
+
+@{
+    ViewData["Title"] = "Миниатюри на документите";
+}
+
+<h1 class="mb-3">Миниатюри на документите</h1>
+
+<p class="text-muted">
+    Миниатюрата показва първата страница на PDF файла или началото на Markdown документа. Този браузър я рисува и я изпраща на
+    сървъра, който я пази за картите в каталога и в курсовете. Оставете страницата отворена, докато свърши.
+</p>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-success">Всички PDF файлове и документи вече имат миниатюри.</div>
+    <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="btn btn-secondary">Към таблото</a>
+}
+else
+{
+    <div id="sl-document-covers" data-pdfjs-base="@Url.Content("~/lib/pdfjs/")"
+         data-preview-url="@Url.Action("PreviewMarkdown", "Resources", new { area = "" })"
+         data-save-url="@Url.Action("SetDrawnCover", "BookCovers", new { area = "Admin", id = 0 })">
+        <form id="sl-document-covers-token" class="d-none">@Html.AntiForgeryToken()</form>
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+            <button type="button" class="btn btn-primary" id="sl-document-covers-start" disabled>
+                <i class="bi bi-image" aria-hidden="true"></i> Направи миниатюрите (@Model.Count)
+            </button>
+            <span class="text-muted" id="sl-document-covers-status" aria-live="polite"></span>
+            <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary ms-auto">Към таблото</a>
+        </div>
+        <ul class="list-group">
+            @foreach (var document in Model)
+            {
+                <li class="list-group-item d-flex align-items-center gap-3" data-document-cover-item
+                    data-id="@document.ResourceId" data-markdown="@(document.IsMarkdown ? "true" : null)"
+                    data-url="@Url.Action("Download", "Resources", new { area = "", id = document.ResourceId })">
+                    <img alt="" class="border rounded d-none" style="height: 3.5rem; width: auto;" />
+                    <a asp-area="" asp-controller="Resources" asp-action="Details" asp-route-id="@document.ResourceId"
+                       class="me-auto">@document.Title</a>
+                    <span class="small text-muted" data-document-cover-result>Чака</span>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@section Scripts {
+    <script type="module" src="~/js/sl-document-covers-admin.js" asp-append-version="true"></script>
+}

@@ -18,7 +18,7 @@ namespace SchoolLibrary.Areas.Admin.Controllers
         {
             // The books uploaded before covers were kept; the dashboard offers to take their covers out
             ViewData["BooksWithoutCover"] = await covers.CountBooksWithoutCoverAsync();
-            ViewData["PdfsWithoutCover"] = await covers.CountPdfsWithoutCoverAsync();
+            ViewData["DocumentsWithoutCover"] = await covers.CountDocumentsWithoutCoverAsync();
             // Links added before pictures were looked up by themselves
             ViewData["MissingPictures"] = await pictures.CountMissingAsync();
             return View(await _statistics.GetDashboardAsync());

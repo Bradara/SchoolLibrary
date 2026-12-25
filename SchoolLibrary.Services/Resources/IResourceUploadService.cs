@@ -9,11 +9,11 @@ public interface IResourceUploadService
     /// <summary>
     /// Validates the file (type, size, content) and the form fields, stores the file through the file
     /// storage and creates an uploaded resource with its <see cref="ResourceFile"/>. An EPUB keeps the cover from
-    /// inside the book; a PDF keeps <paramref name="pdfCover"/>, the first page drawn by the browser, when it is an
-    /// accepted picture (otherwise the PDF is uploaded without a cover).
+    /// inside the book; a PDF or a Markdown document keeps <paramref name="drawnCover"/>, its first page or beginning
+    /// drawn by the browser, when it is an accepted picture (otherwise the file has no cover).
     /// </summary>
     Task<ServiceResult<Resource>> UploadAsync(
-        ResourceInput input, UploadedFile file, string? ownerId, UploadedFile? pdfCover = null,
+        ResourceInput input, UploadedFile file, string? ownerId, UploadedFile? drawnCover = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -22,7 +22,8 @@ public interface IResourceUploadService
     /// through the same checks as an upload (fields, the same file nowhere else in the library).
     /// </summary>
     Task<ServiceResult<Resource>> CreateDocumentAsync(
-        ResourceInput input, string? markdown, string? ownerId, CancellationToken cancellationToken = default);
+        ResourceInput input, string? markdown, string? ownerId, UploadedFile? drawnCover = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The text of an uploaded Markdown document, for the editor. Only someone who may edit the resource gets it
@@ -34,10 +35,11 @@ public interface IResourceUploadService
     /// <summary>
     /// Saves the edited text of a Markdown document as a new version of its file (through
     /// <see cref="ReplaceFileAsync"/>, keeping the file name). The same rules as a new document; an unchanged
-    /// text is a success that changes nothing.
+    /// text is a success that changes nothing, except that a document without a cover gets the drawn one.
     /// </summary>
     Task<ServiceResult<Resource>> UpdateDocumentAsync(
-        int resourceId, string? markdown, string userId, bool isAdministrator, CancellationToken cancellationToken = default);
+        int resourceId, string? markdown, string userId, bool isAdministrator, UploadedFile? drawnCover = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Puts a new version of the file in place of the old one: the same checks as an upload (type, size, the same
@@ -46,7 +48,7 @@ public interface IResourceUploadService
     /// (title, subjects, …), its comments, favorites and reading positions stay.
     /// </summary>
     Task<ServiceResult<Resource>> ReplaceFileAsync(
-        int resourceId, UploadedFile file, string userId, bool isAdministrator, UploadedFile? pdfCover = null,
+        int resourceId, UploadedFile file, string userId, bool isAdministrator, UploadedFile? drawnCover = null,
         CancellationToken cancellationToken = default);
 }
 

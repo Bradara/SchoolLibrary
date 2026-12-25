@@ -12,8 +12,8 @@ public class ResourceUploadViewModel
     public IFormFile? File { get; set; }
 
     /// <summary>
-    /// The first page of a PDF, drawn by the browser (pdf.js) and sent with the form; the server checks it and
-    /// keeps it as the cover. Empty for other files or without JavaScript.
+    /// The first page of a PDF or the beginning of a Markdown document, drawn by the browser and sent with the form;
+    /// the server checks it and keeps it as the cover. Empty for other files or without JavaScript.
     /// </summary>
     public IFormFile? Cover { get; set; }
 

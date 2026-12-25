@@ -1,12 +1,14 @@
-// Administration → "Обложки на PDF файловете": draws the first page of every PDF without a cover in this browser
-// (sl-pdf-cover.js, pdf.js) and sends each picture to the server, one document at a time. The server checks the
-// picture again (type from the bytes, size) and refuses a PDF that already has a cover.
+// Administration → "Миниатюри на документите": draws the first page of every PDF (sl-pdf-cover.js) and the beginning
+// of every Markdown document (sl-document-cover.js) without a cover in this browser and sends each picture to the
+// server, one at a time. The server checks the picture again (type from the bytes, size) and refuses a document that
+// already has a cover.
 import { readPdf } from "./sl-pdf-cover.js";
+import { drawMarkdown } from "./sl-document-cover.js";
 
-const area = document.getElementById("sl-pdf-covers");
+const area = document.getElementById("sl-document-covers");
 
 function token() {
-    const input = document.querySelector('#sl-pdf-covers-token input[name="__RequestVerificationToken"]');
+    const input = document.querySelector('#sl-document-covers-token input[name="__RequestVerificationToken"]');
     return input ? input.value : "";
 }
 
@@ -15,18 +17,29 @@ function saveUrl(id) {
     return area.dataset.saveUrl.replace(/\/0(?=$|\?)/, "/" + encodeURIComponent(id));
 }
 
+async function draw(item, base) {
+    if (item.dataset.markdown !== "true") {
+        return (await readPdf(item.dataset.url, base)).cover;
+    }
+    const response = await fetch(item.dataset.url, { credentials: "same-origin" });
+    if (!response.ok) {
+        throw new Error("Файлът липсва.");
+    }
+    return drawMarkdown(await response.text(), area.dataset.previewUrl, token());
+}
+
 async function makeCover(item, base) {
-    const result = item.querySelector("[data-pdf-cover-result]");
+    const result = item.querySelector("[data-document-cover-result]");
     result.className = "small text-muted";
     result.textContent = "Рисува се…";
     try {
-        const pdf = await readPdf(item.dataset.url, base);
-        if (!pdf.cover) {
-            throw new Error("Първата страница не можа да се нарисува.");
+        const cover = await draw(item, base);
+        if (!cover) {
+            throw new Error("Миниатюрата не можа да се нарисува.");
         }
 
         const body = new FormData();
-        body.append("picture", pdf.cover, "cover.jpg");
+        body.append("picture", cover, "cover.jpg");
         body.append("__RequestVerificationToken", token());
         const response = await fetch(saveUrl(item.dataset.id), { method: "POST", body, credentials: "same-origin" });
         const answer = await response.json().catch(() => ({}));
@@ -35,7 +48,7 @@ async function makeCover(item, base) {
         }
 
         const img = item.querySelector("img");
-        img.src = URL.createObjectURL(pdf.cover);
+        img.src = URL.createObjectURL(cover);
         img.classList.remove("d-none");
         result.className = "small text-success";
         result.textContent = "Готово";
@@ -50,9 +63,9 @@ async function makeCover(item, base) {
 }
 
 if (area) {
-    const start = document.getElementById("sl-pdf-covers-start");
-    const status = document.getElementById("sl-pdf-covers-status");
-    const items = [...area.querySelectorAll("[data-pdf-cover-item]")];
+    const start = document.getElementById("sl-document-covers-start");
+    const status = document.getElementById("sl-document-covers-status");
+    const items = [...area.querySelectorAll("[data-document-cover-item]")];
     start.disabled = false;
 
     start.addEventListener("click", async () => {

@@ -350,13 +350,13 @@ public class ResourceUploadServiceTests
         "GIF89a\u0001\0"u8.ToArray(),
         "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"u8.ToArray(),
         "<html><script>alert(1)</script>"u8.ToArray(),
-        JpegPicture.Concat(new byte[ResourceCovers.MaxPdfCoverBytes]).ToArray()
+        JpegPicture.Concat(new byte[ResourceCovers.MaxDrawnCoverBytes]).ToArray()
     };
 
     [Fact]
     public async Task UploadAsync_PictureLargerThanItSays_IsNotKept()
     {
-        var large = JpegPicture.Concat(new byte[ResourceCovers.MaxPdfCoverBytes]).ToArray();
+        var large = JpegPicture.Concat(new byte[ResourceCovers.MaxDrawnCoverBytes]).ToArray();
 
         var result = await UploadWithPictureAsync("lesson.pdf", Pdf(), large, declared: 100);
 
@@ -367,7 +367,7 @@ public class ResourceUploadServiceTests
     [Fact]
     public async Task UploadAsync_PictureOfMaxSize_IsKept()
     {
-        var picture = JpegPicture.Concat(new byte[ResourceCovers.MaxPdfCoverBytes - JpegPicture.Length]).ToArray();
+        var picture = JpegPicture.Concat(new byte[ResourceCovers.MaxDrawnCoverBytes - JpegPicture.Length]).ToArray();
 
         await UploadWithPictureAsync("lesson.pdf", Pdf(), picture);
 
@@ -384,11 +384,11 @@ public class ResourceUploadServiceTests
     }
 
     [Fact]
-    public async Task UploadAsync_PictureForMarkdown_IsIgnored()
+    public async Task UploadAsync_PictureForMarkdown_IsItsCover()
     {
         await UploadWithPictureAsync("notes.md", Markdown(), JpegPicture);
 
-        Assert.Null(_context.ResourceFiles.Single().CoverKey);
+        Assert.Equal(JpegPicture, _storage.Files[_context.ResourceFiles.Single().CoverKey!]);
     }
 
     [Fact]
@@ -695,6 +695,43 @@ public class ResourceUploadServiceTests
     }
 
     // ---------- editing a document's text ----------
+
+    [Fact]
+    public async Task Document_KeepsTheDrawnPicture_AndANewTextBringsANewOne()
+    {
+        var document = (await _service.CreateDocumentAsync(Input(), "# Урок", "teacher-1", File("cover.jpg", JpegPicture))).Value!;
+        var first = document.File!.CoverKey!;
+        Assert.Equal(JpegPicture, _storage.Files[first]);
+
+        await _service.UpdateDocumentAsync(document.Id, "# Нов урок", "teacher-1", false, File("cover.jpg", PngPicture));
+
+        Assert.Equal(PngPicture, _storage.Files[document.File.CoverKey!]);
+        Assert.Equal("image/png", document.File.CoverContentType);
+        Assert.DoesNotContain(first, _storage.Files.Keys);
+
+        // Without a picture the old one goes too: it does not show the new text
+        await _service.UpdateDocumentAsync(document.Id, "# Трети", "teacher-1", false);
+        Assert.Null(document.File.CoverKey);
+        Assert.Single(_storage.Files);
+    }
+
+    [Fact]
+    public async Task UpdateDocumentAsync_SameText_OnlyAddsAMissingPicture()
+    {
+        var document = await DocumentAsync("# Урок");
+        var key = document.File!.StorageKey;
+
+        await _service.UpdateDocumentAsync(document.Id, "# Урок", "teacher-1", false, File("cover.jpg", "GIF89a"u8.ToArray()));
+        Assert.Null(document.File.CoverKey);
+
+        await _service.UpdateDocumentAsync(document.Id, "# Урок", "teacher-1", false, File("cover.jpg", JpegPicture));
+        var cover = document.File.CoverKey!;
+        await _service.UpdateDocumentAsync(document.Id, "# Урок", "teacher-1", false, File("cover.jpg", PngPicture));
+
+        Assert.Equal((key, cover), (document.File.StorageKey, document.File.CoverKey));
+        Assert.Equal(JpegPicture, _storage.Files[cover]);
+        Assert.Equal(2, _storage.Files.Count);
+    }
 
     private async Task<Resource> DocumentAsync(string text = "# Урок\n\nТекст", string title = "Урок")
     {

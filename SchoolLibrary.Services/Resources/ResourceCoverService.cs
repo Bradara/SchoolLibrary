@@ -58,21 +58,21 @@ public class ResourceCoverService : IResourceCoverService
         return new CoverExtractionResult(books.Count, added, withoutCover, fileMissing);
     }
 
-    public Task<int> CountPdfsWithoutCoverAsync(CancellationToken cancellationToken = default) =>
-        PdfsWithoutCover().CountAsync(cancellationToken);
+    public Task<int> CountDocumentsWithoutCoverAsync(CancellationToken cancellationToken = default) =>
+        DocumentsWithoutCover().CountAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<PdfWithoutCover>> GetPdfsWithoutCoverAsync(CancellationToken cancellationToken = default) =>
-        await PdfsWithoutCover()
+    public async Task<IReadOnlyList<DocumentWithoutCover>> GetDocumentsWithoutCoverAsync(CancellationToken cancellationToken = default) =>
+        await DocumentsWithoutCover()
             .OrderBy(f => f.Id)
-            .Select(f => new PdfWithoutCover(f.ResourceId, f.Resource.Title))
+            .Select(f => new DocumentWithoutCover(
+                f.ResourceId, f.Resource.Title, f.ContentType != PdfLocation.PdfContentType))
             .ToListAsync(cancellationToken);
 
-    public async Task<ServiceResult> SetPdfCoverAsync(
+    public async Task<ServiceResult> SetDrawnCoverAsync(
         int resourceId, byte[]? picture, CancellationToken cancellationToken = default)
     {
-        var file = await _context.ResourceFiles.FirstOrDefaultAsync(
-            f => f.ResourceId == resourceId && f.ContentType == PdfLocation.PdfContentType, cancellationToken);
-        if (file == null)
+        var file = await _context.ResourceFiles.FirstOrDefaultAsync(f => f.ResourceId == resourceId, cancellationToken);
+        if (file == null || !ResourceCovers.IsDrawn(file))
         {
             return ServiceResult.Failure(ServiceError.NotFound, "Документът не е намерен.");
         }
@@ -82,11 +82,11 @@ public class ResourceCoverService : IResourceCoverService
             return ServiceResult.Failure(ServiceError.Conflict, "Документът вече има обложка.");
         }
 
-        var key = await ResourceCovers.AttachPdfCoverAsync(file, picture, _storage, cancellationToken);
+        var key = await ResourceCovers.AttachDrawnCoverAsync(file, picture, _storage, cancellationToken);
         if (key == null)
         {
             return ServiceResult.Failure(ServiceError.Invalid,
-                $"Обложката трябва да е PNG, JPEG или WebP до {ResourceCovers.MaxPdfCoverBytes / 1024} KB.");
+                $"Обложката трябва да е PNG, JPEG или WebP до {ResourceCovers.MaxDrawnCoverBytes / 1024} KB.");
         }
 
         try
@@ -102,9 +102,9 @@ public class ResourceCoverService : IResourceCoverService
         return ServiceResult.Success();
     }
 
-    private IQueryable<ResourceFile> PdfsWithoutCover() =>
+    private IQueryable<ResourceFile> DocumentsWithoutCover() =>
         _context.ResourceFiles.Where(f =>
-            f.ContentType == PdfLocation.PdfContentType && f.CoverKey == null);
+            (f.ContentType == PdfLocation.PdfContentType || f.ContentType.StartsWith("text/markdown")) && f.CoverKey == null);
 
     private IQueryable<ResourceFile> BooksWithoutCover() =>
         _context.ResourceFiles.Where(f => f.ContentType == EpubLocation.EpubContentType && f.CoverKey == null);

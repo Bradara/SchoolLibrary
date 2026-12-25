@@ -1232,7 +1232,7 @@ public class ResourcesControllerTests
     [Fact]
     public async Task Write_Post_SavesTheDocumentAndOpensIt()
     {
-        _uploads.Setup(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), "# Дроби\n\n$\\frac{1}{2}$", "u1", It.IsAny<CancellationToken>()))
+        _uploads.Setup(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), "# Дроби\n\n$\\frac{1}{2}$", "u1", It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 42, Title = "Дроби" }));
         var controller = Controller(roles: Roles.Teacher);
 
@@ -1244,7 +1244,7 @@ public class ResourcesControllerTests
         Assert.Equal("Документът Дроби е запазен.", controller.TempData["SuccessMessage"]);
         _uploads.Verify(u => u.CreateDocumentAsync(
             It.Is<ResourceInput>(i => i.Title == "Дроби" && i.Kind == ResourceKind.Upload && i.LicenseId == 1),
-            It.IsAny<string>(), "u1", It.IsAny<CancellationToken>()));
+            It.IsAny<string>(), "u1", It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()));
     }
 
     [Fact]
@@ -1262,13 +1262,13 @@ public class ResourcesControllerTests
         Assert.True(controller.ModelState.ContainsKey(nameof(ResourceWriteViewModel.SelectedCategoryIds)));
         Assert.True(controller.ModelState.ContainsKey(nameof(ResourceWriteViewModel.SelectedGradeLevelIds)));
         Assert.NotEmpty(form.AllLicenses);
-        _uploads.Verify(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _uploads.Verify(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task Write_Post_WhenTheServiceRefuses_KeepsTheTextAndShowsTheReason()
     {
-        _uploads.Setup(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), "u1", It.IsAny<CancellationToken>()))
+        _uploads.Setup(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), "u1", It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Conflict, "Този файл вече е качен в библиотеката."));
         var form = ValidDocument();
         var controller = Controller(roles: Roles.Teacher);
@@ -1358,7 +1358,7 @@ public class ResourcesControllerTests
     [Fact]
     public async Task EditText_Post_SavesAndOpensTheDocument()
     {
-        _uploads.Setup(u => u.UpdateDocumentAsync(5, "# Нов", "u1", false, It.IsAny<CancellationToken>()))
+        _uploads.Setup(u => u.UpdateDocumentAsync(5, "# Нов", "u1", false, It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult<Resource>.Success(new Resource { Id = 5, Title = "Дроби" }));
         var controller = Controller(roles: Roles.Teacher);
 
@@ -1373,7 +1373,7 @@ public class ResourcesControllerTests
     [Fact]
     public async Task EditText_Post_WhenRefused_KeepsTheTextAndTakesTheTitleFromTheDocument()
     {
-        _uploads.Setup(u => u.UpdateDocumentAsync(5, It.IsAny<string>(), "u1", false, It.IsAny<CancellationToken>()))
+        _uploads.Setup(u => u.UpdateDocumentAsync(5, It.IsAny<string>(), "u1", false, It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Conflict, "Този файл вече е качен в библиотеката."));
         _uploads.Setup(u => u.GetDocumentTextAsync(5, "u1", false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult<DocumentText>.Success(new DocumentText(5, "Дроби", "# Стар")));
@@ -1391,7 +1391,7 @@ public class ResourcesControllerTests
     [Fact]
     public async Task EditText_Post_Forbidden_IsForbid()
     {
-        _uploads.Setup(u => u.UpdateDocumentAsync(5, It.IsAny<string>(), "u1", false, It.IsAny<CancellationToken>()))
+        _uploads.Setup(u => u.UpdateDocumentAsync(5, It.IsAny<string>(), "u1", false, It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Forbidden, "не"));
 
         var result = await Controller(roles: Roles.Teacher).EditText(5, new ResourceEditTextViewModel { Id = 5, Content = "# Нов" });
@@ -1405,7 +1405,7 @@ public class ResourcesControllerTests
         var result = await Controller(roles: Roles.Teacher).EditText(5, new ResourceEditTextViewModel { Id = 6, Content = "# Нов" });
 
         Assert.IsType<NotFoundResult>(result);
-        _uploads.Verify(u => u.UpdateDocumentAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        _uploads.Verify(u => u.UpdateDocumentAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ---------- pictures in written documents ----------
@@ -1632,6 +1632,25 @@ public class ResourcesControllerTests
 
         Assert.Equal("{ url = /Resources/Details/5 }", result.Value!.ToString());
         Assert.Contains("сменен", controller.TempDataText("SuccessMessage"));
+    }
+
+    [Fact]
+    public async Task WrittenDocument_PassesItsPicture()
+    {
+        _uploads.Setup(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), "u1", It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));
+        _uploads.Setup(u => u.UpdateDocumentAsync(5, "# Нов", "u1", false, It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));
+        var form = ValidDocument();
+        form.Cover = FormFile("cover.jpg", new byte[] { 0xFF, 0xD8, 0xFF });
+
+        await Controller(roles: Roles.Teacher).Write(form);
+        await Controller(roles: Roles.Teacher).EditText(5, new ResourceEditTextViewModel { Id = 5, Content = "# Нов", Cover = form.Cover });
+
+        _uploads.Verify(u => u.CreateDocumentAsync(It.IsAny<ResourceInput>(), It.IsAny<string>(), "u1",
+            It.Is<UploadedFile?>(c => c != null && c.Length == 3), It.IsAny<CancellationToken>()));
+        _uploads.Verify(u => u.UpdateDocumentAsync(5, "# Нов", "u1", false,
+            It.Is<UploadedFile?>(c => c != null && c.Length == 3), It.IsAny<CancellationToken>()));
     }
 
     [Fact]

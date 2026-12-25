@@ -1,7 +1,7 @@
 // Upload form: when an EPUB or a PDF is chosen, the title and the author are read from the file (in the browser) and
 // put into empty fields. A field the user typed in is never changed; a field filled from an earlier file is replaced
-// by the next one. For a PDF the first page is drawn as the cover (sl-pdf-cover.js) and sent with the form in a
-// hidden file field. A file over the size limit is refused here: the server would cut the connection in the middle of
+// by the next one. For a PDF the first page is drawn as the cover (sl-pdf-cover.js), for a Markdown document
+// its beginning (sl-document-cover.js), and sent with the form in a hidden file field. A file over the size limit is refused here: the server would cut the connection in the middle of
 // the upload, and the page would show nothing. The server checks everything again on submit.
 (function () {
     'use strict';
@@ -149,6 +149,15 @@
             if (checkSize() || !file) return;
             if (/\.pdf$/i.test(file.name)) {
                 await readPdf(file, mine);
+                return;
+            }
+            if (/\.(md|markdown)$/i.test(file.name)) {
+                try {
+                    var picture = window.SlDocumentCover && await window.SlDocumentCover.read(file, form);
+                    if (mine === chosen) setCover(picture || null);
+                } catch (e) {
+                    // Without a picture the card shows a drawing
+                }
                 return;
             }
             if (!/\.epub$/i.test(file.name) || typeof JSZip === 'undefined') return;

@@ -29,7 +29,8 @@ public class ResourceUploadService : IResourceUploadService
     }
 
     public async Task<ServiceResult<Resource>> CreateDocumentAsync(
-        ResourceInput input, string? markdown, string? ownerId, CancellationToken cancellationToken = default)
+        ResourceInput input, string? markdown, string? ownerId, UploadedFile? drawnCover = null,
+        CancellationToken cancellationToken = default)
     {
         var (bytes, error) = DocumentBytes(markdown);
         if (error != null)
@@ -40,7 +41,7 @@ public class ResourceUploadService : IResourceUploadService
         await using var content = new MemoryStream(bytes!, writable: false);
         var file = new UploadedFile(MarkdownDocument.FileNameFor(input.Title), "text/markdown", bytes!.Length, content);
 
-        return await UploadAsync(input, file, ownerId, cancellationToken: cancellationToken);
+        return await UploadAsync(input, file, ownerId, drawnCover, cancellationToken);
     }
 
     public async Task<ServiceResult<DocumentText>> GetDocumentTextAsync(
@@ -65,7 +66,8 @@ public class ResourceUploadService : IResourceUploadService
     }
 
     public async Task<ServiceResult<Resource>> UpdateDocumentAsync(
-        int resourceId, string? markdown, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
+        int resourceId, string? markdown, string userId, bool isAdministrator, UploadedFile? drawnCover = null,
+        CancellationToken cancellationToken = default)
     {
         var (resource, failure) = await LoadDocumentAsync(resourceId, userId, isAdministrator, cancellationToken);
         if (failure != null)
@@ -79,15 +81,39 @@ public class ResourceUploadService : IResourceUploadService
             return Invalid(error);
         }
 
-        // Nothing changed: no new version of the file
+        // Nothing changed: no new version of the file, only the cover of a document saved before covers were drawn
         if (HashOf(bytes!) == resource!.File!.Sha256)
         {
+            if (resource.File.CoverKey == null)
+            {
+                await AddCoverAsync(resource.File, bytes!, drawnCover, cancellationToken);
+            }
+
             return ServiceResult<Resource>.Success(resource);
         }
 
         await using var content = new MemoryStream(bytes!, writable: false);
         var file = new UploadedFile(resource.File.FileName, "text/markdown", bytes!.Length, content);
-        return await ReplaceFileAsync(resourceId, file, userId, isAdministrator, cancellationToken: cancellationToken);
+        return await ReplaceFileAsync(resourceId, file, userId, isAdministrator, drawnCover, cancellationToken);
+    }
+
+    private async Task AddCoverAsync(
+        ResourceFile file, byte[] bytes, UploadedFile? drawnCover, CancellationToken cancellationToken)
+    {
+        if (await AttachCoverAsync(file, bytes, drawnCover, cancellationToken) is not { } key)
+        {
+            return;
+        }
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await _storage.DeleteAsync(key, CancellationToken.None);
+            throw;
+        }
     }
 
     // The text of a document as the bytes of its file: LF line endings, UTF-8 without a byte order mark
@@ -132,7 +158,7 @@ public class ResourceUploadService : IResourceUploadService
     }
 
     public async Task<ServiceResult<Resource>> UploadAsync(
-        ResourceInput input, UploadedFile file, string? ownerId, UploadedFile? pdfCover = null,
+        ResourceInput input, UploadedFile file, string? ownerId, UploadedFile? drawnCover = null,
         CancellationToken cancellationToken = default)
     {
         // Made in a course: the creator must edit the course's content (checked before anything else is said)
@@ -220,7 +246,7 @@ public class ResourceUploadService : IResourceUploadService
                 }
             };
 
-            coverKey = await AttachCoverAsync(resource.File, bytes, pdfCover, cancellationToken);
+            coverKey = await AttachCoverAsync(resource.File, bytes, drawnCover, cancellationToken);
 
             foreach (var category in categories)
             {
@@ -256,7 +282,7 @@ public class ResourceUploadService : IResourceUploadService
     }
 
     public async Task<ServiceResult<Resource>> ReplaceFileAsync(
-        int resourceId, UploadedFile file, string userId, bool isAdministrator, UploadedFile? pdfCover = null,
+        int resourceId, UploadedFile file, string userId, bool isAdministrator, UploadedFile? drawnCover = null,
         CancellationToken cancellationToken = default)
     {
         var resource = await _context.Resources
@@ -307,7 +333,7 @@ public class ResourceUploadService : IResourceUploadService
             // The cover of the old file does not belong to the new one
             stored.CoverKey = null;
             stored.CoverContentType = null;
-            coverKey = await AttachCoverAsync(stored, bytes, pdfCover, cancellationToken);
+            coverKey = await AttachCoverAsync(stored, bytes, drawnCover, cancellationToken);
 
             await _context.SaveChangesAsync(cancellationToken);
         }
@@ -374,20 +400,20 @@ public class ResourceUploadService : IResourceUploadService
 
     private static string HashOf(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    // A book keeps the cover from inside it; a PDF the first page drawn by the browser (a picture that is not
-    // accepted is left out). Returns the stored key, or null when the file has no cover.
+    // A book keeps the cover from inside it; a PDF or a Markdown document what the browser has drawn (a picture
+    // that is not accepted is left out). Returns the stored key, or null when the file has no cover.
     private async Task<string?> AttachCoverAsync(
-        ResourceFile file, byte[] bytes, UploadedFile? pdfCover, CancellationToken cancellationToken)
+        ResourceFile file, byte[] bytes, UploadedFile? drawnCover, CancellationToken cancellationToken)
     {
         if (ResourceCovers.IsBook(file))
         {
             return await ResourceCovers.AttachAsync(file, bytes, _storage, cancellationToken);
         }
 
-        if (ResourceCovers.IsPdf(file) && pdfCover != null)
+        if (ResourceCovers.IsDrawn(file) && drawnCover != null)
         {
-            var picture = await ReadPictureAsync(pdfCover, cancellationToken);
-            return await ResourceCovers.AttachPdfCoverAsync(file, picture, _storage, cancellationToken);
+            var picture = await ReadPictureAsync(drawnCover, cancellationToken);
+            return await ResourceCovers.AttachDrawnCoverAsync(file, picture, _storage, cancellationToken);
         }
 
         return null;
@@ -402,12 +428,12 @@ public class ResourceUploadService : IResourceUploadService
     // At most one byte over the limit is read, so a large picture costs nothing and is then refused
     private static async Task<byte[]?> ReadPictureAsync(UploadedFile picture, CancellationToken cancellationToken)
     {
-        if (picture.Length <= 0 || picture.Length > ResourceCovers.MaxPdfCoverBytes)
+        if (picture.Length <= 0 || picture.Length > ResourceCovers.MaxDrawnCoverBytes)
         {
             return null;
         }
 
-        var buffer = new byte[ResourceCovers.MaxPdfCoverBytes + 1];
+        var buffer = new byte[ResourceCovers.MaxDrawnCoverBytes + 1];
         var total = 0;
         int read;
         while (total < buffer.Length
@@ -416,7 +442,7 @@ public class ResourceUploadService : IResourceUploadService
             total += read;
         }
 
-        return total is > 0 and <= ResourceCovers.MaxPdfCoverBytes ? buffer[..total] : null;
+        return total is > 0 and <= ResourceCovers.MaxDrawnCoverBytes ? buffer[..total] : null;
     }
 
     private static async Task<byte[]> ReadBytesAsync(Stream content, CancellationToken cancellationToken)

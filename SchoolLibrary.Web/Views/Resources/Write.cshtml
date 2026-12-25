@@ -12,12 +12,14 @@
     </a>
 </div>
 
-<form asp-action="Write" method="post" data-markdown-editor-form
+<form asp-action="Write" method="post" enctype="multipart/form-data" data-markdown-editor-form data-document-cover
       data-preview-url="@Url.Action("PreviewMarkdown")"
       data-image-upload-url="@Url.Action("UploadImage")"
       data-codemirror-lib="@Url.Content("~/lib/codemirror/")"
       data-draft-key="sl-markdown-draft-new">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    @* The beginning of the document, drawn when the form is sent (sl-document-cover.js) *@
+    <input asp-for="Cover" type="file" class="d-none" accept="image/jpeg" tabindex="-1" aria-hidden="true" />
     <partial name="_CoursePlacementNotice" model="Model.Placement" />
 
     <div class="row">
@@ -61,4 +63,5 @@
     <script type="module" src="~/js/sl-markdown-diagrams.js" asp-append-version="true"></script>
     <script src="~/js/sl-markdown-editor.js" asp-append-version="true"></script>
     <script src="~/js/sl-markdown-tools.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/sl-document-cover.js" asp-append-version="true"></script>
 }

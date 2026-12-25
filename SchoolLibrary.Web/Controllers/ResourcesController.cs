@@ -509,6 +509,10 @@ namespace SchoolLibrary.Controllers
             return View(vm);
         }
 
+        // The picture of the file that the browser has drawn and sent with the form, if any
+        private static UploadedFile? CoverOf(IFormFile? cover, Stream? content) =>
+            cover == null || content == null ? null : new UploadedFile(cover.FileName, cover.ContentType, cover.Length, content);
+
         // GET: Resources/Write
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
         public async Task<IActionResult> Write(int? topic = null, [FromServices] ICourseService? courses = null)
@@ -542,7 +546,9 @@ namespace SchoolLibrary.Controllers
 
             if (ModelState.IsValid)
             {
-                var result = await _uploads.CreateDocumentAsync(ToUploadInput(vm), vm.Content, CurrentUserId);
+                await using var coverStream = vm.Cover?.OpenReadStream();
+                var cover = CoverOf(vm.Cover, coverStream);
+                var result = await _uploads.CreateDocumentAsync(ToUploadInput(vm), vm.Content, CurrentUserId, cover);
                 if (result.Succeeded)
                 {
                     TempData["SuccessMessage"] = $"Документът {result.Value!.Title} е запазен.";
@@ -588,7 +594,9 @@ namespace SchoolLibrary.Controllers
 
             if (ModelState.IsValid)
             {
-                var result = await _uploads.UpdateDocumentAsync(id, vm.Content, CurrentUserId, IsAdministrator);
+                await using var coverStream = vm.Cover?.OpenReadStream();
+                var cover = CoverOf(vm.Cover, coverStream);
+                var result = await _uploads.UpdateDocumentAsync(id, vm.Content, CurrentUserId, IsAdministrator, cover);
                 if (result.Succeeded)
                 {
                     TempData["SuccessMessage"] = $"Документът {result.Value!.Title} е запазен.";
@@ -718,9 +726,7 @@ namespace SchoolLibrary.Controllers
                 await using var stream = vm.File!.OpenReadStream();
                 var file = new UploadedFile(vm.File.FileName, vm.File.ContentType, vm.File.Length, stream);
                 await using var coverStream = vm.Cover?.OpenReadStream();
-                var cover = vm.Cover == null
-                    ? null
-                    : new UploadedFile(vm.Cover.FileName, vm.Cover.ContentType, vm.Cover.Length, coverStream!);
+                var cover = CoverOf(vm.Cover, coverStream);
 
                 var result = await _uploads.UploadAsync(ToUploadInput(vm), file, CurrentUserId, cover);
                 if (result.Succeeded)
@@ -856,9 +862,7 @@ namespace SchoolLibrary.Controllers
                 await using var stream = vm.File!.OpenReadStream();
                 var file = new UploadedFile(vm.File.FileName, vm.File.ContentType, vm.File.Length, stream);
                 await using var coverStream = vm.Cover?.OpenReadStream();
-                var cover = vm.Cover == null
-                    ? null
-                    : new UploadedFile(vm.Cover.FileName, vm.Cover.ContentType, vm.Cover.Length, coverStream!);
+                var cover = CoverOf(vm.Cover, coverStream);
 
                 var result = await _uploads.ReplaceFileAsync(id, file, CurrentUserId, IsAdministrator, cover);
                 if (result.Succeeded)

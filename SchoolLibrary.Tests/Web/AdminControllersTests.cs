@@ -24,7 +24,7 @@ public class AdminHomeControllerTests
 
         var covers = new Mock<IResourceCoverService>();
         covers.Setup(c => c.CountBooksWithoutCoverAsync(It.IsAny<CancellationToken>())).ReturnsAsync(4);
-        covers.Setup(c => c.CountPdfsWithoutCoverAsync(It.IsAny<CancellationToken>())).ReturnsAsync(2);
+        covers.Setup(c => c.CountDocumentsWithoutCoverAsync(It.IsAny<CancellationToken>())).ReturnsAsync(2);
 
         var pictures = new Mock<IResourcePictureService>();
         pictures.Setup(p => p.CountMissingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new MissingPictures(5, 1));
@@ -34,7 +34,7 @@ public class AdminHomeControllerTests
         var view = Assert.IsType<ViewResult>(result);
         Assert.Equal(totals, view.Model);
         Assert.Equal(4, view.ViewData["BooksWithoutCover"]);
-        Assert.Equal(2, view.ViewData["PdfsWithoutCover"]);
+        Assert.Equal(2, view.ViewData["DocumentsWithoutCover"]);
         Assert.Equal(new MissingPictures(5, 1), view.ViewData["MissingPictures"]);
     }
 }
@@ -112,51 +112,51 @@ public class AdminBookCoversControllerTests
     private static readonly byte[] Jpeg = { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2 };
 
     [Fact]
-    public async Task Pdfs_ListsThePdfsWithoutACover()
+    public async Task Documents_ListsTheFilesWithoutACover()
     {
-        var list = new List<PdfWithoutCover> { new(5, "Учебник") };
-        _covers.Setup(c => c.GetPdfsWithoutCoverAsync(It.IsAny<CancellationToken>())).ReturnsAsync(list);
+        var list = new List<DocumentWithoutCover> { new(5, "Учебник", false) };
+        _covers.Setup(c => c.GetDocumentsWithoutCoverAsync(It.IsAny<CancellationToken>())).ReturnsAsync(list);
 
-        var result = Assert.IsType<ViewResult>(await Controller().Pdfs(CancellationToken.None));
+        var result = Assert.IsType<ViewResult>(await Controller().Documents(CancellationToken.None));
 
         Assert.Same(list, result.Model);
     }
 
     [Fact]
-    public async Task SetPdfCover_PassesThePictureOn()
+    public async Task SetDrawnCover_PassesThePictureOn()
     {
-        _covers.Setup(c => c.SetPdfCoverAsync(5, It.IsAny<byte[]?>(), It.IsAny<CancellationToken>()))
+        _covers.Setup(c => c.SetDrawnCoverAsync(5, It.IsAny<byte[]?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult.Success());
 
-        var result = await Controller().SetPdfCover(5, Picture(Jpeg), CancellationToken.None);
+        var result = await Controller().SetDrawnCover(5, Picture(Jpeg), CancellationToken.None);
 
         Assert.IsType<JsonResult>(result);
-        _covers.Verify(c => c.SetPdfCoverAsync(5, It.Is<byte[]?>(b => b != null && b.SequenceEqual(Jpeg)), It.IsAny<CancellationToken>()));
+        _covers.Verify(c => c.SetDrawnCoverAsync(5, It.Is<byte[]?>(b => b != null && b.SequenceEqual(Jpeg)), It.IsAny<CancellationToken>()));
     }
 
     [Fact]
-    public async Task SetPdfCover_TooLargePicture_IsNotRead()
+    public async Task SetDrawnCover_TooLargePicture_IsNotRead()
     {
-        _covers.Setup(c => c.SetPdfCoverAsync(5, null, It.IsAny<CancellationToken>()))
+        _covers.Setup(c => c.SetDrawnCoverAsync(5, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult.Failure(ServiceError.Invalid, "лошо"));
-        var large = new byte[ResourceCovers.MaxPdfCoverBytes + 1];
+        var large = new byte[ResourceCovers.MaxDrawnCoverBytes + 1];
 
-        var result = await Controller().SetPdfCover(5, Picture(large), CancellationToken.None);
+        var result = await Controller().SetDrawnCover(5, Picture(large), CancellationToken.None);
 
         Assert.IsType<BadRequestObjectResult>(result);
-        _covers.Verify(c => c.SetPdfCoverAsync(5, null, It.IsAny<CancellationToken>()));
+        _covers.Verify(c => c.SetDrawnCoverAsync(5, null, It.IsAny<CancellationToken>()));
     }
 
     [Theory]
     [InlineData(ServiceError.NotFound, typeof(NotFoundObjectResult))]
     [InlineData(ServiceError.Conflict, typeof(ConflictObjectResult))]
     [InlineData(ServiceError.Invalid, typeof(BadRequestObjectResult))]
-    public async Task SetPdfCover_Refused_ReturnsTheMatchingStatus(ServiceError error, Type expected)
+    public async Task SetDrawnCover_Refused_ReturnsTheMatchingStatus(ServiceError error, Type expected)
     {
-        _covers.Setup(c => c.SetPdfCoverAsync(It.IsAny<int>(), It.IsAny<byte[]?>(), It.IsAny<CancellationToken>()))
+        _covers.Setup(c => c.SetDrawnCoverAsync(It.IsAny<int>(), It.IsAny<byte[]?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult.Failure(error, "не"));
 
-        var result = await Controller().SetPdfCover(5, null, CancellationToken.None);
+        var result = await Controller().SetDrawnCover(5, null, CancellationToken.None);
 
         Assert.IsType(expected, result);
     }

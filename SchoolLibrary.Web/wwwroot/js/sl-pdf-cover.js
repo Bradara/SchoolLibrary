@@ -5,7 +5,7 @@
 // makes the covers of the PDF files uploaded before (sl-pdf-covers-admin.js).
 
 export const COVER_WIDTH = 400;            // pixels; the catalog card shows it at about 74 px (sharp on any screen)
-export const MAX_COVER_BYTES = 300 * 1024; // as ResourceCovers.MaxPdfCoverBytes on the server
+export const MAX_COVER_BYTES = 300 * 1024; // as ResourceCovers.MaxDrawnCoverBytes on the server
 const QUALITIES = [0.82, 0.65, 0.5];
 
 let loading = null;

@@ -4,7 +4,7 @@
 // labels, turns off click handlers and sanitizes the SVG. Mermaid itself is imported only when there is
 // a diagram to draw, and it loads only the code of the diagram types in use.
 // The page's diagrams are drawn at load; the editor's preview calls window.SlMarkdownDiagrams.render(root)
-// after each update.
+// after each update; sl-document-cover.js draws its picture always in the light colors.
 const mermaidUrl = new URL('../lib/mermaid/mermaid.esm.min.mjs', import.meta.url);
 
 const html = document.documentElement;
@@ -60,12 +60,12 @@ function loadMermaid() {
     return mermaidPromise;
 }
 
-function configure(mermaid) {
-    if (configuredDark === isDark()) {
+function configure(mermaid, dark) {
+    if (configuredDark === dark) {
         return;
     }
 
-    configuredDark = isDark();
+    configuredDark = dark;
     mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
@@ -84,8 +84,8 @@ function configure(mermaid) {
     });
 }
 
-async function draw(mermaid, items) {
-    configure(mermaid);
+async function draw(mermaid, items, dark = isDark()) {
+    configure(mermaid, dark);
 
     for (const { source, figure } of items) {
         if (!source || !figure.isConnected) {
@@ -104,8 +104,11 @@ async function draw(mermaid, items) {
     }
 }
 
-/** Draws the diagrams inside root (a ".sl-markdown" element or the whole document). */
-async function render(root = document) {
+/**
+ * Draws the diagrams inside root (a ".sl-markdown" element or the whole document) in the colors of the theme, or
+ * always in the light ones.
+ */
+async function render(root = document, { light = false } = {}) {
     const items = [...root.querySelectorAll('.sl-markdown pre.mermaid')]
         .map((pre) => {
             const figure = document.createElement('div');
@@ -129,7 +132,7 @@ async function render(root = document) {
     }
 
     try {
-        await draw(await loadMermaid(), items);
+        await draw(await loadMermaid(), items, light ? false : isDark());
     } catch (error) {
         items.forEach(({ source, figure }) => showError(figure, source, error));
     }

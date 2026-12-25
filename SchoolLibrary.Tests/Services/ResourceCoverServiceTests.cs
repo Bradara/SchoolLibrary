@@ -110,65 +110,78 @@ public class ResourceCoverServiceTests
         Assert.Single(_storage.Files.Keys, k => k.StartsWith(ResourceCovers.KeyPrefix));
     }
 
-    // ---------- PDF: the first page drawn by the administrator's browser ----------
+    // ---------- PDF and Markdown: drawn by the administrator's browser ----------
 
     private const string Pdf = "application/pdf";
     private static readonly byte[] JpegPicture = { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4 };
 
     [Fact]
-    public async Task PdfsWithoutCover_AreCountedAndListedOldestFirst()
+    public async Task DocumentsWithoutCover_AreCountedAndListedOldestFirst()
     {
         var first = AddFile(Pdf, null);
         AddFile(Pdf, null, coverKey: "covers/a.jpg");
         AddFile(Epub, null);
         var second = AddFile(Pdf, null);
 
-        Assert.Equal(2, await _service.CountPdfsWithoutCoverAsync());
-        var list = await _service.GetPdfsWithoutCoverAsync();
+        Assert.Equal(2, await _service.CountDocumentsWithoutCoverAsync());
+        var list = await _service.GetDocumentsWithoutCoverAsync();
         Assert.Equal(new[] { first.ResourceId, second.ResourceId }, list.Select(p => p.ResourceId));
         Assert.Equal("Книга", list[0].Title);
+        Assert.False(list[0].IsMarkdown);
     }
 
     [Fact]
-    public async Task SetPdfCover_StoresThePicture()
+    public async Task MarkdownDocument_IsListed_AndGetsItsDrawnCover()
+    {
+        var document = AddFile("text/markdown; charset=utf-8", null);
+
+        Assert.Equal(new[] { new DocumentWithoutCover(document.ResourceId, "Книга", true) }, await _service.GetDocumentsWithoutCoverAsync());
+        Assert.True((await _service.SetDrawnCoverAsync(document.ResourceId, JpegPicture)).Succeeded);
+
+        Assert.Equal(JpegPicture, _storage.Files[document.CoverKey!]);
+        Assert.Equal(0, await _service.CountDocumentsWithoutCoverAsync());
+    }
+
+    [Fact]
+    public async Task SetDrawnCover_StoresThePicture()
     {
         var pdf = AddFile(Pdf, null);
 
-        var result = await _service.SetPdfCoverAsync(pdf.ResourceId, JpegPicture);
+        var result = await _service.SetDrawnCoverAsync(pdf.ResourceId, JpegPicture);
 
         Assert.True(result.Succeeded);
         var saved = _context.ResourceFiles.Single(f => f.Id == pdf.Id);
         Assert.StartsWith(ResourceCovers.KeyPrefix, saved.CoverKey);
         Assert.Equal("image/jpeg", saved.CoverContentType);
         Assert.Equal(JpegPicture, _storage.Files[saved.CoverKey!]);
-        Assert.Equal(0, await _service.CountPdfsWithoutCoverAsync());
+        Assert.Equal(0, await _service.CountDocumentsWithoutCoverAsync());
     }
 
     [Fact]
-    public async Task SetPdfCover_RefusesAFileThatIsNotAPdf()
+    public async Task SetDrawnCover_RefusesABook()
     {
         var book = AddFile(Epub, null);
 
-        var result = await _service.SetPdfCoverAsync(book.ResourceId, JpegPicture);
+        var result = await _service.SetDrawnCoverAsync(book.ResourceId, JpegPicture);
 
         Assert.Equal(ServiceError.NotFound, result.Error);
         Assert.Empty(_storage.Files);
     }
 
     [Fact]
-    public async Task SetPdfCover_RefusesAMissingResource()
+    public async Task SetDrawnCover_RefusesAMissingResource()
     {
-        var result = await _service.SetPdfCoverAsync(999, JpegPicture);
+        var result = await _service.SetDrawnCoverAsync(999, JpegPicture);
 
         Assert.Equal(ServiceError.NotFound, result.Error);
     }
 
     [Fact]
-    public async Task SetPdfCover_DoesNotReplaceACover()
+    public async Task SetDrawnCover_DoesNotReplaceACover()
     {
         var pdf = AddFile(Pdf, null, coverKey: "covers/old.jpg");
 
-        var result = await _service.SetPdfCoverAsync(pdf.ResourceId, JpegPicture);
+        var result = await _service.SetDrawnCoverAsync(pdf.ResourceId, JpegPicture);
 
         Assert.Equal(ServiceError.Conflict, result.Error);
         Assert.Equal("covers/old.jpg", _context.ResourceFiles.Single().CoverKey);
@@ -180,11 +193,11 @@ public class ResourceCoverServiceTests
     [InlineData(new byte[0])]
     [InlineData(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0 })]
     [InlineData(new byte[] { 0x3C, 0x73, 0x76, 0x67, 0x3E })]
-    public async Task SetPdfCover_RefusesAPictureThatIsNotAccepted(byte[]? picture)
+    public async Task SetDrawnCover_RefusesAPictureThatIsNotAccepted(byte[]? picture)
     {
         var pdf = AddFile(Pdf, null);
 
-        var result = await _service.SetPdfCoverAsync(pdf.ResourceId, picture);
+        var result = await _service.SetDrawnCoverAsync(pdf.ResourceId, picture);
 
         Assert.Equal(ServiceError.Invalid, result.Error);
         Assert.Null(_context.ResourceFiles.Single().CoverKey);
@@ -192,12 +205,12 @@ public class ResourceCoverServiceTests
     }
 
     [Fact]
-    public async Task SetPdfCover_RefusesATooLargePicture()
+    public async Task SetDrawnCover_RefusesATooLargePicture()
     {
         var pdf = AddFile(Pdf, null);
-        var large = JpegPicture.Concat(new byte[ResourceCovers.MaxPdfCoverBytes]).ToArray();
+        var large = JpegPicture.Concat(new byte[ResourceCovers.MaxDrawnCoverBytes]).ToArray();
 
-        var result = await _service.SetPdfCoverAsync(pdf.ResourceId, large);
+        var result = await _service.SetDrawnCoverAsync(pdf.ResourceId, large);
 
         Assert.Equal(ServiceError.Invalid, result.Error);
     }

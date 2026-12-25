@@ -105,18 +105,18 @@
     </div>
 }
 
-@if (ViewData["PdfsWithoutCover"] is int pdfsWithoutCover && pdfsWithoutCover > 0)
+@if (ViewData["DocumentsWithoutCover"] is int documentsWithoutCover && documentsWithoutCover > 0)
 {
-    @* PDF files uploaded before covers were kept: the cover is their first page, drawn in this browser *@
+    @* PDF files and Markdown documents uploaded before covers were kept: the cover is drawn in this browser *@
     <div class="card mt-4">
         <div class="card-body d-flex flex-wrap align-items-center gap-3">
-            <i class="bi bi-file-earmark-pdf fs-3" aria-hidden="true"></i>
+            <i class="bi bi-file-earmark-richtext fs-3" aria-hidden="true"></i>
             <div class="me-auto">
-                <div class="fw-semibold">PDF файлове без обложка: @pdfsWithoutCover</div>
-                <div class="text-muted small">Обложката е първата страница на документа. Рисува се в този браузър и се изпраща на сървъра.</div>
+                <div class="fw-semibold">PDF файлове и документи без миниатюра: @documentsWithoutCover</div>
+                <div class="text-muted small">Миниатюрата показва първата страница или началото на текста. Рисува се в този браузър и се изпраща на сървъра.</div>
             </div>
-            <a asp-area="Admin" asp-controller="BookCovers" asp-action="Pdfs" class="btn btn-outline-primary">
-                <i class="bi bi-image" aria-hidden="true"></i> Направи обложките
+            <a asp-area="Admin" asp-controller="BookCovers" asp-action="Documents" class="btn btn-outline-primary">
+                <i class="bi bi-image" aria-hidden="true"></i> Направи миниатюрите
             </a>
         </div>
     </div>
