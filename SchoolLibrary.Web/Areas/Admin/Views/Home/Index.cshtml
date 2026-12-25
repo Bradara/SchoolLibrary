@@ -121,3 +121,29 @@
         </div>
     </div>
 }
+
+@if (ViewData["MissingPictures"] is SchoolLibrary.Services.Resources.MissingPictures missing && missing.NotQueued + missing.Waiting > 0)
+{
+    @* Links added before their pictures were looked up, or whose page has no picture that may be used *@
+    <div class="card mt-4" id="missing-pictures">
+        <div class="card-body d-flex flex-wrap align-items-center gap-3">
+            <i class="bi bi-images fs-3" aria-hidden="true"></i>
+            <div class="me-auto">
+                <div class="fw-semibold">Връзки към Уикипедия и PhET без картинка: @(missing.NotQueued + missing.Waiting)</div>
+                @if (missing.Waiting > 0)
+                {
+                    <div class="small"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Чакат търсене: @missing.Waiting. Обновете страницата след малко, за да видите резултата.</div>
+                }
+                <div class="text-muted small">Картинката се взема от сайта заедно с автора и лиценза. Ресурс без свободна картинка остава с рисунката и в този брой.</div>
+            </div>
+            @if (missing.NotQueued > 0)
+            {
+                <form asp-area="Admin" asp-controller="ResourcePictures" asp-action="LookUp" method="post">
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="bi bi-search" aria-hidden="true"></i> Потърси картинки
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+}

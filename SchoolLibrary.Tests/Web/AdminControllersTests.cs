@@ -26,12 +26,35 @@ public class AdminHomeControllerTests
         covers.Setup(c => c.CountBooksWithoutCoverAsync(It.IsAny<CancellationToken>())).ReturnsAsync(4);
         covers.Setup(c => c.CountPdfsWithoutCoverAsync(It.IsAny<CancellationToken>())).ReturnsAsync(2);
 
-        var result = await controller.Index(covers.Object);
+        var pictures = new Mock<IResourcePictureService>();
+        pictures.Setup(p => p.CountMissingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new MissingPictures(5, 1));
+
+        var result = await controller.Index(covers.Object, pictures.Object);
 
         var view = Assert.IsType<ViewResult>(result);
         Assert.Equal(totals, view.Model);
         Assert.Equal(4, view.ViewData["BooksWithoutCover"]);
         Assert.Equal(2, view.ViewData["PdfsWithoutCover"]);
+        Assert.Equal(new MissingPictures(5, 1), view.ViewData["MissingPictures"]);
+    }
+}
+
+public class AdminResourcePicturesControllerTests
+{
+    [Theory]
+    [InlineData(0, "Няма ресурси")]
+    [InlineData(1, "за 1 ресурс.")]
+    [InlineData(7, "за 7 ресурса.")]
+    public async Task LookUp_QueuesTheResources_AndSaysHowMany(int queued, string expected)
+    {
+        var pictures = new Mock<IResourcePictureService>();
+        pictures.Setup(p => p.QueueMissingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(queued);
+        var controller = new ResourcePicturesController(pictures.Object).WithUser("admin", Roles.Administrator);
+
+        var result = Assert.IsType<RedirectToActionResult>(await controller.LookUp(CancellationToken.None));
+
+        Assert.Equal(("Index", "Home"), (result.ActionName, result.ControllerName));
+        Assert.Contains(expected, controller.TempDataText("SuccessMessage"));
     }
 }
 

@@ -7,6 +7,12 @@ namespace SchoolLibrary.Services.Resources;
 public record StoredResourcePicture(Stream Content, string ContentType);
 
 /// <summary>
+/// Resources without a picture whose site may give one: those nobody looks for now (old ones, and those looked up
+/// without a result) and those that wait for the background job.
+/// </summary>
+public record MissingPictures(int NotQueued, int Waiting);
+
+/// <summary>
 /// The picture on the card of a resource: the one its teacher chose or the one found on its site (Wikipedia, PhET), or
 /// else the cover of the uploaded file.
 /// </summary>
@@ -35,6 +41,15 @@ public interface IResourcePictureService
     /// address) and returns how many were looked up. Run in the background.
     /// </summary>
     Task<int> LookUpDueAsync(int max, CancellationToken cancellationToken = default);
+
+    /// <summary>How many resources have no picture although one may be found on their site.</summary>
+    Task<MissingPictures> CountMissingAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Leaves every resource without a picture whose site may give one to the background job
+    /// (<see cref="LookUpDueAsync"/>) and returns how many were added to those that wait.
+    /// </summary>
+    Task<int> QueueMissingAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The picture, or null when there is none or the viewer may not see the resource.</summary>
     Task<StoredResourcePicture?> OpenAsync(int resourceId, ResourceViewer viewer, CancellationToken cancellationToken = default);

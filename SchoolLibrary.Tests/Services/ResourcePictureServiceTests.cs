@@ -248,6 +248,66 @@ public class ResourcePictureServiceTests
         Assert.Equal(ownPicture ? 1 : 0, _storage.Files.Count);
     }
 
+    private Resource AddLink(string url, string? pictureKey = null, DateTime? lookupOn = null)
+    {
+        var resource = Add(owner: null);
+        (resource.Url, resource.PictureKey, resource.PictureLookupOn) = (url, pictureKey, lookupOn);
+        _context.SaveChanges();
+        return resource;
+    }
+
+    [Fact]
+    public async Task QueueMissing_TakesOnlyTheLinksWithoutAPicture_WhoseSiteMayGiveOne()
+    {
+        var wikipedia = AddLink("https://bg.wikipedia.org/wiki/Рим");
+        var capitals = AddLink("https://EN.Wikipedia.org/wiki/Rome");
+        var phet = AddLink("https://phet.colorado.edu/sims/html/density/latest/density_all.html");
+        var later = DateTime.UtcNow.AddHours(1);
+        var waiting = AddLink("https://bg.wikipedia.org/wiki/Спарта", lookupOn: later);
+        var others = new[]
+        {
+            AddLink("https://bg.wikipedia.org/wiki/Атина", pictureKey: "pictures/own.png"),
+            AddLink("https://www.youtube.com/watch?v=x"),
+            AddLink("https://example.com/?from=bg.wikipedia.org/wiki/Рим"),
+            AddLink("https://bg.wikipedia.org/w/index.php?title=Рим")
+        };
+        Assert.Equal(new MissingPictures(3, 1), await _service.CountMissingAsync());
+
+        Assert.Equal(3, await _service.QueueMissingAsync());
+
+        Assert.All(new[] { wikipedia, capitals, phet }, r => Assert.True(r.PictureLookupOn <= DateTime.UtcNow));
+        Assert.All(others, r => Assert.Null(r.PictureLookupOn));
+        Assert.Equal(later, waiting.PictureLookupOn);
+        Assert.Equal(new MissingPictures(0, 4), await _service.CountMissingAsync());
+        Assert.Equal(0, await _service.QueueMissingAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task QueueMissing_AnOldLinkWithoutAResult_CanBeQueuedAgain(bool outage)
+    {
+        const string url = "https://bg.wikipedia.org/wiki/Дроб";
+        var resource = AddLink(url);
+        resource.CreatedOn = DateTime.UtcNow.AddDays(-30);
+        await _service.QueueMissingAsync();
+        _source.Setup(s => s.Handles(url)).Returns(true);
+        var finding = _source.Setup(s => s.FindAsync(url, It.IsAny<CancellationToken>()));
+        if (outage)
+        {
+            finding.ThrowsAsync(new HttpRequestException());
+        }
+        else
+        {
+            finding.ReturnsAsync((FoundPicture?)null);
+        }
+
+        Assert.Equal(1, await _service.LookUpDueAsync(5));
+
+        Assert.Equal(new MissingPictures(1, 0), await _service.CountMissingAsync());
+        Assert.Equal(1, await _service.QueueMissingAsync());
+    }
+
     [Fact]
     public async Task OwnPicture_AndRemoving_EndTheCreditAndTheWait()
     {

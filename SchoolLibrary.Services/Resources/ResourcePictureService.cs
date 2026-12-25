@@ -183,6 +183,36 @@ public class ResourcePictureService : IResourcePictureService
         return due.Count;
     }
 
+    public async Task<MissingPictures> CountMissingAsync(CancellationToken cancellationToken = default) =>
+        new((await FindMissingAsync(cancellationToken)).Count,
+            await _context.Resources.CountAsync(r => r.PictureKey == null && r.PictureLookupOn != null, cancellationToken));
+
+    public async Task<int> QueueMissingAsync(CancellationToken cancellationToken = default)
+    {
+        var ids = await FindMissingAsync(cancellationToken);
+        var resources = await _context.Resources.Where(r => ids.Contains(r.Id)).ToListAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        foreach (var resource in resources)
+        {
+            resource.PictureLookupOn = now;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return resources.Count;
+    }
+
+    // The database narrows the addresses down; whether a picture can be looked up is decided by the sources
+    private async Task<List<int>> FindMissingAsync(CancellationToken cancellationToken)
+    {
+        var candidates = await _context.Resources
+            .Where(r => r.PictureKey == null && r.PictureLookupOn == null
+                && (r.Url.ToLower().Contains("wikipedia.org/") || r.Url.ToLower().Contains("phet.colorado.edu/")))
+            .Select(r => new { r.Id, r.Url })
+            .ToListAsync(cancellationToken);
+
+        return candidates.Where(r => ResourcePictureSources.Handles(r.Url)).Select(r => r.Id).ToList();
+    }
+
     private async Task<FoundPicture?> FindAsync(Resource resource, CancellationToken cancellationToken) =>
         _sources.FirstOrDefault(s => s.Handles(resource.Url)) is { } source
             ? await source.FindAsync(resource.Url, cancellationToken)

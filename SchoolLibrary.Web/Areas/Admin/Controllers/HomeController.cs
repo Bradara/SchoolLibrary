@@ -14,11 +14,13 @@ namespace SchoolLibrary.Areas.Admin.Controllers
         }
 
         // GET: Admin
-        public async Task<IActionResult> Index([FromServices] IResourceCoverService covers)
+        public async Task<IActionResult> Index([FromServices] IResourceCoverService covers, [FromServices] IResourcePictureService pictures)
         {
             // The books uploaded before covers were kept; the dashboard offers to take their covers out
             ViewData["BooksWithoutCover"] = await covers.CountBooksWithoutCoverAsync();
             ViewData["PdfsWithoutCover"] = await covers.CountPdfsWithoutCoverAsync();
+            // Links added before pictures were looked up by themselves
+            ViewData["MissingPictures"] = await pictures.CountMissingAsync();
             return View(await _statistics.GetDashboardAsync());
         }
     }
