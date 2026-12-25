@@ -1,3 +1,4 @@
+using SchoolLibrary.Data.Models;
 using SchoolLibrary.Data.Common;
 using SchoolLibrary.Services.Courses;
 using SchoolLibrary.ViewModels;
@@ -97,5 +98,26 @@ public class ItemThumbTests
 
         hash ^= hash / 32768;
         return min + (int)(hash % (ulong)(max - min + 1));
+    }
+
+    [Theory]
+    [InlineData("#ff0000", 120, "#00ff00")]
+    [InlineData("#ff0000", -120, "#0000ff")]
+    [InlineData("#2f6fed", 0, "#2f6fed")]
+    [InlineData("#2f6fed", 360, "#2f6fed")]
+    [InlineData("#808080", 40, "#808080")]
+    public void TurnHue_KeepsTheLightness(string color, int degrees, string expected) =>
+        Assert.Equal(expected, ItemThumb.TurnHue(color, degrees));
+
+    [Fact]
+    public void Resources_OfOneSubject_DifferInColor_AndStayTheSameEveryTime()
+    {
+        static string ColorOf(string title) =>
+            ItemThumb.For(new Resource { Title = title, Url = "https://youtu.be/x" }, "#2f6fed").Color;
+
+        var colors = Enumerable.Range(1, 12).Select(i => ColorOf($"Урок {i}")).ToList();
+
+        Assert.True(colors.Distinct().Count() > 6);
+        Assert.Equal(ColorOf("Урок 1"), colors[0]);
     }
 }

@@ -19,7 +19,7 @@ public class ResourceCardModelTests
     }
 
     [Fact]
-    public void Subjects_AreInBulgarianOrder_AndTheFirstGivesTheHeader()
+    public void Subjects_AreInBulgarianOrder_AndTheFirstGivesTheColor()
     {
         var music = new Category { Name = "Музика", Icon = "bi-music-note-beamed", Color = "#9c36b5" };
         var art = new Category { Name = "Изобразително изкуство", Icon = "bi-palette", Color = "#e8590c" };
@@ -28,35 +28,36 @@ public class ResourceCardModelTests
 
         Assert.Equal(new[] { "Изобразително изкуство", "Музика" }, card.Subjects.Select(s => s.Name));
         Assert.Equal("#e8590c", card.Color);
-        Assert.Equal("bi-palette", card.HeaderIcon);
     }
 
     [Fact]
-    public void WithoutSubjects_TheHeaderIsGrayWithTheMediaIcon()
+    public void WithoutSubjects_TheCardIsGray()
     {
         var card = new ResourceCardModel(NewResource(), null, "/");
 
         Assert.Equal(SubjectAppearance.DefaultColor, card.Color);
-        Assert.Equal(card.Media.Icon, card.HeaderIcon);
     }
 
     [Fact]
-    public void CoverVersion_IsTheIdOfTheStoredCover()
+    public void ThePicture_IsTheStoredCover()
     {
         var book = NewResource();
         book.File = new ResourceFile { CoverKey = "covers/3f2a9c.jpg", CoverContentType = "image/jpeg" };
 
-        Assert.Equal("3f2a9c", new ResourceCardModel(book, null, "/").CoverVersion);
+        var thumb = new ResourceCardModel(book, null, "/").Thumb;
+        Assert.Equal(("3f2a9c", 1), (thumb.CoverVersion, thumb.TargetId));
     }
 
     [Fact]
-    public void CoverVersion_WithoutACover_IsNull()
+    public void ThePicture_WithoutACover_IsADrawingForTheMedia()
     {
         var pdf = NewResource();
+        pdf.Kind = ResourceKind.Upload;
         pdf.File = new ResourceFile { ContentType = "application/pdf" };
 
-        Assert.Null(new ResourceCardModel(pdf, null, "/").CoverVersion);
-        Assert.Null(new ResourceCardModel(NewResource(), null, "/").CoverVersion);
+        var (file, video) = (new ResourceCardModel(pdf, null, "/").Thumb, new ResourceCardModel(NewResource(), null, "/").Thumb);
+        Assert.Equal((ThumbDrawing.Pdf, null), (file.Drawing, file.CoverVersion));
+        Assert.Equal((ThumbDrawing.Video, null), (video.Drawing, video.CoverVersion));
     }
 
     [Theory]
@@ -79,7 +80,7 @@ public class ResourceCardModelTests
         var card = new ResourceCardModel(NewResource(odd), null, "/");
 
         Assert.Equal(SubjectAppearance.DefaultColor, card.Color);
-        Assert.Equal(SubjectAppearance.DefaultIcon, card.HeaderIcon);
+        Assert.Matches("^#[0-9a-f]{6}$", card.Thumb.Color);
     }
 
     [Fact]

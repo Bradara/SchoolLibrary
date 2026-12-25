@@ -25,14 +25,11 @@ public record ResourceCardModel(Resource Resource, bool? IsFavorite, string Retu
 
     public MediaInfo Media { get; } = ResourceMedia.For(Resource);
 
-    /// <summary>The color of the header band: the first subject's, or gray for a resource without a subject.</summary>
+    /// <summary>The color of the line under the picture: the first subject's, or gray without a subject.</summary>
     public string Color => Subjects.Count > 0 ? SubjectLook.Of(Subjects[0]).Color : SubjectAppearance.DefaultColor;
 
-    /// <summary>The large faint icon in the header: the first subject's, or the media's without a subject.</summary>
-    public string HeaderIcon => Subjects.Count > 0 ? SubjectLook.Of(Subjects[0]).Icon : Media.Icon;
-
-    /// <summary>The version of the book's cover for its address, or null without a cover.</summary>
-    public string? CoverVersion => ResourceCovers.VersionOf(Resource.File);
+    /// <summary>The picture at the top of the card: the cover of the file, or a drawing for the media.</summary>
+    public ItemThumb Thumb => ItemThumb.For(Resource, Color);
 
     /// <summary>The author of the resource, or null when none is given.</summary>
     public string? Author => string.IsNullOrWhiteSpace(Resource.Author) ? null : Resource.Author.Trim();

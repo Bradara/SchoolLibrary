@@ -1,5 +1,5 @@
-@* The picture of a course item: its cover, or a drawing for its kind (the colors come from the topic, see
-   .item-thumb in site.css). Decorative: the title and the kind are written next to it *@
+@* The picture of a course item or of a resource card: the cover, or a drawing for the kind (the colors come from
+   the topic or the subject, see .item-thumb in site.css). Decorative: the title and the kind are written next to it *@
 @model SchoolLibrary.ViewModels.ItemThumb
 @using SchoolLibrary.ViewModels
 <span class="item-thumb@(Model.CoverVersion != null ? " has-cover" : null)@(Model.Drawing == ThumbDrawing.Unavailable ? " is-off" : null)" style="--subj:@Model.Color" aria-hidden="true">

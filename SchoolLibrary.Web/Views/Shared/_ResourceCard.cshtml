@@ -1,6 +1,7 @@
-@* A resource as a card: a header band in the subject's color with the title, then the author, the description,
-   the tags and the meta line. The title link covers the whole card; the visibility icon, the license, the heart and
-   the buttons sit above it. The list view is the same card in a container with the "is-list" class *@
+@* A resource as a card: its picture (the cover of the file, or a drawing for the media) with the media on it, then the
+   title, the author, the description, the tags and the meta line. The title link covers the whole card; the visibility
+   icon, the license, the heart and the buttons sit above it. The list view is the same card in a container with the
+   "is-list" class *@
 @model SchoolLibrary.ViewModels.ResourceCardModel
 @using SchoolLibrary.Data.Enums
 @using SchoolLibrary.Services.Resources
@@ -13,46 +14,26 @@
     var canEdit = ResourcePermissions.CanEdit(resource, userId, isAdministrator);
     var canDelete = ResourcePermissions.CanDelete(resource, userId, isAdministrator);
 }
-<article class="res-card" style="--subj:@Model.Color">
-    <div class="band@(Model.CoverVersion != null ? " has-cover" : null)">
-        @if (Model.CoverVersion != null)
-        {
-            // The same picture twice: blurred behind the band, and small as the book itself. The title says what
-            // the book is, so the pictures are decorative.
-            var coverUrl = Url.Action("Cover", "Resources", new { area = "", id = resource.Id, v = Model.CoverVersion });
-            <img class="cover-bg" src="@coverUrl" alt="" loading="lazy" decoding="async" />
-            <img class="cover" src="@coverUrl" alt="" loading="lazy" decoding="async" />
-        }
-        else
-        {
-            <i class="bi @Model.HeaderIcon wm" aria-hidden="true"></i>
-        }
-        <div class="top">
+<article class="res-card has-art" style="--subj:@Model.Color">
+    <div class="art">
+        <partial name="_ItemThumb" model="Model.Thumb" />
+        <div class="art-tags">
             <span class="media-tag"><i class="bi @Model.Media.Icon" aria-hidden="true"></i> @Model.Media.Label</span>
             @if (Model.ShowKind)
             {
-                <span class="kind">@resource.Kind.Label()</span>
-            }
-            @if (Model.IsRestricted || resource.License != null)
-            {
-                <span class="top-end">
-                    @if (Model.IsRestricted)
-                    {
-                        <i class="bi bi-eye-slash flag" data-sl-tip="@Model.VisibilityText" data-sl-placement="top"
-                           role="img" aria-label="@Model.VisibilityText"></i>
-                    }
-                    @if (resource.License != null)
-                    {
-                        <span class="license" data-sl-tip="Лиценз: @resource.License.Name" data-sl-placement="top">@resource.License.Name</span>
-                    }
-                </span>
+                <span class="media-tag kind">@resource.Kind.Label()</span>
             }
         </div>
-
-        <a class="title" asp-area="" asp-controller="Resources" asp-action="Details" asp-route-id="@resource.Id">@resource.Title</a>
+        @if (Model.IsRestricted)
+        {
+            <span class="media-tag flag" data-sl-tip="@Model.VisibilityText" data-sl-placement="top"
+                  role="img" aria-label="@Model.VisibilityText"><i class="bi bi-eye-slash" aria-hidden="true"></i></span>
+        }
     </div>
 
     <div class="body">
+        <a class="title" asp-area="" asp-controller="Resources" asp-action="Details" asp-route-id="@resource.Id">@resource.Title</a>
+
         @if (Model.Author != null)
         {
             <div class="author"><i class="bi bi-person" aria-hidden="true"></i><span class="visually-hidden">Автор:</span> <span>@Model.Author</span></div>
@@ -63,7 +44,7 @@
             <p class="desc">@resource.Description</p>
         }
 
-        @if (Model.Subjects.Count > 0 || Model.Grades.Count > 0)
+        @if (Model.Subjects.Count > 0 || Model.Grades.Count > 0 || resource.License != null)
         {
             <div class="tags">
                 @foreach (var subject in Model.Subjects)
@@ -74,6 +55,10 @@
                 @foreach (var grade in Model.Grades)
                 {
                     <span class="grade-tag">@grade.Name</span>
+                }
+                @if (resource.License != null)
+                {
+                    <span class="license" data-sl-tip="Лиценз: @resource.License.Name" data-sl-placement="top">@resource.License.Name</span>
                 }
             </div>
         }
