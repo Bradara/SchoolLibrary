@@ -79,6 +79,10 @@
                 {
                     <span class="done-mark" title="@CourseLabels.Done(item.Kind)"><i class="bi bi-check-lg" aria-hidden="true"></i><span class="visually-hidden">@CourseLabels.Done(item.Kind)</span></span>
                 }
+                @if (item.IsAvailable && item.PictureCredit is { } credit)
+                {
+                    <p class="picture-credit">@credit.Text</p>
+                }
                 <div class="item-card-body">
                     <h2 class="item-card-title">
                         @if (link != null)

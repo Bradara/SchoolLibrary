@@ -12,7 +12,7 @@
         <span class="fan">
             @for (var i = 0; i < Model.Shown.Count; i++)
             {
-                <span style="--i:@i"><partial name="_ItemThumb" model="ItemThumb.For(Model.Shown[i], topic)" /></span>
+                <span style="--i:@i"><partial name="_ItemThumb" model="ItemThumb.For(Model.Shown[i], topic).WithoutCredit" /></span>
             }
         </span>
     </div>

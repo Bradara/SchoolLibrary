@@ -81,6 +81,37 @@ namespace SchoolLibrary.Data.Models
         [MaxLength(ResourceFile.ContentTypeMaxLength)]
         public string? PictureContentType { get; set; }
 
+        public const int PictureAuthorMaxLength = 200;
+        public const int PictureLicenseMaxLength = 60;
+        public const int PictureLicenseUrlMaxLength = 300;
+        public const int PictureSourceUrlMaxLength = 1000;
+
+        // The credit of a picture the site found by itself (Wikipedia, PhET); null for the teacher's own picture
+        [MaxLength(PictureAuthorMaxLength)]
+        public string? PictureAuthor { get; set; }
+
+        [MaxLength(PictureLicenseMaxLength)]
+        public string? PictureLicense { get; set; }
+
+        [MaxLength(PictureLicenseUrlMaxLength)]
+        public string? PictureLicenseUrl { get; set; }
+
+        [MaxLength(PictureSourceUrlMaxLength)]
+        public string? PictureSourceUrl { get; set; }
+
+        /// <summary>When (UTC) to look for a picture on the site of the resource; null when there is nothing to look for.</summary>
+        public DateTime? PictureLookupOn { get; set; }
+
+        /// <summary>The credit to show next to the picture; null when the picture needs none.</summary>
+        [NotMapped]
+        public PictureCredit? PictureCredit
+        {
+            get => PictureSourceUrl == null ? null
+                : new PictureCredit(PictureAuthor ?? string.Empty, PictureLicense ?? string.Empty, PictureLicenseUrl, PictureSourceUrl);
+            set => (PictureAuthor, PictureLicense, PictureLicenseUrl, PictureSourceUrl) =
+                (value?.Author, value?.License, value?.LicenseUrl, value?.SourceUrl);
+        }
+
         /// <summary>
         /// The address for a link (href), or null when it is not an http(s) address. A "javascript:" or
         /// "data:" address that got into the database must never become a clickable link.

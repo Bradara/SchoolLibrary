@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using SchoolLibrary.Data.Models;
+using SchoolLibrary.Services.Resources.Pictures;
 
 namespace SchoolLibrary.ViewModels;
 
@@ -17,4 +18,7 @@ public class ResourcePictureViewModel
 
     [BindNever]
     public ItemThumb? Thumb { get; set; }
+
+    /// <summary>Whether the site of the resource is one whose pictures may be taken.</summary>
+    public bool CanLookUp => ResourcePictureSources.Handles(Resource?.Url);
 }

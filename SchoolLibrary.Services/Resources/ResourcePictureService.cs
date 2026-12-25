@@ -1,8 +1,10 @@
+using System.Net.Http;
 using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Quizzes;
+using SchoolLibrary.Services.Resources.Pictures;
 using SchoolLibrary.Services.Storage;
 
 namespace SchoolLibrary.Services.Resources;
@@ -16,11 +18,19 @@ public class ResourcePictureService : IResourcePictureService
     private const string NotAllowedMessage = "Разрешени са само картинки PNG, JPEG и WebP.";
     private const string TooLargeMessage = "Картинката е по-голяма от 2 МБ.";
 
+    /// <summary>When a site does not answer, a new resource is tried again after this long...</summary>
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
+
+    /// <summary>...until it is this old.</summary>
+    public static readonly TimeSpan RetryUntil = TimeSpan.FromDays(2);
+
     private readonly ApplicationDbContext _context;
     private readonly IFileStorage _storage;
+    private readonly IReadOnlyList<IResourcePictureSource> _sources;
 
-    public ResourcePictureService(ApplicationDbContext context, IFileStorage storage)
+    public ResourcePictureService(ApplicationDbContext context, IFileStorage storage, IEnumerable<IResourcePictureSource> sources)
     {
+        _sources = sources.ToList();
         _context = context;
         _storage = storage;
     }
@@ -52,21 +62,30 @@ public class ResourcePictureService : IResourcePictureService
             return Invalid(length == 0 ? NoFileMessage : TooLargeMessage);
         }
 
+        return await StoreAsync(loaded.Value!, buffer.AsSpan(0, length).ToArray(), credit: null, cancellationToken)
+            ? loaded
+            : Invalid(NotAllowedMessage);
+    }
+
+    // Puts the picture in the place of the present one; false when the bytes are not of an accepted picture
+    private async Task<bool> StoreAsync(Resource resource, byte[] content, PictureCredit? credit, CancellationToken cancellationToken)
+    {
         // From the bytes, never from the name; no GIF, which could blink among the cards
-        if (QuestionImageFiles.DetectType(buffer.AsSpan(0, length).ToArray()) is not { ContentType: not "image/gif" } type)
+        if (QuestionImageFiles.DetectType(content) is not { ContentType: not "image/gif" } type)
         {
-            return Invalid(NotAllowedMessage);
+            return false;
         }
 
-        var resource = loaded.Value!;
         var oldKey = resource.PictureKey;
         var key = $"{KeyPrefix}{Guid.NewGuid():N}{type.Extension}";
-        await _storage.SaveAsync(key, new MemoryStream(buffer, 0, length, writable: false), cancellationToken);
+        await _storage.SaveAsync(key, new MemoryStream(content, writable: false), cancellationToken);
 
         try
         {
             resource.PictureKey = key;
             resource.PictureContentType = type.ContentType;
+            resource.PictureCredit = credit;
+            resource.PictureLookupOn = null;
             await _context.SaveChangesAsync(cancellationToken);
         }
         catch
@@ -81,23 +100,111 @@ public class ResourcePictureService : IResourcePictureService
             await _storage.DeleteAsync(oldKey, CancellationToken.None);
         }
 
-        return loaded;
+        return true;
     }
 
     public async Task<ServiceResult<Resource>> RemoveAsync(
         int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
     {
         var loaded = await LoadAsync(resourceId, userId, isAdministrator, cancellationToken);
-        if (loaded.Value is not { PictureKey: { } key } resource)
+        if (loaded.Succeeded)
+        {
+            await ClearAsync(loaded.Value!, cancellationToken);
+        }
+
+        return loaded;
+    }
+
+    public async Task<ServiceResult<Resource>> LookUpAsync(
+        int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadAsync(resourceId, userId, isAdministrator, cancellationToken);
+        if (!loaded.Succeeded)
         {
             return loaded;
         }
 
+        var resource = loaded.Value!;
+        try
+        {
+            return await FindAsync(resource, cancellationToken) is { } found
+                && await StoreAsync(resource, found.Content, found.Credit, cancellationToken)
+                    ? loaded
+                    : Invalid("За този адрес няма картинка, която може да се използва свободно.");
+        }
+        catch (Exception ex) when (IsOutage(ex, cancellationToken))
+        {
+            return Invalid("Сайтът не отговори. Опитайте пак след малко.");
+        }
+    }
+
+    public async Task<int> LookUpDueAsync(int max, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var due = await _context.Resources
+            .Where(r => r.PictureLookupOn != null && r.PictureLookupOn <= now)
+            .OrderBy(r => r.PictureLookupOn).ThenBy(r => r.Id)
+            .Take(max)
+            .ToListAsync(cancellationToken);
+
+        foreach (var resource in due)
+        {
+            var url = resource.Url;
+            FoundPicture? found = null;
+            var outage = false;
+            try
+            {
+                found = await FindAsync(resource, cancellationToken);
+            }
+            catch (Exception ex) when (IsOutage(ex, cancellationToken))
+            {
+                outage = true;
+            }
+
+            // The teacher may have changed the resource meanwhile: their picture stays, a new address waits its turn
+            var entry = _context.Entry(resource);
+            await entry.ReloadAsync(cancellationToken);
+            if (entry.State == EntityState.Detached || resource.PictureLookupOn == null || resource.Url != url)
+            {
+                continue;
+            }
+
+            if (outage)
+            {
+                resource.PictureLookupOn = now - resource.CreatedOn < RetryUntil ? now + RetryAfter : null;
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            else if (found == null || !await StoreAsync(resource, found.Content, found.Credit, cancellationToken))
+            {
+                await ClearAsync(resource, cancellationToken);
+            }
+        }
+
+        return due.Count;
+    }
+
+    private async Task<FoundPicture?> FindAsync(Resource resource, CancellationToken cancellationToken) =>
+        _sources.FirstOrDefault(s => s.Handles(resource.Url)) is { } source
+            ? await source.FindAsync(resource.Url, cancellationToken)
+            : null;
+
+    // A request that took too long ends as a canceled one
+    private static bool IsOutage(Exception exception, CancellationToken cancellationToken) =>
+        exception is HttpRequestException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
+
+    // No picture, and none to look for
+    private async Task ClearAsync(Resource resource, CancellationToken cancellationToken)
+    {
+        var key = resource.PictureKey;
         resource.PictureKey = null;
         resource.PictureContentType = null;
+        resource.PictureCredit = null;
+        resource.PictureLookupOn = null;
         await _context.SaveChangesAsync(cancellationToken);
-        await _storage.DeleteAsync(key, CancellationToken.None);
-        return loaded;
+        if (key != null)
+        {
+            await _storage.DeleteAsync(key, CancellationToken.None);
+        }
     }
 
     public async Task<StoredResourcePicture?> OpenAsync(

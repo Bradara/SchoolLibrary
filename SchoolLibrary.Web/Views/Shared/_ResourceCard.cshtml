@@ -32,6 +32,10 @@
     </div>
 
     <div class="body">
+        @if (Model.Thumb.Credit is { } credit)
+        {
+            <p class="picture-credit">@credit.Text</p>
+        }
         <a class="title" asp-area="" asp-controller="Resources" asp-action="Details" asp-route-id="@resource.Id">@resource.Title</a>
 
         @if (Model.Author != null)

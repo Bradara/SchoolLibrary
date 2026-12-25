@@ -575,6 +575,46 @@ public class ResourceServiceTests
         Assert.Empty(_context.Resources);
     }
 
+    [Theory]
+    [InlineData("https://bg.wikipedia.org/wiki/Спарта", true)]
+    [InlineData("https://phet.colorado.edu/sims/html/density/latest/density_bg.html", true)]
+    [InlineData("https://www.youtube.com/watch?v=abc", false)]
+    public async Task ANewLink_WaitsForAPicture_OnlyIfItsSiteGivesOne(string url, bool waits)
+    {
+        var input = ValidInput();
+        input.Url = url;
+
+        var created = (await _service.CreateAsync(input, _ivan.Id)).Value!;
+
+        Assert.Equal(waits, created.PictureLookupOn != null);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_LooksForAPictureAgain_OnlyWhenTheAddressChanges()
+    {
+        var input = ValidInput();
+        input.Url = "https://bg.wikipedia.org/wiki/Спарта";
+        var resource = (await _service.CreateAsync(input, _ivan.Id)).Value!;
+        (resource.PictureLookupOn, resource.PictureKey, resource.PictureContentType) = (null, "pictures/a.jpg", "image/jpeg");
+        resource.PictureCredit = new PictureCredit("Ана", "CC BY 4.0", null, "https://commons.wikimedia.org/wiki/File:A.jpg");
+        await _context.SaveChangesAsync();
+
+        async Task<bool> WaitsAfterAsync(string url)
+        {
+            input.Url = url;
+            Assert.True((await _service.UpdateAsync(resource.Id, input, _ivan.Id, isAdministrator: false)).Succeeded);
+            return resource.PictureLookupOn != null;
+        }
+
+        Assert.False(await WaitsAfterAsync(input.Url));
+        // The picture of the old address has to go, even when the new site has none
+        Assert.True(await WaitsAfterAsync("https://www.youtube.com/watch?v=abc"));
+
+        // The teacher's own picture stays
+        (resource.PictureLookupOn, resource.PictureCredit) = (null, null);
+        Assert.False(await WaitsAfterAsync("https://bg.wikipedia.org/wiki/Атина"));
+    }
+
     [Fact]
     public async Task UpdateAsync_Upload_ChangesTheDetailsAndStaysUploaded()
     {

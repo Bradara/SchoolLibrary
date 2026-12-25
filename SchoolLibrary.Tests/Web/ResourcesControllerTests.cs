@@ -190,6 +190,22 @@ public class ResourcesControllerTests
     }
 
     [Fact]
+    public async Task LookUpPicture_GoesToTheResource_OrSaysWhyNot()
+    {
+        _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));
+        _pictures.SetupSequence(p => p.LookUpAsync(5, "u1", false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Invalid, "Сайтът не отговори."))
+            .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Forbidden, "x"));
+        var controller = Controller();
+
+        Assert.IsType<RedirectToActionResult>(await controller.LookUpPicture(5, _pictures.Object));
+        Assert.Equal("Picture", Assert.IsType<ViewResult>(await controller.LookUpPicture(5, _pictures.Object)).ViewName);
+        Assert.Contains(controller.ModelState[string.Empty]!.Errors, e => e.ErrorMessage == "Сайтът не отговори.");
+        Assert.IsType<ForbidResult>(await controller.LookUpPicture(5, _pictures.Object));
+    }
+
+    [Fact]
     public async Task RemovePicture_GoesBackToTheResource()
     {
         _pictures.Setup(p => p.RemoveAsync(5, "u1", false, It.IsAny<CancellationToken>()))

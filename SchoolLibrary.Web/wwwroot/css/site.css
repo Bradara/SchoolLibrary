@@ -1940,6 +1940,15 @@ a.subject-tile:focus-visible {
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .tags { grid-area: tags; }
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .meta { grid-area: meta; margin-top: 0; }
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .desc { display: none; }
+:is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .picture-credit { grid-area: credit; }
+
+:is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .res-card.has-art:has(.picture-credit) {
+  grid-template-areas:
+    "thumb media  title  meta"
+    "thumb kind   author meta"
+    "thumb flag   tags   meta"
+    "credit credit credit credit";
+}
 
 @media (max-width: 575.98px) {
   :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .res-card {
@@ -1958,6 +1967,15 @@ a.subject-tile:focus-visible {
       "thumb title  title  title"
       "thumb author author author"
       "thumb tags   tags   tags";
+  }
+
+  :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .res-card.has-art:has(.picture-credit) {
+    grid-template-areas:
+      "thumb media  flag   meta"
+      "thumb title  title  title"
+      "thumb author author author"
+      "thumb tags   tags   tags"
+      "credit credit credit credit";
   }
 
   :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .art .item-thumb {
@@ -2298,6 +2316,23 @@ a.lesson-step:focus-visible {
 .item-thumb .soft { fill: var(--thumb-soft); }
 .item-thumb .line { fill: none; stroke: var(--subj); stroke-width: 4; }
 .item-thumb .ring { fill: #fff; stroke: var(--subj); stroke-width: 6; }
+
+/* The author and the license of a picture from another site, right under it */
+.picture-credit {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    font-size: .7rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    color: var(--bs-secondary-color);
+}
+
+.item-card .picture-credit {
+    margin: .35rem .9rem 0;
+}
 
 .item-thumb.is-off {
     background: var(--bs-secondary-bg);

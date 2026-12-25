@@ -767,6 +767,12 @@ public class CourseCopyServiceTests
             AddItem(resource);
         }
         strict.License = new License { Name = "С разрешение" };
+        // Found on another site: free by its own license, and it keeps its credit
+        var found = AddResource("found");
+        (found.PictureKey, found.PictureContentType, found.License) = ("pictures/found.png", "image/png", strict.License);
+        found.PictureCredit = new PictureCredit("Ана", "CC BY 4.0", null, "https://commons.wikimedia.org/wiki/File:A.jpg");
+        AddItem(found);
+        _storage.Files["pictures/found.png"] = new byte[] { 3 };
         _storage.Files["pictures/free.png"] = new byte[] { 1 };
         _storage.Files["pictures/strict.png"] = new byte[] { 2 };
         await _context.SaveChangesAsync();
@@ -774,9 +780,10 @@ public class CourseCopyServiceTests
         var (_, copy) = await CopyAsync(Stranger);
 
         var copied = copy.Topics.Last().Items.Select(i => i.Resource!).ToList();
-        Assert.Equal(new[] { true, false, false }, copied.Select(r => r.PictureKey != null));
-        Assert.Equal(new[] { true, false, false }, copied.Select(r => r.PictureContentType != null));
-        Assert.Equal(3, _storage.Files.Count);
+        Assert.Equal(new[] { true, false, false, true }, copied.Select(r => r.PictureKey != null));
+        Assert.Equal(new[] { true, false, false, true }, copied.Select(r => r.PictureContentType != null));
+        Assert.Equal(found.PictureCredit, copied.Last().PictureCredit);
+        Assert.Equal(5, _storage.Files.Count);
     }
 
     [Fact]

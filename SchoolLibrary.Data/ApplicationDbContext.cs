@@ -253,6 +253,10 @@ namespace SchoolLibrary.Data
                     t.HasCheckConstraint("CK_Resources_Picture", "(\"PictureKey\" IS NULL) = (\"PictureContentType\" IS NULL)");
                     t.HasCheckConstraint("CK_Resources_PictureContentType",
                         "\"PictureContentType\" IN ('image/png', 'image/jpeg', 'image/webp')");
+                    // A picture from another site is never kept without its author and license
+                    t.HasCheckConstraint("CK_Resources_PictureCredit",
+                        "(\"PictureSourceUrl\" IS NULL AND \"PictureAuthor\" IS NULL AND \"PictureLicense\" IS NULL AND \"PictureLicenseUrl\" IS NULL)"
+                        + " OR (\"PictureKey\" IS NOT NULL AND \"PictureSourceUrl\" IS NOT NULL AND \"PictureAuthor\" IS NOT NULL AND \"PictureLicense\" IS NOT NULL)");
                 });
 
             // ---------- Quizzes ----------

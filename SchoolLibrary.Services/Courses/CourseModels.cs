@@ -1,5 +1,6 @@
 using SchoolLibrary.Data.Common;
 using SchoolLibrary.Data.Enums;
+using SchoolLibrary.Data.Models;
 
 namespace SchoolLibrary.Services.Courses;
 
@@ -126,7 +127,8 @@ public sealed record CourseTopicView(
 /// One item as the viewer sees it. The flags after <see cref="Note"/> matter only to the course's teachers:
 /// why students may not see an item although it is not hidden, from when they will (<see cref="ShownFrom"/>, UTC), the
 /// groups chosen for it (empty: everybody its topic is for) and whether they have none in common with the topic's.
-/// <see cref="Media"/> (what a resource is) and <see cref="CoverVersion"/> (its cover, if it has one) are for its picture.
+/// <see cref="Media"/> (what a resource is) and <see cref="CoverVersion"/> (its cover, if it has one) are for its picture;
+/// <see cref="PictureCredit"/> must be shown next to a picture from another site.
 /// </summary>
 public sealed record CourseItemView(
     int Id,
@@ -148,7 +150,8 @@ public sealed record CourseItemView(
     IReadOnlyList<CourseGroupView>? Groups = null,
     bool IsForNobody = false,
     ResourceMediaType? Media = null,
-    string? CoverVersion = null)
+    string? CoverVersion = null,
+    PictureCredit? PictureCredit = null)
 {
     public IReadOnlyList<CourseGroupView> Groups { get; init; } = Groups ?? [];
 

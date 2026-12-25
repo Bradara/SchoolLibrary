@@ -110,6 +110,19 @@ public class ItemThumbTests
         Assert.Equal(expected, ItemThumb.TurnHue(color, degrees));
 
     [Fact]
+    public void APictureFromAnotherSite_BringsItsCredit_AndIsNotShownWhereThereIsNoRoomForIt()
+    {
+        var resource = new Resource { Title = "Спарта", PictureKey = "pictures/a1.jpg" };
+        Assert.Equal("a1", ItemThumb.For(resource, "#2f6fed").WithoutCredit.CoverVersion);
+
+        resource.PictureCredit = new PictureCredit("Ана", "CC BY 4.0", null, "https://commons.wikimedia.org/wiki/File:A.jpg");
+        var thumb = ItemThumb.For(resource, "#2f6fed");
+
+        Assert.Equal(("a1", "Картинка: Ана, CC BY 4.0"), (thumb.CoverVersion, thumb.Credit!.Text));
+        Assert.Equal((null, null), (thumb.WithoutCredit.CoverVersion, thumb.WithoutCredit.Credit));
+    }
+
+    [Fact]
     public void Resources_OfOneSubject_DifferInColor_AndStayTheSameEveryTime()
     {
         static string ColorOf(string title) =>

@@ -30,7 +30,8 @@ public enum ThumbDrawing
 /// never asks another site for it.
 /// </summary>
 /// <param name="CoverVersion">The version of the picture or cover of resource <paramref name="TargetId"/>, or null for a drawing.</param>
-public sealed record ItemThumb(ThumbDrawing Drawing, string Color, string Title, int TargetId, string? CoverVersion = null)
+/// <param name="Credit">The author and license to show next to the picture; null when it needs none.</param>
+public sealed record ItemThumb(ThumbDrawing Drawing, string Color, string Title, int TargetId, string? CoverVersion = null, PictureCredit? Credit = null)
 {
     // The subject colors in an order where neighbors differ clearly; without the gray, which is for the announcements
     private static readonly string[] TopicColors =
@@ -39,7 +40,11 @@ public sealed record ItemThumb(ThumbDrawing Drawing, string Color, string Title,
     };
 
     public static ItemThumb For(CourseItemView item, CourseTopicView topic) =>
-        new(DrawingOf(item), TopicColor(topic), item.Title, item.TargetId, item.IsAvailable ? item.CoverVersion : null);
+        new(DrawingOf(item), TopicColor(topic), item.Title, item.TargetId, item.IsAvailable ? item.CoverVersion : null,
+            item.IsAvailable ? item.PictureCredit : null);
+
+    /// <summary>For a place too small for the credit: the drawing instead of a picture that needs one.</summary>
+    public ItemThumb WithoutCredit => Credit == null ? this : this with { CoverVersion = null, Credit = null };
 
     /// <summary>
     /// The picture of a resource card. Resources of one subject and kind stand next to each other in the catalog, so
@@ -47,7 +52,7 @@ public sealed record ItemThumb(ThumbDrawing Drawing, string Color, string Title,
     /// </summary>
     public static ItemThumb For(Resource resource, string subjectColor) =>
         new(DrawingOf(ResourceMedia.Detect(resource)), TurnHue(subjectColor, Vary(resource.Title, 9, -45, 45)),
-            resource.Title, resource.Id, ResourceCovers.VersionOf(resource));
+            resource.Title, resource.Id, ResourceCovers.VersionOf(resource), resource.PictureCredit);
 
     /// <summary>The color "#rrggbb" with its hue turned by some degrees; the lightness and the saturation stay.</summary>
     public static string TurnHue(string color, int degrees)

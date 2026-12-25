@@ -373,6 +373,10 @@ else
             <strong>@Model.Resource.License.Name</strong>
         }
     </div>
+    @if (Model.Resource.PictureCredit is { } credit)
+    {
+        <div>На картата в каталога — <partial name="_PictureCredit" model="credit" /></div>
+    }
     <div>Публикувал: <strong>@Model.Resource.PublisherName()</strong></div>
     <div>Дата: @Model.Resource.CreatedOn.ToString("dd.MM.yyyy HH:mm")</div>
     @if (Model.Resource.Course is { } ownerCourse)

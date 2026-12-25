@@ -30,6 +30,9 @@ namespace SchoolLibrary.Extensions
         /// <summary>Searches of the outside sources (their daily quotas are small).</summary>
         public const string ExternalSearch = "external-search";
 
+        /// <summary>Taking the picture of a resource from its site (POST).</summary>
+        public const string PictureLookup = "picture-lookup";
+
         /// <summary>
         /// Uploading and handing in work on an assignment, and starting a correction (it copies the files). A work has
         /// up to six files, sent one by one.
@@ -50,6 +53,7 @@ namespace SchoolLibrary.Extensions
         public const int CodeRunsPerAddress = 120;
         public const int PostsPerUser = 10;
         public const int SearchesPerUser = 20;
+        public const int PictureLookupsPerUser = 20;
         public const int WorkFilesPerUser = 30;
         public const int WorkWritesPerUser = 240;
 
@@ -72,6 +76,7 @@ namespace SchoolLibrary.Extensions
                 options.AddPolicy(CodeRun, ForCodeRun);
                 options.AddPolicy(Posting, ForPosting);
                 options.AddPolicy(ExternalSearch, ForExternalSearch);
+                options.AddPolicy(PictureLookup, ForPictureLookup);
                 options.AddPolicy(WorkFiles, ForWorkFiles);
                 options.AddPolicy(WorkWriting, ForWorkWriting);
             });
@@ -94,6 +99,9 @@ namespace SchoolLibrary.Extensions
 
         public static RateLimitPartition<string> ForPosting(HttpContext context)
             => IsPost(context) ? ByUserOrAddress(context, PostsPerUser) : NoLimit();
+
+        public static RateLimitPartition<string> ForPictureLookup(HttpContext context)
+            => IsPost(context) ? ByUserOrAddress(context, PictureLookupsPerUser) : NoLimit();
 
         public static RateLimitPartition<string> ForWorkFiles(HttpContext context)
             => IsPost(context) ? ByUserOrAddress(context, WorkFilesPerUser) : NoLimit();

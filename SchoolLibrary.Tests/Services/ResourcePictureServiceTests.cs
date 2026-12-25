@@ -1,8 +1,11 @@
+using System.Net.Http;
+using Moq;
 using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Resources;
+using SchoolLibrary.Services.Resources.Pictures;
 
 namespace SchoolLibrary.Tests.Services;
 
@@ -13,11 +16,12 @@ public class ResourcePictureServiceTests
 
     private readonly ApplicationDbContext _context = TestDbContextFactory.Create();
     private readonly InMemoryFileStorage _storage = new();
+    private readonly Mock<IResourcePictureSource> _source = new();
     private readonly ResourcePictureService _service;
 
     public ResourcePictureServiceTests()
     {
-        _service = new ResourcePictureService(_context, _storage);
+        _service = new ResourcePictureService(_context, _storage, new[] { _source.Object });
     }
 
     private Resource Add(string? owner = "teacher", ResourceAudience audience = ResourceAudience.Everyone, string? coverKey = null)
@@ -135,6 +139,152 @@ public class ResourcePictureServiceTests
         Assert.Equal("image/webp", (await _service.OpenAsync(resource.Id, ResourceViewer.Anonymous))!.ContentType);
         // Nothing to remove the second time: not an error
         Assert.True((await _service.RemoveAsync(resource.Id, "teacher", false)).Succeeded);
+    }
+
+    // ---------- Pictures from another site ----------
+
+    private static readonly PictureCredit Credit = new("Ана", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0", "https://commons.wikimedia.org/wiki/File:A.jpg");
+
+    private Resource AddDue(int hoursOld = 0)
+    {
+        var resource = Add();
+        (resource.Url, resource.CreatedOn, resource.PictureLookupOn) = ("https://wiki/x", DateTime.UtcNow.AddHours(-hoursOld), DateTime.UtcNow.AddMinutes(-1));
+        _context.SaveChanges();
+        _source.Setup(s => s.Handles("https://wiki/x")).Returns(true);
+        return resource;
+    }
+
+    private Moq.Language.Flow.ISetup<IResourcePictureSource, Task<FoundPicture?>> Finding() =>
+        _source.Setup(s => s.FindAsync("https://wiki/x", It.IsAny<CancellationToken>()));
+
+    [Fact]
+    public async Task LookUpDue_KeepsThePictureWithItsCredit_Once()
+    {
+        var resource = AddDue();
+        Finding().ReturnsAsync(new FoundPicture(Jpeg, Credit));
+
+        Assert.Equal(1, await _service.LookUpDueAsync(5));
+        Assert.Equal(0, await _service.LookUpDueAsync(5));
+
+        Assert.Equal(Credit, resource.PictureCredit);
+        Assert.Equal(("image/jpeg", null), (resource.PictureContentType, resource.PictureLookupOn));
+        Assert.Equal(Jpeg, _storage.Files[resource.PictureKey!]);
+    }
+
+    [Fact]
+    public async Task LookUpDue_LeavesOldResourcesAndLaterOnes_AndKeepsToTheLimit()
+    {
+        Add();
+        var later = AddDue();
+        later.PictureLookupOn = DateTime.UtcNow.AddHours(1);
+        AddDue();
+        AddDue();
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(1, await _service.LookUpDueAsync(1));
+        Assert.Equal(1, await _service.LookUpDueAsync(5));
+        Assert.NotNull(later.PictureLookupOn);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // something that is not a picture
+    public async Task LookUpDue_WithoutAPicture_TakesThatOfTheOldAddressAway(bool nothing)
+    {
+        var resource = AddDue();
+        (resource.PictureKey, resource.PictureContentType, resource.PictureCredit) = ("pictures/old.png", "image/png", Credit);
+        await _context.SaveChangesAsync();
+        _storage.Files["pictures/old.png"] = Png;
+        Finding().ReturnsAsync(nothing ? null : new FoundPicture("GIF89a...."u8.ToArray(), Credit));
+
+        await _service.LookUpDueAsync(5);
+
+        Assert.Equal((null, null, null, null), (resource.PictureKey, resource.PictureContentType, resource.PictureCredit, resource.PictureLookupOn));
+        Assert.Empty(_storage.Files);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(72, false)]
+    public async Task LookUpDue_WhenTheSiteDoesNotAnswer_TriesANewResourceAgainLater(int hoursOld, bool again)
+    {
+        var resource = AddDue(hoursOld);
+        var second = AddDue(hoursOld);
+        Finding().ThrowsAsync(hoursOld == 1 ? new HttpRequestException() : new TaskCanceledException());
+
+        Assert.Equal(2, await _service.LookUpDueAsync(5));
+
+        Assert.Equal(again, resource.PictureLookupOn > DateTime.UtcNow.AddMinutes(50));
+        Assert.Equal(again, second.PictureLookupOn != null);
+        Assert.Null(resource.PictureKey);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LookUpDue_WhatTheTeacherDidMeanwhile_Wins(bool ownPicture)
+    {
+        var resource = AddDue();
+        Finding().Returns(async () =>
+        {
+            if (ownPicture)
+            {
+                await _service.SetAsync(resource.Id, File(Png), "teacher", false);
+            }
+            else
+            {
+                resource.Url = "https://wiki/other";
+                await _context.SaveChangesAsync();
+            }
+
+            return new FoundPicture(Jpeg, Credit);
+        });
+
+        await _service.LookUpDueAsync(5);
+
+        Assert.Null(resource.PictureCredit);
+        Assert.Equal(ownPicture ? "image/png" : null, resource.PictureContentType);
+        Assert.Equal(ownPicture, resource.PictureLookupOn == null);
+        Assert.Equal(ownPicture ? 1 : 0, _storage.Files.Count);
+    }
+
+    [Fact]
+    public async Task OwnPicture_AndRemoving_EndTheCreditAndTheWait()
+    {
+        var resource = AddDue();
+        Finding().ReturnsAsync(new FoundPicture(Jpeg, Credit));
+        Assert.True((await _service.LookUpAsync(resource.Id, "teacher", false)).Succeeded);
+        Assert.Equal((Credit, null), (resource.PictureCredit, resource.PictureLookupOn));
+
+        await _service.SetAsync(resource.Id, File(Png), "teacher", false);
+        Assert.Null(resource.PictureCredit);
+
+        await _service.LookUpAsync(resource.Id, "teacher", false);
+        await _service.RemoveAsync(resource.Id, "teacher", false);
+        Assert.Equal((null, null), (resource.PictureCredit, resource.PictureKey));
+        Assert.Empty(_storage.Files);
+
+        // Removed before the background job came to it: it is not looked up any more
+        var waiting = AddDue();
+        await _service.RemoveAsync(waiting.Id, "teacher", false);
+        Assert.Null(waiting.PictureLookupOn);
+    }
+
+    [Fact]
+    public async Task LookUp_Refused_SaysWhy_AndKeepsThePresentPicture()
+    {
+        var resource = AddDue();
+        await _service.SetAsync(resource.Id, File(Png), "teacher", false);
+        var key = resource.PictureKey;
+
+        Finding().ReturnsAsync((FoundPicture?)null);
+        Assert.Contains("няма картинка", (await _service.LookUpAsync(resource.Id, "teacher", false)).Message);
+        Finding().ThrowsAsync(new HttpRequestException());
+        Assert.Contains("не отговори", (await _service.LookUpAsync(resource.Id, "teacher", false)).Message);
+        Assert.Equal(ServiceError.Forbidden, (await _service.LookUpAsync(resource.Id, "other", false)).Error);
+        Assert.Equal(ServiceError.NotFound, (await _service.LookUpAsync(99, "teacher", false)).Error);
+
+        Assert.Equal(key, resource.PictureKey);
     }
 
     [Fact]

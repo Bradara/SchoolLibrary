@@ -87,6 +87,9 @@ namespace SchoolLibrary
             // Exam attempts whose time ran out while the page was closed are handed in with their saved answers
             builder.Services.AddHostedService<SchoolLibrary.BackgroundJobs.ExpiredExamsWorker>();
 
+            // Pictures for new resources from Wikipedia and PhET
+            builder.Services.AddHostedService<SchoolLibrary.BackgroundJobs.ResourcePictureWorker>();
+
             // Where uploaded files are kept, chosen by FileStorage:Provider:
             //   "Oci"  -> an S3-compatible bucket (OCI Object Storage), so the files live off the server's disk;
             //   else   -> a folder: under the content root locally, or a mounted volume (FileStorage:LocalPath) in Docker.

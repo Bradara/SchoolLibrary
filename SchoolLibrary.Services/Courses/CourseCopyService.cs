@@ -209,9 +209,10 @@ public class CourseCopyService : ICourseCopyService
                 }
             }
 
-            // Another teacher gets the picture only when the license lets the material itself be copied. A picture that
+            // Another teacher gets the teacher's picture only when the license lets the material itself be copied (a
+            // picture found on another site has a free license of its own). A picture that
             // is gone is no loss: the card shows the cover or the drawing.
-            var pictureKey = original.PictureKey == null || (byOther && original.License is not { AllowsCopying: true })
+            var pictureKey = original.PictureKey == null || (byOther && original.PictureCredit == null && original.License is not { AllowsCopying: true })
                 ? null
                 : await files.CopyAsync(original.PictureKey, cancellationToken);
 
@@ -233,7 +234,9 @@ public class CourseCopyService : ICourseCopyService
                 GradeLevels = original.GradeLevels.ToList(),
                 File = file,
                 PictureKey = pictureKey,
-                PictureContentType = pictureKey == null ? null : original.PictureContentType
+                PictureContentType = pictureKey == null ? null : original.PictureContentType,
+                PictureCredit = pictureKey == null ? null : original.PictureCredit,
+                PictureLookupOn = original.PictureLookupOn
             }));
         }
 

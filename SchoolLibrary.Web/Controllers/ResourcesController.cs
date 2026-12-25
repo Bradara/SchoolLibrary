@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolLibrary.Data.Constants;
 using SchoolLibrary.Data.Enums;
+using SchoolLibrary.Extensions;
 using SchoolLibrary.Services.Categories;
 using SchoolLibrary.Services.Comments;
 using SchoolLibrary.Services.Courses;
@@ -422,6 +424,30 @@ namespace SchoolLibrary.Controllers
 
             TempData["SuccessMessage"] = "Картинката е махната.";
             return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // POST: Resources/LookUpPicture/5 — takes the picture from the site of the resource (Wikipedia, PhET)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = Roles.TeacherOrAdministrator)]
+        [EnableRateLimiting(RateLimits.PictureLookup)]
+        public async Task<IActionResult> LookUpPicture(int id, [FromServices] IResourcePictureService pictures,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await pictures.LookUpAsync(id, CurrentUserId, IsAdministrator, cancellationToken);
+            if (result.Succeeded)
+            {
+                TempData["SuccessMessage"] = "Картинката е взета от сайта на ресурса.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            if (result.Error != ServiceError.Invalid)
+            {
+                return ToActionResult(result);
+            }
+
+            ModelState.AddModelError(string.Empty, result.Message!);
+            return await PicturePageAsync(id, new ResourcePictureViewModel());
         }
 
         private async Task<IActionResult> PicturePageAsync(int id, ResourcePictureViewModel vm)

@@ -17,6 +17,7 @@ using SchoolLibrary.Services.Reading;
 using SchoolLibrary.Services.Reports;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.Services.SiteIcons;
+using SchoolLibrary.Services.Resources.Pictures;
 using SchoolLibrary.Services.Statistics;
 using SchoolLibrary.Services.Storage;
 using SchoolLibrary.Services.Users;
@@ -116,6 +117,17 @@ public static class ServiceCollectionExtensions
             services.AddTransient<IResourceSourceProvider>(sp => new YouTubeSourceProvider(
                 sp.GetRequiredService<IHttpClientFactory>(), youTubeApiKey));
         }
+
+        // Pictures for the cards, from the sites that allow it. The response limit is the limit of a picture.
+        services.AddHttpClient(ResourcePictureSources.HttpClientName, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.MaxResponseContentBufferSize = Data.Models.Resource.MaxPictureBytes;
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("SchoolLibraryBot/1.0");
+            })
+            .ConfigurePrimaryHttpMessageHandler(PublicNetworkGuard.CreateHandler);
+        services.AddTransient<IResourcePictureSource, WikipediaPictureSource>();
+        services.AddTransient<IResourcePictureSource, PhetPictureSource>();
 
         // Site icons of the online libraries. The address is typed by an administrator, so every
         // connection goes through the guard that allows only public addresses and web ports.

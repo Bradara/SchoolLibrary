@@ -2122,6 +2122,10 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<string>("OwnerId")
                         .HasColumnType("text");
 
+                    b.Property<string>("PictureAuthor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("PictureContentType")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -2129,6 +2133,21 @@ namespace SchoolLibrary.Data.Migrations
                     b.Property<string>("PictureKey")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PictureLicense")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("PictureLicenseUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime?>("PictureLookupOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PictureSourceUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("Source")
                         .HasMaxLength(100)
@@ -2167,6 +2186,8 @@ namespace SchoolLibrary.Data.Migrations
                             t.HasCheckConstraint("CK_Resources_Picture", "(\"PictureKey\" IS NULL) = (\"PictureContentType\" IS NULL)");
 
                             t.HasCheckConstraint("CK_Resources_PictureContentType", "\"PictureContentType\" IN ('image/png', 'image/jpeg', 'image/webp')");
+
+                            t.HasCheckConstraint("CK_Resources_PictureCredit", "(\"PictureSourceUrl\" IS NULL AND \"PictureAuthor\" IS NULL AND \"PictureLicense\" IS NULL AND \"PictureLicenseUrl\" IS NULL) OR (\"PictureKey\" IS NOT NULL AND \"PictureSourceUrl\" IS NOT NULL AND \"PictureAuthor\" IS NOT NULL AND \"PictureLicense\" IS NOT NULL)");
                         });
                 });
 

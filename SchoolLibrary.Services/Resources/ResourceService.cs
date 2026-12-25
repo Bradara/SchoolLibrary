@@ -5,6 +5,7 @@ using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Courses;
+using SchoolLibrary.Services.Resources.Pictures;
 
 namespace SchoolLibrary.Services.Resources;
 
@@ -512,7 +513,16 @@ public class ResourceService : IResourceService
         resource.Source = string.IsNullOrWhiteSpace(input.Source) ? null : input.Source.Trim();
         resource.Description = input.Description?.Trim() ?? string.Empty;
         resource.Url = input.Url.Trim();
-        resource.NormalizedUrl = UrlNormalizer.Normalize(resource.Url);
+        var normalizedUrl = UrlNormalizer.Normalize(resource.Url);
+        if (normalizedUrl != resource.NormalizedUrl
+            && (resource.PictureCredit != null
+                || (resource.PictureKey == null && resource.Kind != ResourceKind.Upload && ResourcePictureSources.Handles(resource.Url))))
+        {
+            // A new address: the background job finds its picture, or takes the one of the old address away
+            resource.PictureLookupOn = DateTime.UtcNow;
+        }
+
+        resource.NormalizedUrl = normalizedUrl;
         resource.License = license;
         resource.Kind = input.Kind;
         resource.Audience = ResourceVisibility.Clean(input.Audience);

@@ -1,0 +1,6 @@
+@* The author and the license of a picture from another site, with links: for the pages where there is room for them.
+   The cards show the same text without links *@
+@model SchoolLibrary.Data.Models.PictureCredit
+@Model.Text
+<a href="@Model.SourceUrl" target="_blank" rel="noopener noreferrer">Източник</a>@if (Model.LicenseUrl != null)
+{<text> · <a href="@Model.LicenseUrl" target="_blank" rel="noopener noreferrer">Лиценз</a></text>}

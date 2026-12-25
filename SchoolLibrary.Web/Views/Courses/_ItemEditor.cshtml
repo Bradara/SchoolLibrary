@@ -10,7 +10,7 @@
 }
 <li class="course-item @(item.IsNotShown ? "is-hidden" : null)" id="item-@item.Id">
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <partial name="_ItemThumb" model="ItemThumb.For(item, topic)" />
+        <partial name="_ItemThumb" model="ItemThumb.For(item, topic).WithoutCredit" />
         <div class="course-item-text">
             <span class="visually-hidden">@item.Label:</span>
             @if (link != null)

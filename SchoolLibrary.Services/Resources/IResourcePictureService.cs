@@ -7,7 +7,8 @@ namespace SchoolLibrary.Services.Resources;
 public record StoredResourcePicture(Stream Content, string ContentType);
 
 /// <summary>
-/// The picture on the card of a resource: the one its teacher chose, or else the cover of the uploaded file.
+/// The picture on the card of a resource: the one its teacher chose or the one found on its site (Wikipedia, PhET), or
+/// else the cover of the uploaded file.
 /// </summary>
 public interface IResourcePictureService
 {
@@ -21,6 +22,19 @@ public interface IResourcePictureService
     /// <summary>Takes the chosen picture away: the card shows the cover or the drawing again.</summary>
     Task<ServiceResult<Resource>> RemoveAsync(
         int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes the picture from the site of the resource now, in place of the present one, with its author and license.
+    /// Without a free picture there, or when the site does not answer, nothing changes (Invalid with the reason).
+    /// </summary>
+    Task<ServiceResult<Resource>> LookUpAsync(
+        int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Finds the pictures of at most <paramref name="max"/> resources that wait for one (new ones and those with a new
+    /// address) and returns how many were looked up. Run in the background.
+    /// </summary>
+    Task<int> LookUpDueAsync(int max, CancellationToken cancellationToken = default);
 
     /// <summary>The picture, or null when there is none or the viewer may not see the resource.</summary>
     Task<StoredResourcePicture?> OpenAsync(int resourceId, ResourceViewer viewer, CancellationToken cancellationToken = default);

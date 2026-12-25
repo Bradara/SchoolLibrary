@@ -48,7 +48,7 @@ public class RateLimitTests
     public static TheoryData<string> Policies => new()
     {
         RateLimits.SignIn, RateLimits.ExamEntry, RateLimits.CodeRun, RateLimits.Posting, RateLimits.CourseCode,
-        RateLimits.WorkFiles, RateLimits.WorkWriting, RateLimits.CourseCopy
+        RateLimits.WorkFiles, RateLimits.WorkWriting, RateLimits.CourseCopy, RateLimits.PictureLookup
     };
 
     private static RateLimitPartition<string> For(string policy, HttpContext context) => policy switch
@@ -59,6 +59,7 @@ public class RateLimitTests
         RateLimits.Posting => RateLimits.ForPosting(context),
         RateLimits.CourseCode => RateLimits.ForCourseCode(context),
         RateLimits.CourseCopy => RateLimits.ForCourseCopy(context),
+        RateLimits.PictureLookup => RateLimits.ForPictureLookup(context),
         RateLimits.WorkFiles => RateLimits.ForWorkFiles(context),
         RateLimits.WorkWriting => RateLimits.ForWorkWriting(context),
         _ => RateLimits.ForExternalSearch(context)
