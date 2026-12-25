@@ -644,7 +644,9 @@ namespace SchoolLibrary.Controllers
                 if (result.Succeeded)
                 {
                     TempData["SuccessMessage"] = $"Материалът {result.Value!.Title} е качен успешно.";
-                    return placement != null ? BackToCourse(placement) : RedirectToAction(nameof(Index), new { kind = ResourceKind.Upload });
+                    return AfterUpload(placement != null
+                        ? BackToCourse(placement)
+                        : RedirectToAction(nameof(Index), new { kind = ResourceKind.Upload }));
                 }
 
                 ModelState.AddModelError(string.Empty, result.Message!);
@@ -780,7 +782,7 @@ namespace SchoolLibrary.Controllers
                 if (result.Succeeded)
                 {
                     TempData["SuccessMessage"] = $"Файлът на {result.Value!.Title} е сменен.";
-                    return RedirectToAction(nameof(Details), new { id });
+                    return AfterUpload(RedirectToAction(nameof(Details), new { id }));
                 }
 
                 if (result.Error != ServiceError.Invalid && result.Error != ServiceError.Conflict)
@@ -928,7 +930,14 @@ namespace SchoolLibrary.Controllers
             return (null, RedirectToAction("Index", "Courses"));
         }
 
-        private IActionResult BackToCourse(CourseTopicPlacement placement) =>
+        // sl-upload-progress.js sends the file in the background and opens the page itself: a redirect would be
+        // followed by the request, and the success message would be spent on a page nobody sees
+        private IActionResult AfterUpload(RedirectToActionResult page) =>
+            Request.Headers.XRequestedWith == "fetch"
+                ? Json(new { url = Url.Action(page.ActionName, page.ControllerName, page.RouteValues, null, null, page.Fragment) })
+                : page;
+
+        private RedirectToActionResult BackToCourse(CourseTopicPlacement placement) =>
             RedirectToAction("EditTopic", "Courses", new { id = placement.TopicId, courseId = placement.CourseId }, "items");
 
         private async Task LoadOptionsAsync(ResourceFormViewModel vm)

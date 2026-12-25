@@ -1555,6 +1555,25 @@ public class ResourcesControllerTests
     }
 
     [Fact]
+    public async Task ReplaceFile_SentInTheBackground_ReturnsTheAddressToOpen()
+    {
+        _uploads.Setup(u => u.ReplaceFileAsync(5, It.IsAny<UploadedFile>(), "u1", false, It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));
+        var url = new Mock<IUrlHelper>();
+        url.Setup(u => u.Action(It.Is<Microsoft.AspNetCore.Mvc.Routing.UrlActionContext>(c => c.Action == nameof(ResourcesController.Details))))
+            .Returns("/Resources/Details/5");
+        var controller = Controller();
+        controller.Url = url.Object;
+        controller.Request.Headers.XRequestedWith = "fetch";
+
+        var result = Assert.IsType<JsonResult>(await controller.ReplaceFile(5,
+            new ResourceReplaceFileViewModel { Id = 5, File = FormFile("нов.pdf", new byte[] { 0x25, 0x50 }) }));
+
+        Assert.Equal("{ url = /Resources/Details/5 }", result.Value!.ToString());
+        Assert.Contains("сменен", controller.TempDataText("SuccessMessage"));
+    }
+
+    [Fact]
     public async Task ReplaceFile_Post_PassesTheCoverOfAPdf()
     {
         _uploads.Setup(u => u.ReplaceFileAsync(5, It.IsAny<UploadedFile>(), "u1", false, It.IsAny<UploadedFile?>(), It.IsAny<CancellationToken>()))
