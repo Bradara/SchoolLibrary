@@ -26,7 +26,7 @@ public sealed class UploadedFile
 /// <summary>Limits and allowed formats for uploaded resource files.</summary>
 public static class UploadConstraints
 {
-    public const int MaxFileSizeMegabytes = 25;
+    public const int MaxFileSizeMegabytes = 50;
 
     public const long MaxFileSizeBytes = (long)MaxFileSizeMegabytes * 1024 * 1024;
 

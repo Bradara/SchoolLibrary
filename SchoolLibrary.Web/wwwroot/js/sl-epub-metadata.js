@@ -1,13 +1,13 @@
 // Upload form: when an EPUB or a PDF is chosen, the title and the author are read from the file (in the browser) and
 // put into empty fields. A field the user typed in is never changed; a field filled from an earlier file is replaced
 // by the next one. For a PDF the first page is drawn as the cover (sl-pdf-cover.js) and sent with the form in a
-// hidden file field. The server checks everything again on submit.
+// hidden file field. A file over the size limit is refused here: the server would cut the connection in the middle of
+// the upload, and the page would show nothing. The server checks everything again on submit.
 (function () {
     'use strict';
 
     var OPF = 'http://www.idpf.org/2007/opf';
     var DC = 'http://purl.org/dc/elements/1.1/';
-    var MAX_BYTES = 25 * 1024 * 1024;
 
     function oneLine(text, maxLength) {
         var line = (text || '').replace(/[\s\u0000-\u001f]+/g, ' ').trim();
@@ -65,6 +65,30 @@
             author: form.querySelector('[data-epub-field="author"]')
         };
         if (!fileInput) return;
+        var maxMegabytes = parseInt(form.dataset.maxMegabytes, 10); // UploadConstraints on the server
+        var tooLarge = form.querySelector('[data-file-too-large]');
+
+        // Shows or clears the message; true when the chosen file is over the limit
+        function checkSize() {
+            var file = fileInput.files && fileInput.files[0];
+            var over = !!file && file.size > maxMegabytes * 1024 * 1024;
+            if (tooLarge) {
+                tooLarge.hidden = !over;
+                tooLarge.textContent = over
+                    ? 'Файлът е ' + (Math.ceil(file.size / 1024 / 1024 * 10) / 10).toString().replace('.', ',') +
+                      ' МБ, а най-големият позволен размер е ' + maxMegabytes + ' МБ.'
+                    : '';
+            }
+            return over;
+        }
+
+        form.addEventListener('submit', function (e) {
+            if (!checkSize()) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            fileInput.focus();
+        }, true);
+
         var previewUrl = null;
         var chosen = 0; // a later choice wins over a PDF still being read
 
@@ -122,7 +146,7 @@
             var mine = ++chosen;
             setCover(null);
             var file = fileInput.files && fileInput.files[0];
-            if (!file || file.size > MAX_BYTES) return;
+            if (checkSize() || !file) return;
             if (/\.pdf$/i.test(file.name)) {
                 await readPdf(file, mine);
                 return;

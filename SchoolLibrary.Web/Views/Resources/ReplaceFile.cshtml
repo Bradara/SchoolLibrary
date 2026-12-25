@@ -24,6 +24,7 @@
         @* data-epub-metadata: the same script as the upload form draws the first page of a new PDF as its cover;
            there are no title or author fields here, so nothing else is filled *@
         <form asp-action="ReplaceFile" asp-route-id="@Model.Id" enctype="multipart/form-data" data-epub-metadata
+              data-max-megabytes="@UploadConstraints.MaxFileSizeMegabytes"
               data-pdfjs-base="@Url.Content("~/lib/pdfjs/")">
             <input type="hidden" asp-for="Id" />
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
@@ -32,6 +33,7 @@
                 <label asp-for="File" class="control-label"></label>
                 <input asp-for="File" type="file" class="form-control" accept="@accept" required />
                 <span asp-validation-for="File" class="text-danger"></span>
+                <div class="text-danger" data-file-too-large role="alert" hidden></div>
                 <div class="form-text">
                     Разрешени формати: PDF, EPUB, Markdown (.pdf, .epub, .md).
                     Максимален размер: @UploadConstraints.MaxFileSizeMegabytes МБ.
