@@ -67,7 +67,9 @@ namespace SchoolLibrary.ViewModels
 
     /// <summary>The "lesson path" bar: the lesson's stops with the current one marked, and the previous and next.</summary>
     /// <param name="Current">Number of the stop being shown: 1 is the lesson itself.</param>
-    public sealed record LessonPathBarModel(LessonPath Path, int Current)
+    /// <param name="CourseId">When the lesson is a step of a course, the course id — kept on every link so the course bar stays.</param>
+    /// <param name="CourseItemId">The lesson's own course-item id (the step links carry this, not their own item id).</param>
+    public sealed record LessonPathBarModel(LessonPath Path, int Current, int? CourseId = null, int? CourseItemId = null)
     {
         /// <summary>The step being shown, or null on the lesson itself.</summary>
         public LessonStep? CurrentStep => Path.Steps.FirstOrDefault(s => s.Number == Current);
@@ -85,29 +87,31 @@ namespace SchoolLibrary.ViewModels
         /// The bar for a page opened from a lesson (<c>?lesson=</c>): only when that item really is a step of the
         /// lesson the viewer may see; otherwise null and the page is shown on its own.
         /// </summary>
-        public static LessonPathBarModel? ForStep(LessonPath? path, LessonStepKind kind, int targetId) =>
-            path?.Find(kind, targetId) is { } step ? new LessonPathBarModel(path, step.Number) : null;
+        public static LessonPathBarModel? ForStep(LessonPath? path, LessonStepKind kind, int targetId,
+            int? courseId = null, int? courseItemId = null) =>
+            path?.Find(kind, targetId) is { } step ? new LessonPathBarModel(path, step.Number, courseId, courseItemId) : null;
     }
 
     /// <summary>Where the stops of a lesson lead. An exam never shows its code.</summary>
     public static class LessonLinks
     {
-        public static string? Lesson(IUrlHelper url, LessonPath path) =>
-            url.Action("Details", "Resources", new { id = path.LessonId });
+        public static string? Lesson(IUrlHelper url, LessonPathBarModel bar) =>
+            url.Action("Details", "Resources", new { id = bar.Path.LessonId, course = bar.CourseId, courseItem = bar.CourseItemId });
 
         /// <summary>
         /// The page of a step, with the lesson in the address so the page shows the path. The student enters an
         /// exam on the exam page; the teacher goes to the exam's management page. Null for an unavailable step.
+        /// When the lesson is opened from a course, every link carries the course too.
         /// </summary>
-        public static string? Step(IUrlHelper url, LessonPath path, LessonStep step) => !step.IsAvailable ? null : step.Kind switch
+        public static string? Step(IUrlHelper url, LessonPathBarModel bar, LessonStep step) => !step.IsAvailable ? null : step.Kind switch
         {
-            LessonStepKind.Quiz => url.Action("Solve", "Quizzes", new { id = step.TargetId, lesson = path.LessonId }),
-            LessonStepKind.Exam => path.CanEdit
-                ? url.Action("Details", "Exams", new { id = step.TargetId, lesson = path.LessonId })
+            LessonStepKind.Quiz => url.Action("Solve", "Quizzes", new { id = step.TargetId, lesson = bar.Path.LessonId, course = bar.CourseId, courseItem = bar.CourseItemId }),
+            LessonStepKind.Exam => bar.Path.CanEdit
+                ? url.Action("Details", "Exams", new { id = step.TargetId, lesson = bar.Path.LessonId, course = bar.CourseId, courseItem = bar.CourseItemId })
                 : step.IsCourseExam
-                    ? url.Action("CourseExam", "Quizzes", new { id = step.TargetId })
-                    : url.Action("Exam", "Quizzes", new { lesson = path.LessonId, exam = step.TargetId }),
-            _ => url.Action("Details", "Resources", new { id = step.TargetId, lesson = path.LessonId })
+                    ? url.Action("CourseExam", "Quizzes", new { id = step.TargetId, course = bar.CourseId, courseItem = bar.CourseItemId })
+                    : url.Action("Exam", "Quizzes", new { lesson = bar.Path.LessonId, exam = step.TargetId, course = bar.CourseId, courseItem = bar.CourseItemId }),
+            _ => url.Action("Details", "Resources", new { id = step.TargetId, lesson = bar.Path.LessonId, course = bar.CourseId, courseItem = bar.CourseItemId })
         };
 
         /// <summary>The key a browser keeps for a seen step ("r:12"); stays the same when the steps are reordered.</summary>

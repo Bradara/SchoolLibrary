@@ -192,7 +192,7 @@ namespace SchoolLibrary.Controllers
                 CommentError = TempData["CommentError"] as string,
                 CommentDraft = TempData["CommentDraft"] as string,
                 ReadingPosition = readingPosition,
-                LessonPath = await LessonPathAsync(resource, lesson, lessons),
+                LessonPath = await LessonPathAsync(resource, lesson, lessons, course, courseItem),
                 CoursePath = await CoursePathBarModel.OpenedAsync(
                     await CoursePathBarModel.LoadAsync(courses, course, courseItem, CourseItemKind.Resource, resource.Id, Viewer), completion, Viewer),
                 // A course's own material: the course decides who sees it
@@ -202,8 +202,10 @@ namespace SchoolLibrary.Controllers
         }
 
         // The path bar. On a lesson: to students only when it has steps, to its teacher always.
-        // On a resource opened from a lesson (?lesson=5): only if it really is a step of that lesson
-        private async Task<LessonPathBarModel?> LessonPathAsync(Data.Models.Resource resource, int? lessonId, ILessonService? lessons)
+        // On a resource opened from a lesson (?lesson=5): only if it really is a step of that lesson.
+        // When the lesson is a course item, the course context is kept on every link.
+        private async Task<LessonPathBarModel?> LessonPathAsync(Data.Models.Resource resource, int? lessonId, ILessonService? lessons,
+            int? courseId = null, int? courseItemId = null)
         {
             if (lessons == null)
             {
@@ -213,11 +215,11 @@ namespace SchoolLibrary.Controllers
             if (resource.Kind == ResourceKind.Lesson)
             {
                 var path = await lessons.GetPathAsync(resource.Id, Viewer);
-                return path != null && (path.Steps.Count > 0 || path.CanEdit) ? new LessonPathBarModel(path, 1) : null;
+                return path != null && (path.Steps.Count > 0 || path.CanEdit) ? new LessonPathBarModel(path, 1, courseId, courseItemId) : null;
             }
 
             return lessonId is int id && id > 0
-                ? LessonPathBarModel.ForStep(await lessons.GetPathAsync(id, Viewer), LessonStepKind.Resource, resource.Id)
+                ? LessonPathBarModel.ForStep(await lessons.GetPathAsync(id, Viewer), LessonStepKind.Resource, resource.Id, courseId, courseItemId)
                 : null;
         }
 

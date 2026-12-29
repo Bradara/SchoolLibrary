@@ -63,6 +63,11 @@ else
             @if (lessonPath != null)
             {
                 <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
+                if (lessonPath.CourseId != null)
+                {
+                    <input type="hidden" name="course" value="@lessonPath.CourseId" />
+                    <input type="hidden" name="courseItem" value="@lessonPath.CourseItemId" />
+                }
             }
             <partial name="_CoursePathFields" model="coursePath" />
             <button type="submit" class="btn btn-sm btn-outline-secondary">
@@ -80,6 +85,11 @@ else
         @if (lessonPath != null)
         {
             <input type="hidden" name="lesson" value="@lessonPath.Path.LessonId" />
+            if (lessonPath.CourseId != null)
+            {
+                <input type="hidden" name="course" value="@lessonPath.CourseId" />
+                <input type="hidden" name="courseItem" value="@lessonPath.CourseItemId" />
+            }
         }
         <partial name="_CoursePathFields" model="coursePath" />
         @foreach (var question in Model.Questions)

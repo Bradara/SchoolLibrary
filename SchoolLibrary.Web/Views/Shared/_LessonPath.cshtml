@@ -4,7 +4,7 @@
 
 @{
     var path = Model.Path;
-    var lessonUrl = LessonLinks.Lesson(Url, path);
+    var lessonUrl = LessonLinks.Lesson(Url, Model);
     var current = Model.CurrentStep;
 }
 
@@ -44,7 +44,7 @@
                 </li>
                 @foreach (var step in path.Steps)
                 {
-                    var url = LessonLinks.Step(Url, path, step);
+                    var url = LessonLinks.Step(Url, Model, step);
                     var isCurrent = step.Number == Model.Current;
                     var muted = step.HiddenFromStudents || step.IsClosed || !step.IsAvailable;
                     var hint = step.Label

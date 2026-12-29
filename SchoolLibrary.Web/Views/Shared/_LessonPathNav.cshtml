@@ -4,7 +4,7 @@
 @* "Назад" and "Напред" between the stops of a lesson: in the path bar and again under the content *@
 @{
     var path = Model.Path;
-    var lessonUrl = LessonLinks.Lesson(Url, path);
+    var lessonUrl = LessonLinks.Lesson(Url, Model);
     var previous = Model.Previous;
     var next = Model.Next;
 }
@@ -18,13 +18,13 @@
     }
     else if (previous != null)
     {
-        <a href="@LessonLinks.Step(Url, path, previous)" class="btn btn-sm btn-outline-secondary" rel="prev">
+        <a href="@LessonLinks.Step(Url, Model, previous)" class="btn btn-sm btn-outline-secondary" rel="prev">
             <i class="bi bi-chevron-left" aria-hidden="true"></i> <span class="text-nowrap">Назад:</span> <span class="text-truncate">@previous.Title</span>
         </a>
     }
     @if (next != null)
     {
-        <a href="@LessonLinks.Step(Url, path, next)" class="btn btn-sm btn-primary ms-auto" rel="next">
+        <a href="@LessonLinks.Step(Url, Model, next)" class="btn btn-sm btn-primary ms-auto" rel="next">
             <span class="text-nowrap">Напред:</span> <span class="text-truncate">@next.Title</span>
             <i class="bi bi-chevron-right" aria-hidden="true"></i>
         </a>

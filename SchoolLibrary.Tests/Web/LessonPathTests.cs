@@ -22,6 +22,8 @@ public class LessonPathTests
     private static readonly LessonStep Gone = new(4, 5, LessonStepKind.Resource, 40, "Недостъпен ресурс", "i", "Недостъпен", null, IsAvailable: false);
 
     private static LessonPath Path(bool canEdit = false) => new(7, "Дроби", "i", canEdit, new[] { Video, Practice, Exam, Gone });
+    private static LessonPathBarModel Bar(bool canEdit = false, int? courseId = null, int? courseItemId = null) =>
+        new(Path(canEdit), 1, courseId, courseItemId);
 
     // A URL helper that writes the action, the controller and the route values, so the links can be compared
     private static IUrlHelper Url()
@@ -56,13 +58,36 @@ public class LessonPathTests
     {
         var url = Url();
 
-        Assert.Equal("/Resources/Details?id=10&lesson=7", LessonLinks.Step(url, Path(), Video));
-        Assert.Equal("/Quizzes/Solve?id=20&lesson=7", LessonLinks.Step(url, Path(), Practice));
-        Assert.Equal("/Quizzes/Exam?lesson=7&exam=30", LessonLinks.Step(url, Path(), Exam));
-        Assert.Equal("/Exams/Details?id=30&lesson=7", LessonLinks.Step(url, Path(canEdit: true), Exam));
-        Assert.Null(LessonLinks.Step(url, Path(), Gone));
-        Assert.Equal("/Resources/Details?id=7", LessonLinks.Lesson(url, Path()));
+        Assert.Equal("/Resources/Details?id=10&lesson=7", LessonLinks.Step(url, Bar(), Video));
+        Assert.Equal("/Quizzes/Solve?id=20&lesson=7", LessonLinks.Step(url, Bar(), Practice));
+        Assert.Equal("/Quizzes/Exam?lesson=7&exam=30", LessonLinks.Step(url, Bar(), Exam));
+        Assert.Equal("/Exams/Details?id=30&lesson=7", LessonLinks.Step(url, Bar(canEdit: true), Exam));
+        Assert.Null(LessonLinks.Step(url, Bar(), Gone));
+        Assert.Equal("/Resources/Details?id=7", LessonLinks.Lesson(url, Bar()));
         Assert.Equal("q:20", LessonLinks.Key(Practice));
+    }
+
+    [Fact]
+    public void Links_CarryCourseContext_WhenLessonIsInACourse()
+    {
+        var url = Url();
+        var bar = Bar(courseId: 5, courseItemId: 42);
+
+        Assert.Contains("course=5", LessonLinks.Step(url, bar, Video)!);
+        Assert.Contains("courseItem=42", LessonLinks.Step(url, bar, Video)!);
+        Assert.Contains("course=5", LessonLinks.Lesson(url, bar)!);
+        Assert.Contains("courseItem=42", LessonLinks.Lesson(url, bar)!);
+    }
+
+    [Fact]
+    public void Links_NoCourseParams_WhenNotInACourse()
+    {
+        var url = Url();
+        var bar = Bar();
+
+        Assert.DoesNotContain("course=", LessonLinks.Step(url, bar, Video)!);
+        Assert.DoesNotContain("courseItem=", LessonLinks.Step(url, bar, Video)!);
+        Assert.DoesNotContain("course=", LessonLinks.Lesson(url, bar)!);
     }
 
     // ---------- practice quiz opened from a lesson ----------
@@ -111,8 +136,8 @@ public class LessonPathTests
     {
         _lessons.Setup(l => l.GetPathAsync(7, It.IsAny<ResourceViewer>())).ReturnsAsync(Path());
 
-        var inLesson = Assert.IsType<ViewResult>(await Quizzes().Exam(7, 30, _lessons.Object));
-        var otherExam = Assert.IsType<ViewResult>(await Quizzes().Exam(7, 31, _lessons.Object));
+        var inLesson = Assert.IsType<ViewResult>(await Quizzes().Exam(7, 30, lessons: _lessons.Object));
+        var otherExam = Assert.IsType<ViewResult>(await Quizzes().Exam(7, 31, lessons: _lessons.Object));
 
         Assert.Equal(4, Assert.IsType<LessonPathBarModel>(inLesson.ViewData["LessonPath"]).Current);
         var form = Assert.IsType<ExamCodeViewModel>(inLesson.Model);

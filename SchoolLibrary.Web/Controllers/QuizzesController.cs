@@ -74,7 +74,7 @@ namespace SchoolLibrary.Controllers
                     return NotFound();
                 }
 
-                await SetLessonPathAsync(id, lesson, lessons);
+                await SetLessonPathAsync(id, lesson, lessons, course, courseItem);
                 ViewData["PracticeRun"] = run.Value;
                 return run.Value!.Result is { } finished
                     ? View("Result", finished)
@@ -91,7 +91,7 @@ namespace SchoolLibrary.Controllers
             // Written on every visit, so the draw lasts as long as the answers kept in the browser
             PracticeSeedCookie.Remember(HttpContext, id, seed);
 
-            await SetLessonPathAsync(id, lesson, lessons);
+            await SetLessonPathAsync(id, lesson, lessons, course, courseItem);
             return View(result.Value);
         }
 
@@ -137,7 +137,7 @@ namespace SchoolLibrary.Controllers
                 return NotFound();
             }
 
-            await SetLessonPathAsync(id, lesson, lessons);
+            await SetLessonPathAsync(id, lesson, lessons, course, courseItem);
             await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses);
             return View("Result", result.Value);
         }
@@ -207,41 +207,47 @@ namespace SchoolLibrary.Controllers
         }
 
         // The lesson's path bar for a practice quiz opened from a lesson, only if the quiz is a step of it
-        private async Task SetLessonPathAsync(int quizId, int? lessonId, ILessonService? lessons)
+        private async Task SetLessonPathAsync(int quizId, int? lessonId, ILessonService? lessons,
+            int? courseId = null, int? courseItemId = null)
         {
             if (lessons != null && lessonId is int id && id > 0)
             {
                 ViewData["LessonPath"] = LessonPathBarModel.ForStep(
-                    await lessons.GetPathAsync(id, ResourceViewer.For(User)), LessonStepKind.Quiz, quizId);
+                    await lessons.GetPathAsync(id, ResourceViewer.For(User)), LessonStepKind.Quiz, quizId, courseId, courseItemId);
             }
         }
 
         // The lesson's path bar on the exam entry pages, only if the class exam is a step of that lesson
-        private async Task<bool> SetExamLessonPathAsync(int? lessonId, int? examId, ILessonService? lessons)
+        private async Task<bool> SetExamLessonPathAsync(int? lessonId, int? examId, ILessonService? lessons,
+            int? courseId = null, int? courseItemId = null)
         {
             if (lessons == null || lessonId is not int id || id <= 0 || examId is not int exam)
             {
                 return false;
             }
 
-            var bar = LessonPathBarModel.ForStep(await lessons.GetPathAsync(id, ResourceViewer.For(User)), LessonStepKind.Exam, exam);
+            var bar = LessonPathBarModel.ForStep(
+                await lessons.GetPathAsync(id, ResourceViewer.For(User)), LessonStepKind.Exam, exam, courseId, courseItemId);
             ViewData["LessonPath"] = bar;
             return bar != null;
         }
 
         // The second step keeps the path only while the code typed is the one of the lesson's exam
         // (another code leads to another exam, which is not a stop of this lesson)
-        private async Task KeepExamLessonPathAsync(ExamEntryViewModel entry, int? lessonId, int? examId, ILessonService? lessons)
+        private async Task KeepExamLessonPathAsync(ExamEntryViewModel entry, int? lessonId, int? examId, ILessonService? lessons,
+            int? courseId = null, int? courseItemId = null)
         {
             if (examId == null || entry.Exam?.ExamAssignmentId != examId)
             {
                 return;
             }
 
-            if (await SetExamLessonPathAsync(lessonId, examId, lessons))
+            if (await SetExamLessonPathAsync(lessonId, examId, lessons, courseId, courseItemId))
             {
                 entry.Lesson = lessonId;
                 entry.LessonExam = examId;
+                entry.Course = courseId;
+                entry.CourseItem = courseItemId;
             }
         }
 
@@ -293,13 +299,16 @@ namespace SchoolLibrary.Controllers
         // GET: Quizzes/Exam?lesson=3&exam=5 — step 1: enter the exam code. Opened from a lesson, the lesson's
         // path is shown above the form; the code itself is never part of the lesson.
         [HttpGet]
-        public async Task<IActionResult> Exam(int? lesson = null, int? exam = null, [FromServices] ILessonService? lessons = null)
+        public async Task<IActionResult> Exam(int? lesson = null, int? exam = null,
+            int? course = null, int? courseItem = null, [FromServices] ILessonService? lessons = null)
         {
             var vm = new ExamCodeViewModel();
-            if (await SetExamLessonPathAsync(lesson, exam, lessons))
+            if (await SetExamLessonPathAsync(lesson, exam, lessons, course, courseItem))
             {
                 vm.Lesson = lesson;
                 vm.LessonExam = exam;
+                vm.Course = course;
+                vm.CourseItem = courseItem;
             }
 
             return View(vm);
@@ -313,20 +322,20 @@ namespace SchoolLibrary.Controllers
         {
             if (!ModelState.IsValid)
             {
-                await SetExamLessonPathAsync(vm.Lesson, vm.LessonExam, lessons);
+                await SetExamLessonPathAsync(vm.Lesson, vm.LessonExam, lessons, vm.Course, vm.CourseItem);
                 return View(vm);
             }
 
             var found = await _quizzes.FindExamAsync(vm.Code);
             if (!found.Succeeded)
             {
-                await SetExamLessonPathAsync(vm.Lesson, vm.LessonExam, lessons);
+                await SetExamLessonPathAsync(vm.Lesson, vm.LessonExam, lessons, vm.Course, vm.CourseItem);
                 ModelState.AddModelError(string.Empty, found.Message!);
                 return View(vm);
             }
 
             var entry = new ExamEntryViewModel { Code = found.Value!.Code, Exam = found.Value };
-            await KeepExamLessonPathAsync(entry, vm.Lesson, vm.LessonExam, lessons);
+            await KeepExamLessonPathAsync(entry, vm.Lesson, vm.LessonExam, lessons, vm.Course, vm.CourseItem);
             return View(nameof(ExamStudent), entry);
         }
 
@@ -347,7 +356,7 @@ namespace SchoolLibrary.Controllers
             vm.Exam = found.Value;
             if (!ModelState.IsValid)
             {
-                await KeepExamLessonPathAsync(vm, vm.Lesson, vm.LessonExam, lessons);
+                await KeepExamLessonPathAsync(vm, vm.Lesson, vm.LessonExam, lessons, vm.Course, vm.CourseItem);
                 return View(vm);
             }
 
@@ -356,7 +365,7 @@ namespace SchoolLibrary.Controllers
                 ExamDeviceCookie.Read(Request));
             if (!result.Succeeded)
             {
-                await KeepExamLessonPathAsync(vm, vm.Lesson, vm.LessonExam, lessons);
+                await KeepExamLessonPathAsync(vm, vm.Lesson, vm.LessonExam, lessons, vm.Course, vm.CourseItem);
                 ModelState.AddModelError(string.Empty, result.Message!);
                 return View(vm);
             }

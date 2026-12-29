@@ -14,7 +14,8 @@
         {
             @* Opened from a lesson: the way back is the lesson *@
             <li class="breadcrumb-item"><a asp-action="Index" asp-route-kind="@ResourceKind.Lesson">@ResourceKind.Lesson.SectionTitle()</a></li>
-            <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@inLesson.Path.LessonId">@inLesson.Path.LessonTitle</a></li>
+            <li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@inLesson.Path.LessonId"
+                asp-route-course="@inLesson.CourseId" asp-route-courseItem="@inLesson.CourseItemId">@inLesson.Path.LessonTitle</a></li>
         }
         else if (Model.CoursePath is { } inCourse)
         {

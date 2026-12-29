@@ -399,6 +399,11 @@ public class ExamCodeViewModel
 
     /// <summary>The class exam of that lesson's step; the path stays only while the code typed is this exam's.</summary>
     public int? LessonExam { get; set; }
+
+    /// <summary>The course the lesson belongs to, so the lesson path keeps the course context.</summary>
+    public int? Course { get; set; }
+
+    public int? CourseItem { get; set; }
 }
 
 /// <summary>
@@ -429,6 +434,11 @@ public class ExamEntryViewModel
     public int? Lesson { get; set; }
 
     public int? LessonExam { get; set; }
+
+    /// <summary>The course the lesson belongs to, so the lesson path keeps the course context.</summary>
+    public int? Course { get; set; }
+
+    public int? CourseItem { get; set; }
 }
 
 /// <summary>
