@@ -25,12 +25,26 @@
     <div class="col-md-7 col-lg-6">
         <form asp-action="Picture" asp-route-id="@resource.Id" method="post" enctype="multipart/form-data" data-picture-form>
             <div asp-validation-summary="All" class="text-danger"></div>
+            <input type="hidden" name="IsPageShot" value="false" data-page-shot-flag />
             <label asp-for="File" class="form-label"></label>
             <input asp-for="File" type="file" class="form-control" accept="image/png,image/jpeg,image/webp" required />
             <div class="form-text">
                 PNG, JPEG или WebP, до 2 МБ. Най-добре стои широка картинка (16:9).
                 <span data-picture-js hidden>Можете и да поставите копирана картинка с Ctrl+V или да я пуснете върху страницата. Голямата картинка се смалява сама.</span>
             </div>
+            @if (Model.PageUrl != null)
+            {
+                <div class="mt-3" data-page-shot data-url="@Model.PageUrl" data-title="@resource.Title" data-script="@Url.Content("~/js/sl-page-shot.js")" hidden>
+                    <button type="button" class="btn btn-outline-primary"><i class="bi bi-camera" aria-hidden="true"></i> Снимай страницата</button>
+                    <div class="form-text">
+                        Страницата се отваря тук, а вие избирате кога да я снимате. Браузърът ще попита дали да сподели раздел: изберете текущия.
+                        @if (resource.Kind != SchoolLibrary.Data.Enums.ResourceKind.Lesson)
+                        {
+                            <text>Авторът и лицензът на ресурса се показват до снимката.</text>
+                        }
+                    </div>
+                </div>
+            }
             <div class="text-danger mt-2" data-picture-error role="alert" hidden></div>
             <p class="small text-body-secondary mt-3 mb-0">
                 Използвайте своя картинка или такава, която имате право да публикувате.

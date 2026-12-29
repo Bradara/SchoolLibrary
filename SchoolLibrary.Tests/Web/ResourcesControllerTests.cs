@@ -176,6 +176,18 @@ public class ResourcesControllerTests
     }
 
     [Fact]
+    public async Task Picture_Post_OfThePage_IsSavedAsSuch()
+    {
+        _pictures.Setup(p => p.SetPageShotAsync(5, It.IsAny<UploadedFile?>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ServiceResult<Resource>.Success(new Resource()));
+
+        Assert.IsType<RedirectToActionResult>(await Controller().Picture(5,
+            new ResourcePictureViewModel { File = FormFile("page.jpg", new byte[] { 0xFF, 0xD8, 0xFF }), IsPageShot = true }, _pictures.Object));
+
+        _pictures.Verify(p => p.SetAsync(It.IsAny<int>(), It.IsAny<UploadedFile?>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Picture_PostRefused_ShowsTheReasonOnTheForm()
     {
         _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(UploadedResource()));

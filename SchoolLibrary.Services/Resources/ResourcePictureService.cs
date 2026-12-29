@@ -1,6 +1,7 @@
 using System.Net.Http;
 using Microsoft.EntityFrameworkCore;
 using SchoolLibrary.Data;
+using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
 using SchoolLibrary.Services.Quizzes;
@@ -39,11 +40,61 @@ public class ResourcePictureService : IResourcePictureService
         int resourceId, UploadedFile? file, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
     {
         var loaded = await LoadAsync(resourceId, userId, isAdministrator, cancellationToken);
-        if (!loaded.Succeeded)
+        return loaded.Succeeded ? await StoreFileAsync(loaded, file, credit: null, cancellationToken) : loaded;
+    }
+
+    public async Task<ServiceResult<Resource>> SetPageShotAsync(
+        int resourceId, UploadedFile? file, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
+    {
+        var loaded = await LoadAsync(resourceId, userId, isAdministrator, cancellationToken);
+        return loaded.Succeeded ? await StorePageShotAsync(loaded, file, cancellationToken) : loaded;
+    }
+
+    public async Task<IReadOnlyList<PageWithoutPicture>> GetPagesWithoutPictureAsync(CancellationToken cancellationToken = default)
+    {
+        // Those in the queue of the background job may still get the picture of their site
+        var resources = await _context.Resources.AsNoTracking()
+            .Where(r => r.PictureKey == null && r.PictureLookupOn == null && r.Kind != ResourceKind.Upload && r.Url != "")
+            .OrderBy(r => r.Kind).ThenBy(r => r.Title).ThenBy(r => r.Id)
+            .ToListAsync(cancellationToken);
+
+        return resources
+            .Select(r => (Resource: r, Page: ResourcePageShots.PageOf(r)))
+            .Where(r => r.Page != null)
+            .Select(r => new PageWithoutPicture(r.Resource.Id, r.Resource.Title, r.Page!))
+            .ToList();
+    }
+
+    public async Task<ServiceResult<Resource>> SetMissingPageShotAsync(
+        int resourceId, UploadedFile? file, CancellationToken cancellationToken = default)
+    {
+        var resource = await _context.Resources.FirstOrDefaultAsync(r => r.Id == resourceId, cancellationToken);
+        if (resource == null)
         {
-            return loaded;
+            return ServiceResult<Resource>.Failure(ServiceError.NotFound, "Ресурсът не е намерен.");
         }
 
+        return resource.PictureKey != null
+            ? ServiceResult<Resource>.Failure(ServiceError.Conflict, "Ресурсът вече има картинка.")
+            : await StorePageShotAsync(ServiceResult<Resource>.Success(resource), file, cancellationToken);
+    }
+
+    private async Task<ServiceResult<Resource>> StorePageShotAsync(
+        ServiceResult<Resource> loaded, UploadedFile? file, CancellationToken cancellationToken)
+    {
+        var resource = loaded.Value!;
+        if (ResourcePageShots.PageOf(resource) == null)
+        {
+            return Invalid("Страницата на този ресурс не може да се снима.");
+        }
+
+        await _context.Entry(resource).Reference(r => r.License).LoadAsync(cancellationToken);
+        return await StoreFileAsync(loaded, file, ResourcePageShots.CreditFor(resource), cancellationToken);
+    }
+
+    private async Task<ServiceResult<Resource>> StoreFileAsync(
+        ServiceResult<Resource> loaded, UploadedFile? file, PictureCredit? credit, CancellationToken cancellationToken)
+    {
         if (file == null || file.Length <= 0)
         {
             return Invalid(NoFileMessage);
@@ -62,7 +113,7 @@ public class ResourcePictureService : IResourcePictureService
             return Invalid(length == 0 ? NoFileMessage : TooLargeMessage);
         }
 
-        return await StoreAsync(loaded.Value!, buffer.AsSpan(0, length).ToArray(), credit: null, cancellationToken)
+        return await StoreAsync(loaded.Value!, buffer.AsSpan(0, length).ToArray(), credit, cancellationToken)
             ? loaded
             : Invalid(NotAllowedMessage);
     }

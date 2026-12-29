@@ -12,6 +12,7 @@
     var input = form.querySelector('input[type="file"]');
     var submit = form.querySelector('[type="submit"]');
     var error = form.querySelector('[data-picture-error]');
+    var flag = form.querySelector('[data-page-shot-flag]');
     var preview = document.querySelector('[data-picture-preview]');
     var thumb = preview.querySelector('.item-thumb');
     var caption = preview.querySelector('[data-picture-caption]');
@@ -73,8 +74,10 @@
         error.hidden = false;
     }
 
-    function take(file) {
+    // pageShot: the picture is of the page of the resource, so the server adds its author and license
+    function take(file, pageShot) {
         var mine = ++latest;
+        flag.value = pageShot ? 'true' : 'false';
         error.hidden = true;
         if (TYPES.indexOf(file.type) === -1) {
             refuse('Разрешени са само картинки PNG, JPEG и WebP.');
@@ -118,6 +121,30 @@
         error.textContent = 'В клипборда няма картинка. Копирайте самата картинка, не адреса ѝ.';
         error.hidden = false;
     });
+
+    var page = form.querySelector('[data-page-shot]');
+    if (page) {
+        // Loaded at once: the browser asks for the tab only right after a click
+        import(page.dataset.script).then(function (shots) {
+            if (!shots.supported) return;
+            page.hidden = false;
+            page.querySelector('button').addEventListener('click', async function () {
+                var camera;
+                error.hidden = true;
+                try {
+                    camera = await shots.PageCamera.open();
+                    var picture = await camera.shoot(page.dataset.url, page.dataset.title, true);
+                    take(picture.blob, true);
+                } catch (e) {
+                    if (e instanceof shots.Stopped) return;
+                    error.textContent = e.message;
+                    error.hidden = false;
+                } finally {
+                    if (camera) camera.close();
+                }
+            });
+        });
+    }
 
     // Anywhere on the page: a file dropped beside the field would otherwise open in the browser and leave the page
     document.addEventListener('dragover', function (e) {

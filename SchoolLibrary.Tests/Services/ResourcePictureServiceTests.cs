@@ -369,4 +369,108 @@ public class ResourcePictureServiceTests
         Assert.Null(await _service.OpenAsync(lost.Id, ResourceViewer.Anonymous));
         Assert.Null(await _service.OpenAsync(99, ResourceViewer.Anonymous));
     }
+
+    // ---------- Pictures of the page of the resource ----------
+
+    private Resource AddPage(string url, ResourceKind kind = ResourceKind.External, License? license = null, string? owner = "teacher")
+    {
+        var resource = new Resource { Title = "Връзка", Author = "Автор", Url = url, Kind = kind, License = license, OwnerId = owner };
+        _context.Resources.Add(resource);
+        _context.SaveChanges();
+        return resource;
+    }
+
+    [Theory]
+    [InlineData("https://ivan.github.io/lesson/", "https://ivan.github.io/lesson/")]
+    [InlineData("http://bg.wikisource.org/wiki/A", "https://bg.wikisource.org/wiki/A")]
+    [InlineData("https://scratch.mit.edu/projects/12/", "https://scratch.mit.edu/projects/12/embed")]
+    // Kept out by the terms of the sites
+    [InlineData("https://www.youtube.com/watch?v=x", null)]
+    [InlineData("https://youtu.be/x", null)]
+    [InlineData("https://www.gutenberg.org/cache/epub/11/pg11-images.html", null)]
+    [InlineData("https://phet.colorado.edu/sims/html/a/latest/a_bg.html", null)]
+    // Not in a frame, or empty in one
+    [InlineData("https://sourceforge.net/projects/a/", null)]
+    [InlineData("http://example.com/a.html", null)]
+    [InlineData("javascript:alert(1)//a.pdf", null)]
+    [InlineData("", null)]
+    public void PageOf_GivesOnlyPagesThatMayBePhotographed(string url, string? expected) =>
+        Assert.Equal(expected, ResourcePageShots.PageOf(new Resource { Url = url, Kind = ResourceKind.External }));
+
+    [Fact]
+    public void PageOf_AnUploadedFile_IsNull() =>
+        Assert.Null(ResourcePageShots.PageOf(new Resource { Url = "https://a.github.io/", Kind = ResourceKind.Upload }));
+
+    [Fact]
+    public async Task SetPageShot_OfSomeoneElsesPage_IsKeptWithItsAuthorAndLicense()
+    {
+        var resource = AddPage("https://www.geogebra.org/m/abc",
+            license: new License { Name = new string('л', 80), Url = "https://www.geogebra.org/license" });
+
+        Assert.True((await _service.SetPageShotAsync(resource.Id, File(Jpeg), "teacher", false)).Succeeded);
+
+        var credit = resource.PictureCredit!;
+        Assert.Equal(("Автор", "https://www.geogebra.org/license", "https://www.geogebra.org/m/abc"),
+            (credit.Author, credit.LicenseUrl, credit.SourceUrl));
+        Assert.Equal(new string('л', 59) + "…", credit.License);
+    }
+
+    [Fact]
+    public async Task SetPageShot_OfALesson_NeedsNoCredit()
+    {
+        var resource = AddPage("https://ivan.github.io/lesson/", ResourceKind.Lesson, new License { Name = "Собствен материал" });
+
+        Assert.True((await _service.SetPageShotAsync(resource.Id, File(Jpeg), "teacher", false)).Succeeded);
+
+        Assert.NotNull(resource.PictureKey);
+        Assert.Null(resource.PictureCredit);
+    }
+
+    [Fact]
+    public async Task SetPageShot_IsRefused_ForOthersAndForPagesThatMayNotBePhotographed()
+    {
+        var page = AddPage("https://ivan.github.io/lesson/");
+        var video = AddPage("https://www.youtube.com/watch?v=x");
+
+        Assert.Equal(ServiceError.Forbidden, (await _service.SetPageShotAsync(page.Id, File(Jpeg), "other", false)).Error);
+        Assert.Equal(ServiceError.Invalid, (await _service.SetPageShotAsync(video.Id, File(Jpeg), "teacher", false)).Error);
+        Assert.Equal(ServiceError.Invalid, (await _service.SetPageShotAsync(page.Id, File("<svg/>"u8.ToArray()), "teacher", false)).Error);
+        Assert.Empty(_storage.Files);
+    }
+
+    [Fact]
+    public async Task GetPagesWithoutPicture_ListsTheLessonsFirst_WithoutThoseThatHaveOrAwaitAPicture()
+    {
+        var link = AddPage("https://bg.wikisource.org/wiki/A");
+        var lesson = AddPage("https://ivan.github.io/lesson/", ResourceKind.Lesson);
+        AddPage("https://www.youtube.com/watch?v=x");
+        AddPage("https://bg.wikipedia.org/wiki/A").PictureLookupOn = DateTime.UtcNow;
+        var ready = AddPage("https://ivan.github.io/other/");
+        (ready.PictureKey, ready.PictureContentType) = ("pictures/a.jpg", "image/jpeg");
+        _context.SaveChanges();
+
+        Assert.Equal(
+            new[]
+            {
+                new PageWithoutPicture(lesson.Id, "Връзка", "https://ivan.github.io/lesson/"),
+                new PageWithoutPicture(link.Id, "Връзка", "https://bg.wikisource.org/wiki/A")
+            },
+            await _service.GetPagesWithoutPictureAsync());
+    }
+
+    [Fact]
+    public async Task SetMissingPageShot_FillsAnyTeachersResource_ButNeverReplacesAPicture()
+    {
+        var resource = AddPage("https://bg.wikisource.org/wiki/A");
+
+        Assert.True((await _service.SetMissingPageShotAsync(resource.Id, File(Jpeg))).Succeeded);
+        var key = resource.PictureKey;
+
+        Assert.Equal("условията са в източника", resource.PictureCredit!.License);
+        Assert.Equal(ServiceError.Conflict, (await _service.SetMissingPageShotAsync(resource.Id, File(Png))).Error);
+        Assert.Equal(key, resource.PictureKey);
+        Assert.Equal(ServiceError.NotFound, (await _service.SetMissingPageShotAsync(99, File(Png))).Error);
+        Assert.Equal(ServiceError.Invalid,
+            (await _service.SetMissingPageShotAsync(AddPage("https://youtu.be/y").Id, File(Png))).Error);
+    }
 }

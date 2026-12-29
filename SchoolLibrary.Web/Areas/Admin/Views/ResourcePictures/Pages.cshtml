@@ -1,0 +1,62 @@
+@model IReadOnlyList<SchoolLibrary.Services.Resources.Pictures.PageWithoutPicture>
+
+@{
+    ViewData["Title"] = "Снимки на страниците";
+}
+
+<h1 class="mb-3">Снимки на страниците</h1>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-success">Няма връзки без картинка, чиято страница може да се снима.</div>
+    <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="btn btn-secondary">Към таблото</a>
+}
+else
+{
+    <p class="text-body-secondary">
+        Браузърът ще попита дали да сподели раздел: изберете <strong>текущия</strong>. После страниците се отварят една след
+        друга и се снимат. Не сменяйте раздела, докато свърши. Нищо не се записва, преди да прегледате снимките.
+    </p>
+
+    <div id="sl-page-shots" data-save-url="@Url.Action("SetPageShot", "ResourcePictures", new { area = "Admin", id = 0 })">
+        @Html.AntiForgeryToken()
+        <div class="alert alert-warning" data-unsupported hidden>
+            Този браузър не може да снима страници. Отворете сайта на компютър с Chrome или Edge.
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+            <button type="button" class="btn btn-primary" data-start disabled>
+                <i class="bi bi-camera" aria-hidden="true"></i> <span>Снимай страниците (@Model.Count)</span>
+            </button>
+            <button type="button" class="btn btn-primary" data-save hidden>
+                <i class="bi bi-check-lg" aria-hidden="true"></i> <span>Запази избраните</span>
+            </button>
+            <span data-status role="status"></span>
+            <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary ms-auto">Към таблото</a>
+        </div>
+        <ul class="sl-page-shots list-unstyled">
+            @foreach (var item in Model)
+            {
+                <li class="card" data-page data-id="@item.ResourceId" data-url="@item.PageUrl" data-title="@item.Title">
+                    <div class="shot">
+                        <img alt="" hidden />
+                        <i class="bi bi-camera" data-empty aria-hidden="true"></i>
+                    </div>
+                    <div class="card-body p-2">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="page-@item.ResourceId" disabled />
+                            <label class="form-check-label text-break" for="page-@item.ResourceId">@item.Title</label>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+                            <span class="small text-body-secondary" data-result>Чака</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-again hidden>Снимай ръчно</button>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@section Scripts {
+    <script type="module" src="~/js/sl-page-shots-admin.js" asp-append-version="true"></script>
+}

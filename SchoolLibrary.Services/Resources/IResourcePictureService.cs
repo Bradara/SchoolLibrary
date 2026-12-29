@@ -1,5 +1,6 @@
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
+using SchoolLibrary.Services.Resources.Pictures;
 
 namespace SchoolLibrary.Services.Resources;
 
@@ -24,6 +25,25 @@ public interface IResourcePictureService
     /// </summary>
     Task<ServiceResult<Resource>> SetAsync(
         int resourceId, UploadedFile? file, string userId, bool isAdministrator, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same for a picture of the page of the resource, taken by the teacher's browser: a page of someone else is
+    /// kept with its author and license. Invalid when the page may not be photographed.
+    /// </summary>
+    Task<ServiceResult<Resource>> SetPageShotAsync(
+        int resourceId, UploadedFile? file, string userId, bool isAdministrator, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The resources without a picture whose page can be photographed, the lessons first. For the administration.
+    /// </summary>
+    Task<IReadOnlyList<PageWithoutPicture>> GetPagesWithoutPictureAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Keeps a picture of the page for a resource of any teacher. For the administration: only fills a missing picture
+    /// (Conflict when there is one already), never replaces what a teacher has chosen.
+    /// </summary>
+    Task<ServiceResult<Resource>> SetMissingPageShotAsync(
+        int resourceId, UploadedFile? file, CancellationToken cancellationToken = default);
 
     /// <summary>Takes the chosen picture away: the card shows the cover or the drawing again.</summary>
     Task<ServiceResult<Resource>> RemoveAsync(

@@ -393,7 +393,9 @@ namespace SchoolLibrary.Controllers
         {
             await using var stream = vm.File?.OpenReadStream();
             var file = vm.File == null ? null : new UploadedFile(vm.File.FileName, vm.File.ContentType, vm.File.Length, stream!);
-            var result = await pictures.SetAsync(id, file, CurrentUserId, IsAdministrator, cancellationToken);
+            var result = vm.IsPageShot
+                ? await pictures.SetPageShotAsync(id, file, CurrentUserId, IsAdministrator, cancellationToken)
+                : await pictures.SetAsync(id, file, CurrentUserId, IsAdministrator, cancellationToken);
             if (result.Succeeded)
             {
                 TempData["SuccessMessage"] = "Картинката е запазена.";

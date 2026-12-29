@@ -21,6 +21,8 @@ namespace SchoolLibrary.Areas.Admin.Controllers
             ViewData["DocumentsWithoutCover"] = await covers.CountDocumentsWithoutCoverAsync();
             // Links added before pictures were looked up by themselves
             ViewData["MissingPictures"] = await pictures.CountMissingAsync();
+            // Resources without a picture whose page the administrator's browser can photograph
+            ViewData["PagesWithoutPicture"] = (await pictures.GetPagesWithoutPictureAsync()).Count;
             return View(await _statistics.GetDashboardAsync());
         }
     }

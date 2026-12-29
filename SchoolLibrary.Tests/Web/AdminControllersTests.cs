@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Moq;
+using SchoolLibrary.Services.Resources.Pictures;
 using SchoolLibrary.Areas.Admin.Controllers;
 using SchoolLibrary.Areas.Admin.Models;
 using SchoolLibrary.Data.Constants;
@@ -29,6 +30,9 @@ public class AdminHomeControllerTests
         var pictures = new Mock<IResourcePictureService>();
         pictures.Setup(p => p.CountMissingAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new MissingPictures(5, 1));
 
+        pictures.Setup(p => p.GetPagesWithoutPictureAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new PageWithoutPicture(7, "Урок", "https://a.github.io/") });
+
         var result = await controller.Index(covers.Object, pictures.Object);
 
         var view = Assert.IsType<ViewResult>(result);
@@ -36,6 +40,7 @@ public class AdminHomeControllerTests
         Assert.Equal(4, view.ViewData["BooksWithoutCover"]);
         Assert.Equal(2, view.ViewData["DocumentsWithoutCover"]);
         Assert.Equal(new MissingPictures(5, 1), view.ViewData["MissingPictures"]);
+        Assert.Equal(1, view.ViewData["PagesWithoutPicture"]);
     }
 }
 
@@ -55,6 +60,23 @@ public class AdminResourcePicturesControllerTests
 
         Assert.Equal(("Index", "Home"), (result.ActionName, result.ControllerName));
         Assert.Contains(expected, controller.TempDataText("SuccessMessage"));
+    }
+
+    [Theory]
+    [InlineData(ServiceError.None, typeof(JsonResult))]
+    [InlineData(ServiceError.NotFound, typeof(NotFoundObjectResult))]
+    [InlineData(ServiceError.Conflict, typeof(ConflictObjectResult))]
+    [InlineData(ServiceError.Invalid, typeof(BadRequestObjectResult))]
+    public async Task SetPageShot_AnswersWithTheResult(ServiceError error, Type expected)
+    {
+        var pictures = new Mock<IResourcePictureService>();
+        pictures.Setup(p => p.SetMissingPageShotAsync(5, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(error == ServiceError.None
+                ? ServiceResult<Resource>.Success(new Resource())
+                : ServiceResult<Resource>.Failure(error, "Причина"));
+        var controller = new ResourcePicturesController(pictures.Object).WithUser("admin", Roles.Administrator);
+
+        Assert.IsType(expected, await controller.SetPageShot(5, null, CancellationToken.None));
     }
 }
 
