@@ -787,6 +787,24 @@ public class CourseCopyServiceTests
     }
 
     [Fact]
+    public async Task ThePictureOfAVideo_IsNotCopied_ItIsTakenAnew()
+    {
+        var video = AddResource("video");
+        (video.PictureKey, video.PictureContentType) = ("pictures/video.jpg", "image/jpeg");
+        video.PictureCredit = new PictureCredit("Канал", PictureCredit.YouTube, null, PictureCredit.YouTubeVideoPrefix + "videoAAAA01");
+        AddItem(video);
+        _storage.Files["pictures/video.jpg"] = new byte[] { 3 };
+        await _context.SaveChangesAsync();
+
+        var (_, copy) = await CopyAsync();
+
+        var copied = copy.Topics.Last().Items.Single().Resource!;
+        Assert.NotEqual(video.Id, copied.Id);
+        Assert.Equal((null, null, null), (copied.PictureKey, copied.PictureContentType, copied.PictureCredit));
+        Assert.Single(_storage.Files);
+    }
+
+    [Fact]
     public async Task AHiddenAnnouncementsTopic_IsReplacedByAnEmptyOne()
     {
         AllowCopying();

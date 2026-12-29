@@ -2257,6 +2257,35 @@ namespace SchoolLibrary.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.ResourceVideo", b =>
+                {
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CheckedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("UnavailableSince")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ResourceId");
+
+                    b.ToTable("ResourceVideos");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.SchoolClass", b =>
                 {
                     b.Property<int>("Id")
@@ -3235,6 +3264,17 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("Resource");
                 });
 
+            modelBuilder.Entity("SchoolLibrary.Data.Models.ResourceVideo", b =>
+                {
+                    b.HasOne("SchoolLibrary.Data.Models.Resource", "Resource")
+                        .WithOne("Video")
+                        .HasForeignKey("SchoolLibrary.Data.Models.ResourceVideo", "ResourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Resource");
+                });
+
             modelBuilder.Entity("SchoolLibrary.Data.Models.SchoolClass", b =>
                 {
                     b.HasOne("SchoolLibrary.Data.Models.ApplicationUser", "Owner")
@@ -3386,6 +3426,8 @@ namespace SchoolLibrary.Data.Migrations
                     b.Navigation("File");
 
                     b.Navigation("Steps");
+
+                    b.Navigation("Video");
                 });
 
             modelBuilder.Entity("SchoolLibrary.Data.Models.SchoolClass", b =>

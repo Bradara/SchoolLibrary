@@ -1,0 +1,10 @@
+@* The credit right under the picture of a card. Only the link to YouTube is a link here: the card itself is one *@
+@model SchoolLibrary.Data.Models.PictureCredit
+@if (Model.IsYouTube)
+{
+    <p class="picture-credit is-video"><partial name="_YouTubeLink" model="Model.SourceUrl" /> · @Model.Author</p>
+}
+else
+{
+    <p class="picture-credit">@Model.Text</p>
+}

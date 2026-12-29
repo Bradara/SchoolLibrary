@@ -4,7 +4,6 @@ using SchoolLibrary.Data;
 using SchoolLibrary.Data.Enums;
 using SchoolLibrary.Data.Models;
 using SchoolLibrary.Services.Common;
-using SchoolLibrary.Services.Quizzes;
 using SchoolLibrary.Services.Resources.Pictures;
 using SchoolLibrary.Services.Storage;
 
@@ -28,12 +27,14 @@ public class ResourcePictureService : IResourcePictureService
     private readonly ApplicationDbContext _context;
     private readonly IFileStorage _storage;
     private readonly IReadOnlyList<IResourcePictureSource> _sources;
+    private readonly ResourcePictureStore _pictures;
 
     public ResourcePictureService(ApplicationDbContext context, IFileStorage storage, IEnumerable<IResourcePictureSource> sources)
     {
         _sources = sources.ToList();
         _context = context;
         _storage = storage;
+        _pictures = new ResourcePictureStore(context, storage);
     }
 
     public async Task<ServiceResult<Resource>> SetAsync(
@@ -113,45 +114,9 @@ public class ResourcePictureService : IResourcePictureService
             return Invalid(length == 0 ? NoFileMessage : TooLargeMessage);
         }
 
-        return await StoreAsync(loaded.Value!, buffer.AsSpan(0, length).ToArray(), credit, cancellationToken)
+        return await _pictures.StoreAsync(loaded.Value!, buffer.AsSpan(0, length).ToArray(), credit, cancellationToken)
             ? loaded
             : Invalid(NotAllowedMessage);
-    }
-
-    // Puts the picture in the place of the present one; false when the bytes are not of an accepted picture
-    private async Task<bool> StoreAsync(Resource resource, byte[] content, PictureCredit? credit, CancellationToken cancellationToken)
-    {
-        // From the bytes, never from the name; no GIF, which could blink among the cards
-        if (QuestionImageFiles.DetectType(content) is not { ContentType: not "image/gif" } type)
-        {
-            return false;
-        }
-
-        var oldKey = resource.PictureKey;
-        var key = $"{KeyPrefix}{Guid.NewGuid():N}{type.Extension}";
-        await _storage.SaveAsync(key, new MemoryStream(content, writable: false), cancellationToken);
-
-        try
-        {
-            resource.PictureKey = key;
-            resource.PictureContentType = type.ContentType;
-            resource.PictureCredit = credit;
-            resource.PictureLookupOn = null;
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-        catch
-        {
-            // The row still points to the old picture: the new one would be an orphan
-            await _storage.DeleteAsync(key, CancellationToken.None);
-            throw;
-        }
-
-        if (oldKey != null)
-        {
-            await _storage.DeleteAsync(oldKey, CancellationToken.None);
-        }
-
-        return true;
     }
 
     public async Task<ServiceResult<Resource>> RemoveAsync(
@@ -160,11 +125,13 @@ public class ResourcePictureService : IResourcePictureService
         var loaded = await LoadAsync(resourceId, userId, isAdministrator, cancellationToken);
         if (loaded.Succeeded)
         {
-            await ClearAsync(loaded.Value!, cancellationToken);
+            await _pictures.ClearAsync(loaded.Value!, cancellationToken);
         }
 
         return loaded;
     }
+
+    public bool CanLookUp(Resource resource) => _sources.Any(s => s.Handles(resource.Url));
 
     public async Task<ServiceResult<Resource>> LookUpAsync(
         int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken = default)
@@ -179,7 +146,7 @@ public class ResourcePictureService : IResourcePictureService
         try
         {
             return await FindAsync(resource, cancellationToken) is { } found
-                && await StoreAsync(resource, found.Content, found.Credit, cancellationToken)
+                && await _pictures.StoreAsync(resource, found.Content, found.Credit, cancellationToken)
                     ? loaded
                     : Invalid("За този адрес няма картинка, която може да се използва свободно.");
         }
@@ -225,9 +192,9 @@ public class ResourcePictureService : IResourcePictureService
                 resource.PictureLookupOn = now - resource.CreatedOn < RetryUntil ? now + RetryAfter : null;
                 await _context.SaveChangesAsync(cancellationToken);
             }
-            else if (found == null || !await StoreAsync(resource, found.Content, found.Credit, cancellationToken))
+            else if (found == null || !await _pictures.StoreAsync(resource, found.Content, found.Credit, cancellationToken))
             {
-                await ClearAsync(resource, cancellationToken);
+                await _pictures.ClearAsync(resource, cancellationToken);
             }
         }
 
@@ -272,21 +239,6 @@ public class ResourcePictureService : IResourcePictureService
     // A request that took too long ends as a canceled one
     private static bool IsOutage(Exception exception, CancellationToken cancellationToken) =>
         exception is HttpRequestException || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested);
-
-    // No picture, and none to look for
-    private async Task ClearAsync(Resource resource, CancellationToken cancellationToken)
-    {
-        var key = resource.PictureKey;
-        resource.PictureKey = null;
-        resource.PictureContentType = null;
-        resource.PictureCredit = null;
-        resource.PictureLookupOn = null;
-        await _context.SaveChangesAsync(cancellationToken);
-        if (key != null)
-        {
-            await _storage.DeleteAsync(key, CancellationToken.None);
-        }
-    }
 
     public async Task<StoredResourcePicture?> OpenAsync(
         int resourceId, ResourceViewer viewer, CancellationToken cancellationToken = default)

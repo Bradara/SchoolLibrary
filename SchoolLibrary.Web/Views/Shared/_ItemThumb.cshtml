@@ -6,7 +6,10 @@
 @if (Model.CoverVersion != null)
 {
     var cover = Url.Action("Cover", "Resources", new { area = "", id = Model.TargetId, v = Model.CoverVersion });
+    if (Model.Credit is not { IsYouTube: true })
+    {
     <img class="cover-bg" src="@cover" alt="" loading="lazy" decoding="async" />
+    }
     <img class="cover" src="@cover" alt="" loading="lazy" decoding="async" />
 }
 else

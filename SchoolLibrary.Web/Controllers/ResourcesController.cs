@@ -383,7 +383,8 @@ namespace SchoolLibrary.Controllers
 
         // GET: Resources/Picture/5 — where the teacher chooses the picture on the card
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
-        public async Task<IActionResult> Picture(int id) => await PicturePageAsync(id, new ResourcePictureViewModel());
+        public async Task<IActionResult> Picture(int id, [FromServices] IResourcePictureService pictures) =>
+            await PicturePageAsync(id, new ResourcePictureViewModel(), pictures);
 
         // POST: Resources/Picture/5
         [HttpPost]
@@ -410,7 +411,7 @@ namespace SchoolLibrary.Controllers
             }
 
             ModelState.AddModelError(string.Empty, result.Message!);
-            return await PicturePageAsync(id, vm);
+            return await PicturePageAsync(id, vm, pictures);
         }
 
         // POST: Resources/RemovePicture/5
@@ -430,7 +431,7 @@ namespace SchoolLibrary.Controllers
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        // POST: Resources/LookUpPicture/5 — takes the picture from the site of the resource (Wikipedia, PhET)
+        // POST: Resources/LookUpPicture/5 — takes the picture from the site of the resource (Wikipedia, PhET, YouTube)
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = Roles.TeacherOrAdministrator)]
@@ -451,10 +452,10 @@ namespace SchoolLibrary.Controllers
             }
 
             ModelState.AddModelError(string.Empty, result.Message!);
-            return await PicturePageAsync(id, new ResourcePictureViewModel());
+            return await PicturePageAsync(id, new ResourcePictureViewModel(), pictures);
         }
 
-        private async Task<IActionResult> PicturePageAsync(int id, ResourcePictureViewModel vm)
+        private async Task<IActionResult> PicturePageAsync(int id, ResourcePictureViewModel vm, IResourcePictureService pictures)
         {
             var result = await _resources.GetForEditAsync(id, CurrentUserId, IsAdministrator);
             if (!result.Succeeded)
@@ -463,6 +464,7 @@ namespace SchoolLibrary.Controllers
             }
 
             vm.Resource = result.Value!;
+            vm.CanLookUp = pictures.CanLookUp(vm.Resource);
             vm.Thumb = new ResourceCardModel(vm.Resource, null, string.Empty).Thumb;
             return View(nameof(Picture), vm);
         }

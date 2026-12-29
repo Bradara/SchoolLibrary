@@ -12,7 +12,7 @@ public record PageWithoutPicture(int ResourceId, string Title, string PageUrl);
 /// </summary>
 public static class ResourcePageShots
 {
-    // YouTube does not allow keeping its pictures, Project Gutenberg allows no automated visits,
+    // YouTube gives the picture of a video through its API and allows no other copies, Project Gutenberg allows no automated visits,
     // and PhET gives a picture of its own (PhetPictureSource)
     private static readonly string[] ExcludedDomains =
         { "youtube.com", "youtu.be", "youtube-nocookie.com", "gutenberg.org", "phet.colorado.edu" };

@@ -49,6 +49,9 @@ public interface IResourcePictureService
     Task<ServiceResult<Resource>> RemoveAsync(
         int resourceId, string userId, bool isAdministrator, CancellationToken cancellationToken = default);
 
+    /// <summary>Whether the site of the resource is one whose pictures may be taken (YouTube only with an API key).</summary>
+    bool CanLookUp(Resource resource);
+
     /// <summary>
     /// Takes the picture from the site of the resource now, in place of the present one, with its author and license.
     /// Without a free picture there, or when the site does not answer, nothing changes (Invalid with the reason).

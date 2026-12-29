@@ -15,7 +15,8 @@
     var canDelete = ResourcePermissions.CanDelete(resource, userId, isAdministrator);
 }
 <article class="res-card has-art" style="--subj:@Model.Color">
-    <div class="art">
+    @* Nothing may stand over the picture of a video: there the labels go under it *@
+    <div class="art @(Model.Thumb.Credit is { IsYouTube: true } ? "is-video" : null)">
         <partial name="_ItemThumb" model="Model.Thumb" />
         <div class="art-tags">
             <span class="media-tag"><i class="bi @Model.Media.Icon" aria-hidden="true"></i> @Model.Media.Label</span>
@@ -34,7 +35,7 @@
     <div class="body">
         @if (Model.Thumb.Credit is { } credit)
         {
-            <p class="picture-credit">@credit.Text</p>
+            <partial name="_CardPictureCredit" model="credit" />
         }
         <a class="title" asp-area="" asp-controller="Resources" asp-action="Details" asp-route-id="@resource.Id">@resource.Title</a>
 

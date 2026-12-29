@@ -73,7 +73,7 @@
         @foreach (var item in topic.Items)
         {
             var link = CourseLinks.Item(Url, course, item);
-            <li class="item-card @(item.IsNotShown ? "is-hidden" : null)" id="item-@item.Id">
+            <li class="item-card @(item.IsNotShown ? "is-hidden" : null) @(item.PictureCredit is { IsYouTube: true } ? "is-video" : null)" id="item-@item.Id">
                 <partial name="_ItemThumb" model="ItemThumb.For(item, topic)" />
                 @if (Model.Completion?.IsDone(item) == true)
                 {
@@ -81,7 +81,7 @@
                 }
                 @if (item.IsAvailable && item.PictureCredit is { } credit)
                 {
-                    <p class="picture-credit">@credit.Text</p>
+                    <partial name="_CardPictureCredit" model="credit" />
                 }
                 <div class="item-card-body">
                     <h2 class="item-card-title">

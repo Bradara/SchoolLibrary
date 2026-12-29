@@ -65,7 +65,11 @@ namespace SchoolLibrary.Controllers
             int? course = null, int? courseItem = null, [FromServices] ICourseService? courses = null,
             [FromServices] ICourseCompletionService? completion = null)
         {
-            await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses, completion);
+            // When the quiz is a lesson step within a course, the course item is the lesson (Resource), not the quiz
+            if (lesson is int lessonForCourse && course != null)
+                await SetCoursePathAsync(CourseItemKind.Resource, lessonForCourse, course, courseItem, courses, completion);
+            else
+                await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses, completion);
             if (practice != null && CurrentUserId is { } userId)
             {
                 var run = await practice.GetOrStartAsync(id, userId);
@@ -138,7 +142,10 @@ namespace SchoolLibrary.Controllers
             }
 
             await SetLessonPathAsync(id, lesson, lessons, course, courseItem);
-            await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses);
+            if (lesson is int lessonForCourse && course != null)
+                await SetCoursePathAsync(CourseItemKind.Resource, lessonForCourse, course, courseItem, courses);
+            else
+                await SetCoursePathAsync(CourseItemKind.Quiz, id, course, courseItem, courses);
             return View("Result", result.Value);
         }
 

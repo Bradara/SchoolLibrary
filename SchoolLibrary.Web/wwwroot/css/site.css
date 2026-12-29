@@ -1932,7 +1932,7 @@ a.subject-tile:focus-visible {
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .art .item-thumb { grid-area: thumb; width: 5rem; border-radius: .4rem; }
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .art .media-tag { background: var(--bs-tertiary-bg); color: var(--bs-body-color); font-size: .8rem; }
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .art .kind { padding: 0; background: none; color: var(--bs-secondary-color); }
-:is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .art .flag { position: relative; inset: auto; grid-area: flag; }
+:is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .art .flag { position: relative; inset: auto; grid-area: flag; margin: 0; }
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .media-tag { grid-area: media; justify-self: start; }
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .res-card .kind { grid-area: kind; font-size: .8rem; color: var(--bs-secondary-color); }
 :is(.card-grid.is-list, [data-resource-view="list"] .card-grid[data-resource-list]) .top-end { grid-area: end; margin-left: 0; font-size: .8rem; color: var(--bs-secondary-color); }
@@ -2332,6 +2332,60 @@ a.lesson-step:focus-visible {
 
 .item-card .picture-credit {
     margin: .35rem .9rem 0;
+}
+
+/* The picture of a video is shown as it is: nothing over it, no blurred copy behind it, YouTube named under it.
+   The link is above the link of the whole card */
+.picture-credit.is-video {
+    font-size: .8rem;
+}
+
+.youtube-link {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    min-height: 24px;
+    vertical-align: middle;
+    color: var(--bs-emphasis-color);
+}
+
+.youtube-link .bi {
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.res-card .art.is-video {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+
+.res-card .art.is-video .item-thumb {
+    flex: 0 0 100%;
+}
+
+.res-card .art.is-video .art-tags {
+    position: static;
+    padding: 0 1rem .4rem;
+}
+
+.res-card .art.is-video .flag {
+    position: static;
+    margin: 0 1rem .4rem auto;
+}
+
+.item-card.is-video .item-thumb {
+    aspect-ratio: 16 / 9;
+    background: #000;
+    opacity: 1;
+}
+
+.item-card.is-video .done-mark {
+    top: auto;
+    bottom: .5rem;
 }
 
 .item-thumb.is-off {

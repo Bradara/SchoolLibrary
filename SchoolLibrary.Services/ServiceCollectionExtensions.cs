@@ -18,6 +18,7 @@ using SchoolLibrary.Services.Reports;
 using SchoolLibrary.Services.Resources;
 using SchoolLibrary.Services.SiteIcons;
 using SchoolLibrary.Services.Resources.Pictures;
+using SchoolLibrary.Services.Resources.Videos;
 using SchoolLibrary.Services.Statistics;
 using SchoolLibrary.Services.Storage;
 using SchoolLibrary.Services.Users;
@@ -27,7 +28,7 @@ namespace SchoolLibrary.Services;
 public static class ServiceCollectionExtensions
 {
     /// <summary>Registers the application services in the dependency injection container.</summary>
-    /// <param name="youTubeApiKey">YouTube Data API key; without one YouTube is not offered in "Find resources".</param>
+    /// <param name="youTubeApiKey">YouTube Data API key; without one YouTube is not offered in "Find resources" and its videos are not checked.</param>
     public static IServiceCollection AddApplicationServices(this IServiceCollection services, string? youTubeApiKey = null)
     {
         services.AddScoped<ICategoryService, CategoryService>();
@@ -128,6 +129,9 @@ public static class ServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(PublicNetworkGuard.CreateHandler);
         services.AddTransient<IResourcePictureSource, WikipediaPictureSource>();
         services.AddTransient<IResourcePictureSource, PhetPictureSource>();
+        services.AddTransient<IResourcePictureSource, YouTubePictureSource>();
+        services.AddTransient(sp => new YouTubeVideos(sp.GetRequiredService<IHttpClientFactory>(), youTubeApiKey));
+        services.AddScoped<IVideoCheckService, VideoCheckService>();
 
         // Site icons of the online libraries. The address is typed by an administrator, so every
         // connection goes through the guard that allows only public addresses and web ports.

@@ -242,6 +242,12 @@ namespace SchoolLibrary.Data
                         "\"CoverContentType\" IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')");
                 });
 
+            builder.Entity<ResourceVideo>()
+                .HasOne(v => v.Resource)
+                .WithOne(r => r.Video)
+                .HasForeignKey<ResourceVideo>(v => v.ResourceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             // The picture a teacher chose for a card: the same rules as for a cover
             builder.Entity<Resource>()
                 .HasIndex(r => r.PictureKey)
@@ -1007,6 +1013,7 @@ namespace SchoolLibrary.Data
 
         public DbSet<Resource> Resources { get; set; }
         public DbSet<ResourceFile> ResourceFiles { get; set; }
+        public DbSet<ResourceVideo> ResourceVideos { get; set; }
         public DbSet<Category> Categories { get; set; }
         public DbSet<GradeLevel> GradeLevels { get; set; }
         public DbSet<License> Licenses { get; set; }

@@ -164,3 +164,24 @@
         </div>
     </div>
 }
+
+@if (ViewData["UnavailableVideos"] is IReadOnlyList<SchoolLibrary.Services.Resources.Videos.UnavailableVideo> { Count: > 0 } videos)
+{
+    <div class="card mt-4" id="unavailable-videos">
+        <div class="card-body">
+            <div class="d-flex align-items-center gap-3">
+                <i class="bi bi-camera-video-off fs-3" aria-hidden="true"></i>
+                <div>
+                    <div class="fw-semibold">Видеа, които вече не работят: @videos.Count</div>
+                    <div class="text-muted small">Изтрити са от YouTube, частни са или не може да се гледат в друг сайт. Сменете връзката или изтрийте ресурса.</div>
+                </div>
+            </div>
+            <ul class="mt-3 mb-0">
+                @foreach (var video in videos)
+                {
+                    <li class="text-break"><a asp-area="" asp-controller="Resources" asp-action="Details" asp-route-id="@video.ResourceId">@video.Title</a> <span class="text-muted small">от @video.Since.ToLocalTime().ToString("dd.MM.yyyy")</span></li>
+                }
+            </ul>
+        </div>
+    </div>
+}

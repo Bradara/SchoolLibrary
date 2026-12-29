@@ -211,8 +211,8 @@ public class CourseCopyService : ICourseCopyService
 
             // Another teacher gets the teacher's picture only when the license lets the material itself be copied (a
             // picture found on another site has a free license of its own). A picture that
-            // is gone is no loss: the card shows the cover or the drawing.
-            var pictureKey = original.PictureKey == null || (byOther && original.PictureCredit == null && original.License is not { AllowsCopying: true })
+            // is gone is no loss: the card shows the cover or the drawing. The picture of a video is taken anew for the copy.
+            var pictureKey = original.PictureKey == null || original.PictureCredit is { IsYouTube: true } || (byOther && original.PictureCredit == null && original.License is not { AllowsCopying: true })
                 ? null
                 : await files.CopyAsync(original.PictureKey, cancellationToken);
 

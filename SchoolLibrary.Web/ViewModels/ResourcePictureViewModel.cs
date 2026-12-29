@@ -23,7 +23,8 @@ public class ResourcePictureViewModel
     public ItemThumb? Thumb { get; set; }
 
     /// <summary>Whether the site of the resource is one whose pictures may be taken.</summary>
-    public bool CanLookUp => ResourcePictureSources.Handles(Resource?.Url);
+    [BindNever]
+    public bool CanLookUp { get; set; }
 
     /// <summary>The page to photograph, or null when this resource has none that can be.</summary>
     public string? PageUrl => Resource == null ? null : ResourcePageShots.PageOf(Resource);

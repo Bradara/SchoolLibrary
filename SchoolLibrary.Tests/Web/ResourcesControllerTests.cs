@@ -142,7 +142,7 @@ public class ResourcesControllerTests
         resource.PictureKey = "pictures/0a1b.jpg";
         _resources.Setup(r => r.GetForEditAsync(5, "u1", false)).ReturnsAsync(ServiceResult<Resource>.Success(resource));
 
-        var view = Assert.IsType<ViewResult>(await Controller().Picture(5));
+        var view = Assert.IsType<ViewResult>(await Controller().Picture(5, _pictures.Object));
 
         Assert.Equal("0a1b", Assert.IsType<ResourcePictureViewModel>(view.Model).Thumb!.CoverVersion);
     }
@@ -156,7 +156,7 @@ public class ResourcesControllerTests
         _pictures.Setup(p => p.RemoveAsync(5, "u1", false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ServiceResult<Resource>.Failure(ServiceError.Forbidden, "x"));
 
-        Assert.IsType<ForbidResult>(await Controller().Picture(5));
+        Assert.IsType<ForbidResult>(await Controller().Picture(5, _pictures.Object));
         Assert.IsType<ForbidResult>(await Controller().Picture(5, new ResourcePictureViewModel(), _pictures.Object));
         Assert.IsType<ForbidResult>(await Controller().RemovePicture(5, _pictures.Object));
     }

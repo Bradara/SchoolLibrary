@@ -90,6 +90,9 @@ namespace SchoolLibrary
             // Pictures for new resources from Wikipedia and PhET
             builder.Services.AddHostedService<SchoolLibrary.BackgroundJobs.ResourcePictureWorker>();
 
+            // The videos on YouTube: whether they still work, and their pictures, which must not get old
+            builder.Services.AddHostedService<SchoolLibrary.BackgroundJobs.VideoCheckWorker>();
+
             // Where uploaded files are kept, chosen by FileStorage:Provider:
             //   "Oci"  -> an S3-compatible bucket (OCI Object Storage), so the files live off the server's disk;
             //   else   -> a folder: under the content root locally, or a mounted volume (FileStorage:LocalPath) in Docker.

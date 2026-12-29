@@ -67,6 +67,9 @@ namespace SchoolLibrary.Data.Models
         // Set only for uploaded resources (Kind == Upload): the file shown and previewed in the platform
         public ResourceFile? File { get; set; }
 
+        /// <summary>What YouTube said about the video at the address; null for other resources and before the first check.</summary>
+        public ResourceVideo? Video { get; set; }
+
         /// <summary>The largest picture accepted for a card (the browser makes it smaller before sending).</summary>
         public const int MaxPictureBytes = 2 * 1024 * 1024;
 
@@ -86,7 +89,7 @@ namespace SchoolLibrary.Data.Models
         public const int PictureLicenseUrlMaxLength = 300;
         public const int PictureSourceUrlMaxLength = 1000;
 
-        // The credit of a picture the site found by itself (Wikipedia, PhET); null for the teacher's own picture
+        // The credit of a picture the site found by itself (Wikipedia, PhET, YouTube); null for the teacher's own picture
         [MaxLength(PictureAuthorMaxLength)]
         public string? PictureAuthor { get; set; }
 

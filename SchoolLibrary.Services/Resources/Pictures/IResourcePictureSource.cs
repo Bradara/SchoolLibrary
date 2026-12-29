@@ -8,7 +8,7 @@ public record FoundPicture(byte[] Content, PictureCredit Credit);
 
 /// <summary>
 /// A site whose pictures may be kept and shown here: its terms were read, and every picture comes with its author and
-/// license. YouTube, for one, does not allow it, so its videos keep the drawing.
+/// license.
 /// </summary>
 public interface IResourcePictureSource
 {
@@ -27,7 +27,10 @@ public static class ResourcePictureSources
 {
     public const string HttpClientName = "resource-pictures";
 
-    /// <summary>Whether a picture for the address can be looked up at all.</summary>
+    /// <summary>
+    /// Whether the background job may look for a picture at the address. The videos of YouTube have a job of their own,
+    /// which also keeps their pictures fresh.
+    /// </summary>
     public static bool Handles(string? url) =>
         WikipediaPictureSource.ParsePage(url) != null || PhetPictureSource.ParseSimulation(url) != null;
 

@@ -33,7 +33,11 @@ public class AdminHomeControllerTests
         pictures.Setup(p => p.GetPagesWithoutPictureAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] { new PageWithoutPicture(7, "Урок", "https://a.github.io/") });
 
-        var result = await controller.Index(covers.Object, pictures.Object);
+        var videos = new Mock<SchoolLibrary.Services.Resources.Videos.IVideoCheckService>();
+        var broken = new[] { new SchoolLibrary.Services.Resources.Videos.UnavailableVideo(9, "Видео", DateTime.UtcNow) };
+        videos.Setup(v => v.GetUnavailableAsync(It.IsAny<CancellationToken>())).ReturnsAsync(broken);
+
+        var result = await controller.Index(covers.Object, pictures.Object, videos.Object);
 
         var view = Assert.IsType<ViewResult>(result);
         Assert.Equal(totals, view.Model);
@@ -41,6 +45,7 @@ public class AdminHomeControllerTests
         Assert.Equal(2, view.ViewData["DocumentsWithoutCover"]);
         Assert.Equal(new MissingPictures(5, 1), view.ViewData["MissingPictures"]);
         Assert.Equal(1, view.ViewData["PagesWithoutPicture"]);
+        Assert.Same(broken, view.ViewData["UnavailableVideos"]);
     }
 }
 
